@@ -77,7 +77,7 @@ import {
 } from './shop'
 import { DebtView, ForecastView, LedgerView } from './views'
 import { THEMES, type Theme, useTheme } from './theme'
-import { forget } from './kept'
+import { forget, keepSeen } from './kept'
 import { undoChange } from './undo'
 import { type Role, RoleMenu, firstRole, keepRole, onDuty, staffViewFromHash } from './role'
 import { StaffApp } from './StaffApp'
@@ -304,6 +304,11 @@ export function App() {
   const customer = book.customers.find((c) => c.id === openId),
     supplier = book.suppliers.find((x) => x.id === openId),
     bought = book.purchases.find((o) => o.id === openId)
+  /** đơn, khách hoặc sản phẩm đang mở, ghi lại để ô tìm nhanh gợi ý */
+  const viewing = customer?.id ?? product?.id ?? order?.id
+  useEffect(() => {
+    if (viewing && role === 'owner') keepSeen(viewing)
+  }, [viewing, role])
   const showOrder = (code: string) => {
     if (!order) origin.current = { view, openId, y: scrollY, focus: document.activeElement }
     setOpenId(null)
@@ -546,11 +551,11 @@ export function App() {
             <Button
               variant="ghost"
               className="search mr-auto -ml-3 text-sm font-medium max-[860px]:h-11"
-              aria-label="Tìm đơn, sản phẩm, khoản thu chi"
+              aria-label="Tìm đơn, khách, sản phẩm, thu chi"
               onClick={() => setFinding(true)}
             >
               <MagnifyingGlassIcon size={15} />
-              <span className="max-[560px]:hidden">Tìm đơn, sản phẩm, khoản thu chi</span>
+              <span className="max-[560px]:hidden">Tìm đơn, khách, sản phẩm, thu chi</span>
             </Button>
             <Button variant="ghost" className="add text-sm font-medium max-[860px]:h-11" onClick={onAddClick}>
               <PlusIcon size={15} />
@@ -1071,15 +1076,7 @@ export function App() {
           }}
         />
       )}
-      <QuickFind
-        open={finding}
-        onOpenChange={setFinding}
-        book={shown}
-        views={VIEWS}
-        onPick={open}
-        onAdd={() => add()}
-        onOrder={newOrder}
-      />
+      <QuickFind open={finding} onOpenChange={setFinding} book={shown} current={viewing} onPick={open} />
       <Toaster theme={mode} position="bottom-center" mobileOffset={{ bottom: 84 }} />
     </>
   )
