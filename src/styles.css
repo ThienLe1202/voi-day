@@ -10,6 +10,7 @@
     font-weight: 800;
   }
   .weighted [data-number] {
+    white-space: nowrap;
     color: var(--primary-text);
   }
   .weighted [data-level='2'] {
@@ -222,7 +223,9 @@
     text-wrap: balance;
     margin: 34px 0 26px;
   }
-  .home h2 {
+  .home h2,
+  .report h2 {
+    margin: 0;
     font-size: var(--type-subhead);
     line-height: var(--type-subhead-line);
     font-weight: 600;
@@ -301,7 +304,7 @@
     gap: 12px;
     margin-bottom: 24px;
   }
-  .figures button {
+  .figures > * {
     display: flex;
     flex-direction: column;
     min-width: 0;
@@ -315,7 +318,7 @@
   .figures button:hover {
     background: var(--subtle);
   }
-  .figures button > span {
+  .figures > * > span {
     font-size: 14px;
     line-height: 20px;
     font-weight: 500;
@@ -338,24 +341,24 @@
   .figures .full {
     display: none;
   }
-  .figures button > small {
+  .figures > * > small {
     font-size: var(--type-meta);
     line-height: var(--type-meta-line);
     color: var(--muted-foreground);
   }
-  .figures button > small[data-ahead] {
+  .figures > * > small[data-ahead] {
     margin-top: 2px;
     font-weight: 500;
     color: var(--foreground);
   }
-  .figures button > small[data-alert] {
+  .figures > * > small[data-alert] {
     color: var(--danger);
   }
   @container main (min-width: 480px) {
     .figures {
       gap: 16px;
     }
-    .figures button {
+    .figures > * {
       padding: 18px 20px;
     }
     .figures .full {
@@ -378,6 +381,9 @@
     .tiles {
       grid-template-columns: 1fr 1fr;
       row-gap: 40px;
+    }
+    .tiles > .span {
+      grid-column: 1 / -1;
     }
     .months > div {
       grid-template-columns: 1fr 1fr;
@@ -1078,36 +1084,51 @@
     }
   }
 
-  /* Báo cáo */
-  .report {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr);
-    gap: 40px;
-  }
+  /* Báo cáo: dùng chung khung số và thẻ với Trang chủ */
   .report .sales {
-    height: 200px;
-    margin: 12px 0 0;
+    height: 240px;
   }
   .report .sales i {
     max-width: 40px;
   }
-  .report h2 {
-    margin: 0;
-    font-size: var(--type-heading);
-    font-weight: 600;
-    line-height: var(--type-heading-line);
-    letter-spacing: -0.025em;
+  .report .compare {
+    flex: 1;
+    align-content: space-between;
+    gap: 24px;
   }
-  .report > section > p {
-    margin: 2px 0 0;
+  .compare dl {
+    display: grid;
+    grid-template-columns: 0.6fr 1fr 1fr 1.4fr;
+    gap: 8px;
+    margin: 10px 0 0;
     font-size: 14px;
     line-height: 20px;
+  }
+  .compare dt {
+    font-size: 13px;
     color: var(--muted-foreground);
   }
-  .delta {
+  .compare dd {
+    margin: 0;
+    font-weight: 500;
+  }
+  .compare dd small {
+    margin-left: 6px;
     font-size: 13px;
-    line-height: 20px;
+    font-weight: 400;
     color: var(--muted-foreground);
+  }
+  /* Bảng trong thẻ: chữ thẳng hàng với tiêu đề thẻ, nền dòng đang rê vẫn chừa lề. */
+  .report [data-slot='table-container'] {
+    width: calc(100% + 24px) !important;
+    margin: 12px -12px -12px;
+  }
+  .report [data-slot='table-body'] > :last-child,
+  .report .result > :nth-last-child(-n + 2) {
+    border-bottom-width: 0 !important;
+  }
+  .report .result > :nth-last-child(-n + 2) {
+    padding-bottom: 0;
   }
   .meter {
     display: block;

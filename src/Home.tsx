@@ -1,4 +1,4 @@
-import { type CSSProperties, type ReactNode, useEffect, useRef, useState } from 'react'
+import { type ReactNode, useEffect, useRef, useState } from 'react'
 import {
   DropdownMenu,
   DropdownMenuCheckboxItem,
@@ -8,7 +8,8 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
-import { DayBars, salesByDay } from './Bars'
+import { SalesPlot, salesByDay } from './Bars'
+import { Figure, Short } from './Figure'
 import { Thumb } from './Products'
 import type { OrderTab } from './Orders'
 import { Weighted } from './views'
@@ -48,7 +49,6 @@ import {
   balance,
   byDate,
   dayAt,
-  dong,
   dueSoon,
   forecast,
   heldItems,
@@ -67,48 +67,6 @@ import { ONLINE, gapsOf, lostTodo, measure } from './channels'
 import { openShift, shiftStats } from './store'
 import { Button } from '@/components/ui/button'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
-
-/** Số tiền với phần đơn vị nhỏ, căn theo đỉnh chữ. */
-const Amount = ({ text, unit }: { text: string; unit: string }) => (
-  <span className="amount money">
-    {text}
-    <small>{unit}</small>
-  </span>
-)
-const Short = ({ n, sign = '' }: { n: number; sign?: string }) => (
-  <Amount text={sign + millions(n).replace(' tr', '')} unit="tr" />
-)
-
-/** Một số tiền chính: nhãn, số, một dòng giải thích. Bấm vào thì mở màn có chi tiết. Khung hẹp dùng số rút gọn. */
-const Figure = ({
-  label,
-  n,
-  note,
-  ahead,
-  alert,
-  onOpen,
-}: {
-  label: string
-  n: number
-  note: string
-  /** dòng nhắc thêm, đậm hơn dòng giải thích */ ahead?: string
-  alert?: boolean
-  onOpen: () => void
-}) => (
-  <button onClick={onOpen}>
-    <span>{label}</span>
-    <b>
-      <span className="full">
-        <Amount text={n.toLocaleString('vi-VN')} unit="₫" />
-      </span>
-      <span className="brief">
-        <Short n={n} />
-      </span>
-    </b>
-    <small data-alert={alert ? '' : undefined}>{note}</small>
-    {ahead && <small data-ahead="">{ahead}</small>}
-  </button>
-)
 
 function Figures({
   book,
@@ -434,33 +392,16 @@ type Restock = { p: Product; v: Variant; l: Level; h: Health }
 
 /** Doanh thu từng ngày trong 14 ngày, tính theo ngày đặt và bỏ đơn huỷ, đơn hoàn. */
 function SalesCard({ book }: { book: Book }) {
-  const [at, setAt] = useState<number | null>(null)
-  const days = salesByDay(book, 14),
-    day = at === null ? null : days[at],
-    all = measure(
-      book,
-      book.orders.filter((o) => -offsetOf(o.date) < 14),
-    )
+  const all = measure(
+    book,
+    book.orders.filter((o) => -offsetOf(o.date) < 14),
+  )
   return (
     <section className="tile fund">
       <div className="top">
         <h2>Doanh thu 14 ngày qua</h2>
       </div>
-      <div className="salesplot">
-        <DayBars days={days} at={at} setAt={setAt} />
-        {day && at !== null && (
-          <div
-            className="tip"
-            role="status"
-            data-side={at < 7 ? 'right' : 'left'}
-            style={{ '--at': (at < 7 ? at + 1 : 14 - at) / 14 } as CSSProperties}
-          >
-            <strong>{at === 13 ? 'Hôm nay' : shortDate(day.date)}</strong>
-            <span className="money">{dong(day.total)}</span>
-            <small>{day.count} đơn</small>
-          </div>
-        )}
-      </div>
+      <SalesPlot days={salesByDay(book, 14)} />
       <dl className="cells">
         {(
           [

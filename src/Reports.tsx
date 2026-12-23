@@ -2,9 +2,10 @@ import { useState } from 'react'
 import { Segmented, SegmentedItem } from '@/components/ui/segmented'
 import { Select, SelectContent, SelectItem, SelectSeparator, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
-import { DayBars, salesByDay } from './Bars'
+import { SalesPlot, salesByDay } from './Bars'
+import { Figure, Short } from './Figure'
 import { Thumb } from './Products'
-import { type Book, dong, millions, offsetOf, shortDate, sum } from './data'
+import { type Book, millions, offsetOf, sum } from './data'
 import { ChannelIcon } from './Channels'
 import { measure as measureAll } from './channels'
 import { CHANNELS, type Channel, type Order, type Product, isSale } from './shop'
@@ -25,7 +26,6 @@ export function ReportsView({
   onOpen: (id: string) => void
 }) {
   const [period, setPeriod] = useState('14')
-  const [at, setAt] = useState<number | null>(null)
   const [only, setOnly] = useState('all')
   const [by, setBy] = useState('product')
   const n = Number(period),
@@ -38,8 +38,7 @@ export function ReportsView({
   const orders = book.orders.filter(within(0, n)),
     now = measure(orders),
     before = n <= 14 ? measure(book.orders.filter(within(n, 2 * n))) : null
-  const days = salesByDay(book, n, only === 'all' ? undefined : (only as Channel)),
-    day = days[at ?? n - 1]
+  const days = salesByDay(book, n, only === 'all' ? undefined : (only as Channel))
   const change = (a: number, b?: number) =>
     b ? `${a >= b ? 'Tăng' : 'Giảm'} ${percent(Math.abs(a / b - 1))} so với ${n} ngày trước đó` : `Trong ${n} ngày qua`
   const channels = CHANNELS.map((name) => ({ name, ...measure(orders.filter((o) => o.channel === name)) }))
@@ -94,14 +93,7 @@ export function ReportsView({
               : 'Chưa có đơn nào trong khoảng này.'
           }
         />
-        <Segmented
-          className="mb-6 w-fit"
-          value={period}
-          onValueChange={(v) => {
-            setPeriod(v)
-            setAt(null)
-          }}
-        >
+        <Segmented className="mb-6 w-fit" value={period} onValueChange={setPeriod}>
           {['7', '14', '30'].map((d) => (
             <SegmentedItem key={d} value={d}>
               {d} ngày
@@ -109,33 +101,23 @@ export function ReportsView({
           ))}
         </Segmented>
       </div>
-      <div className="stats">
-        {(
-          [
-            ['Doanh thu', millions(now.revenue), change(now.revenue, before?.revenue)],
-            [
-              'Lãi sau phí kênh',
-              millions(now.profit),
-              now.revenue ? `${percent(now.profit / now.revenue)} doanh thu` : '',
-            ],
-            ['Đơn bán được', String(now.count), change(now.count, before?.count)],
-            [
-              'Giá trị mỗi đơn',
-              dong(now.count ? Math.round(now.revenue / now.count / 1000) * 1000 : 0),
-              'Trung bình, gồm cả đơn đội nhóm',
-            ],
-          ] as const
-        ).map(([k, v, d]) => (
-          <div key={k}>
-            <div className="text-meta text-muted-foreground">{k}</div>
-            <div className="money text-figure">{v}</div>
-            <div className="delta">{d}</div>
-          </div>
-        ))}
-      </div>
-      <div className="report">
-        <section>
-          <div className="flex flex-wrap items-center justify-between gap-2">
+      <section className="figures" aria-label="Số chính trong kỳ">
+        <Figure label="Doanh thu" n={now.revenue} note={change(now.revenue, before?.revenue)} />
+        <Figure
+          label="Lãi sau phí kênh"
+          n={now.profit}
+          note={now.revenue ? `${percent(now.profit / now.revenue)} doanh thu` : 'Chưa có doanh thu'}
+        />
+        <Figure label="Đơn bán được" n={now.count} count note={change(now.count, before?.count)} />
+        <Figure
+          label="Giá trị mỗi đơn"
+          n={now.count ? Math.round(now.revenue / now.count / 1000) * 1000 : 0}
+          note="Trung bình, gồm cả đơn đội nhóm"
+        />
+      </section>
+      <div className="tiles report">
+        <section className="tile fund span">
+          <div className="top">
             <h2>Doanh thu theo ngày</h2>
             <Select value={only} onValueChange={setOnly}>
               <SelectTrigger variant={only === 'all' ? 'default' : 'soft'} aria-label="Kênh bán">
@@ -152,97 +134,84 @@ export function ReportsView({
               </SelectContent>
             </Select>
           </div>
-          <p>
-            {at === null || at === n - 1 ? 'Hôm nay' : `Ngày ${shortDate(day.date)}`}{' '}
-            <span className="money">{dong(day.total)}</span>, {day.count} đơn
-          </p>
-          <DayBars days={days} at={at} setAt={setAt} />
+          <SalesPlot key={period} days={days} />
         </section>
-        <div className="pair">
-          <section>
-            <h2>So sánh kênh bán</h2>
-            <Table className="mt-2">
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Kênh</TableHead>
-                  <TableHead className="text-right">Đơn</TableHead>
-                  <TableHead className="wide text-right">Hoàn, huỷ</TableHead>
-                  <TableHead className="wide text-right">Phí kênh</TableHead>
-                  <TableHead className="text-right">Doanh thu</TableHead>
-                  <TableHead className="text-right">Lãi sau phí</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {channels.map((c) => (
-                  <TableRow key={c.name}>
-                    <TableHead scope="row" className="h-auto py-3 whitespace-normal">
-                      <span className="flex items-center gap-2 pb-1.5">
-                        <ChannelIcon c={c.name} />
-                        {c.name}
-                      </span>
-                      <span className="meter">
-                        <i style={{ width: `${(c.revenue / channels[0].revenue) * 100}%` }} />
-                      </span>
-                    </TableHead>
-                    <TableCell className="num text-right">{c.count}</TableCell>
-                    <TableCell className="wide num text-right">
-                      <span className="text-muted-foreground">{percent(c.failed)}</span>
-                    </TableCell>
-                    <TableCell className="wide money text-right">
-                      <span className="text-muted-foreground">{c.fee ? `−${millions(c.fee)}` : '-'}</span>
-                    </TableCell>
-                    <TableCell className="money text-right">{millions(c.revenue)}</TableCell>
-                    <TableCell className="text-right">
-                      <span className="money font-semibold">{millions(c.profit)}</span>
-                      <div className="text-meta text-muted-foreground">
-                        {percent(c.revenue ? c.profit / c.revenue : 0)}
-                      </div>
-                    </TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-          </section>
-          <section>
-            <h2>Kết quả kinh doanh</h2>
-            <dl className="result">
-              <dt>Doanh thu</dt>
-              <dd className="money">{millions(now.revenue)}</dd>
-              <dt>
-                Giá vốn hàng bán<small>Theo giá vốn hiện tại</small>
-              </dt>
-              <dd className="money">−{millions(now.cost)}</dd>
-              <dt className="total">Lãi gộp</dt>
-              <dd className="total money">{millions(now.revenue - now.cost)}</dd>
-              <dt>
-                Phí kênh bán<small>Ước tính theo phí đặt ở từng kênh</small>
-              </dt>
-              <dd className="money">−{millions(now.fee)}</dd>
-              {costs.map((c) => [
-                <dt key={c.name}>
-                  {c.name}
-                  {n < 30 && MONTHLY.includes(c.name) && <small>{n} ngày của chi phí 30 ngày qua</small>}
-                </dt>,
-                <dd key={`${c.name}-n`} className="money">
-                  −{millions(c.total)}
-                </dd>,
-              ])}
-              <dt className="total">{result >= 0 ? 'Lãi ước tính' : 'Lỗ ước tính'}</dt>
-              <dd className="total money">
-                {result < 0 && '−'}
-                {millions(Math.abs(result))}
-              </dd>
-            </dl>
-          </section>
-        </div>
-        <section>
-          <div className="flex flex-wrap items-center justify-between gap-2">
+        <section className="tile">
+          <h2>So sánh kênh bán</h2>
+          <ul className="compare">
+            {channels.map((c) => (
+              <li key={c.name}>
+                <div>
+                  <ChannelIcon c={c.name} />
+                  <span>{c.name}</span>
+                  <b>
+                    <Short n={c.revenue} />
+                  </b>
+                </div>
+                <span className="meter">
+                  <i style={{ width: `${channels[0].revenue ? (c.revenue / channels[0].revenue) * 100 : 0}%` }} />
+                </span>
+                <dl>
+                  {(
+                    [
+                      ['Đơn', c.count],
+                      ['Hoàn, huỷ', percent(c.failed)],
+                      ['Phí kênh', c.fee ? `−${millions(c.fee)}` : '-'],
+                      ['Lãi sau phí', millions(c.profit), percent(c.revenue ? c.profit / c.revenue : 0)],
+                    ] as const
+                  ).map(([k, v, share]) => (
+                    <div key={k}>
+                      <dt>{k}</dt>
+                      <dd className="money">
+                        {v}
+                        {share && <small>{share}</small>}
+                      </dd>
+                    </div>
+                  ))}
+                </dl>
+              </li>
+            ))}
+          </ul>
+        </section>
+        <section className="tile">
+          <h2>Kết quả kinh doanh</h2>
+          <dl className="result">
+            <dt>Doanh thu</dt>
+            <dd className="money">{millions(now.revenue)}</dd>
+            <dt>
+              Giá vốn hàng bán<small>Theo giá vốn hiện tại</small>
+            </dt>
+            <dd className="money">−{millions(now.cost)}</dd>
+            <dt className="total">Lãi gộp</dt>
+            <dd className="total money">{millions(now.revenue - now.cost)}</dd>
+            <dt>
+              Phí kênh bán<small>Ước tính theo phí đặt ở từng kênh</small>
+            </dt>
+            <dd className="money">−{millions(now.fee)}</dd>
+            {costs.map((c) => [
+              <dt key={c.name}>
+                {c.name}
+                {n < 30 && MONTHLY.includes(c.name) && <small>{n} ngày của chi phí 30 ngày qua</small>}
+              </dt>,
+              <dd key={`${c.name}-n`} className="money">
+                −{millions(c.total)}
+              </dd>,
+            ])}
+            <dt className="total">{result >= 0 ? 'Lãi ước tính' : 'Lỗ ước tính'}</dt>
+            <dd className="total money">
+              {result < 0 && '−'}
+              {millions(Math.abs(result))}
+            </dd>
+          </dl>
+        </section>
+        <section className="tile span">
+          <header>
             <h2>Bán gì có lãi</h2>
             <Segmented className="w-fit" value={by} onValueChange={setBy}>
               <SegmentedItem value="product">Sản phẩm</SegmentedItem>
               <SegmentedItem value="brand">Brand</SegmentedItem>
             </Segmented>
-          </div>
+          </header>
           <Table className="mt-2">
             <TableHeader>
               <TableRow>

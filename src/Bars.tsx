@@ -1,3 +1,4 @@
+import { type CSSProperties, useState } from 'react'
 import { type Book, dayAt, dong, shortDate } from './data'
 import { type Channel, isSale, totalOf } from './shop'
 
@@ -66,6 +67,31 @@ export function DayBars({
           <span>{(last - i) % gap === 0 ? shortDate(d.date) : ''}</span>
         </div>
       ))}
+    </div>
+  )
+}
+
+/** Biểu đồ cột trong thẻ. Rê hoặc chạm vào một cột thì số của ngày đó hiện ngay cạnh cột. */
+export function SalesPlot({ days }: { days: Day[] }) {
+  const [at, setAt] = useState<number | null>(null)
+  const n = days.length,
+    day = at === null ? undefined : days[at],
+    left = at !== null && at < n / 2
+  return (
+    <div className="salesplot">
+      <DayBars days={days} at={at} setAt={setAt} />
+      {day && at !== null && (
+        <div
+          className="tip"
+          role="status"
+          data-side={left ? 'right' : 'left'}
+          style={{ '--at': (left ? at + 1 : n - at) / n } as CSSProperties}
+        >
+          <strong>{at === n - 1 ? 'Hôm nay' : shortDate(day.date)}</strong>
+          <span className="money">{dong(day.total)}</span>
+          <small>{day.count} đơn</small>
+        </div>
+      )}
     </div>
   )
 }
