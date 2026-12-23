@@ -24,6 +24,7 @@ export type ShiftTotals = {
   later: number
   refund: number
   /** tiền mặt vẫn trong két vì đơn được hoàn bằng chuyển khoản */ stay?: number
+  /** tiền mặt vào hoặc ra két do phần chênh đổi hàng trả khác cách của đơn cũ */ swap?: number
 }
 export const STAFF = ['Hà', 'Minh', 'Phúc']
 
@@ -42,13 +43,19 @@ export function shiftTotals(all: Order[], id: string): ShiftTotals {
     bank: total(by('bank')) + bankDeposit,
     later: total(by('later')) - deposits,
     stay: cash(all.filter((o) => o.shiftId === id && o.refundBy === 'bank' && o.status === 'return')),
+    // Két đã đổi lúc đổi hàng, nên vẫn tính cả khi đơn được hoàn sau đó.
+    swap: all.reduce((n, o) => n + (o.shiftId === id ? (o.swapCash ?? 0) : 0), 0),
     refund: cash(all.filter((o) => o.refundShift === id && o.status === 'return')),
   }
 }
 /** Tiền trong két đúng ra phải có, tính từ tiền lẻ đầu ca và các đơn trả tiền mặt. */
 export function shiftStats(b: Book, s: Shift) {
   const t = s.sold ?? shiftTotals(b.orders, s.id)
-  return { ...t, revenue: t.cash + t.bank + t.later, expected: s.float + t.cash + (t.stay ?? 0) - t.refund }
+  return {
+    ...t,
+    revenue: t.cash + t.bank + t.later,
+    expected: s.float + t.cash + (t.stay ?? 0) + (t.swap ?? 0) - t.refund,
+  }
 }
 /** Tiền đếm được trừ tiền trên sổ của một ca đã chốt. */
 export const gapOf = (b: Book, s: Shift) => (s.counted ?? 0) - shiftStats(b, s).expected

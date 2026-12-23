@@ -349,11 +349,13 @@ export function OrderDialog({
   book,
   customer: who,
   onClose,
+  onShift,
   onSave,
 }: {
   book: Book
   customer?: Customer
   onClose: () => void
+  /** mở ca mà vẫn giữ đơn đang nhập */ onShift: () => void
   onSave: (v: Draft) => void
 }) {
   const [channel, setChannel] = useState<Channel>('Cửa hàng')
@@ -686,7 +688,12 @@ export function OrderDialog({
               <span className="money text-figure">{dong(total)}</span>
             </div>
             {closed && (
-              <p className="text-meta text-danger">Chưa mở ca. Mở ca ở trang Cửa hàng rồi mới bán tại quầy được.</p>
+              <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border p-3">
+                <span className="text-sm">Chưa mở ca. Mở ca rồi mới bán tại quầy được.</span>
+                <Button variant="soft" size="lg" type="button" onClick={onShift}>
+                  Mở ca
+                </Button>
+              </div>
             )}
             {leaving ? (
               <div role="alert" className="flex flex-wrap items-center justify-between gap-3 rounded-lg border p-3">

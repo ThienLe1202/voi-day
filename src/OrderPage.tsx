@@ -19,6 +19,7 @@ import {
   levels,
   netOf,
   noPlace,
+  payName,
   shortOrders,
   timeline,
   totalOf,
@@ -37,7 +38,7 @@ export const isTracked = (o: Order) => o.channel !== 'Cửa hàng' && STEPS.some
 
 /** Dòng ngay dưới trạng thái: mốc gần nhất có lưu ngày, và kênh bán. */
 export function when(o: Order) {
-  if (o.channel === 'Cửa hàng') return `Mua ngày ${shortDate(o.date)} tại cửa hàng`
+  if (o.channel === 'Cửa hàng') return `Mua ngày ${shortDate(o.date)} tại cửa hàng${o.byOwner ? ', chủ shop bán' : ''}`
   const via = `qua ${o.channel === 'Web riêng' ? 'web riêng' : o.channel}`
   if (o.status === 'done' && o.received) return `Khách nhận ngày ${shortDate(o.received)} ${via}`
   if (isOut(o.status) && o.shipped) return `Gửi ngày ${shortDate(o.shipped)} ${via}`
@@ -360,7 +361,7 @@ export function OrderPage({
               <h2 className="text-subhead">Thanh toán</h2>
               {o.pay && (
                 <p>
-                  {o.deposit ? `Đặt cọc ${dong(o.deposit.amount)} bằng ${PAY[o.deposit.by].toLowerCase()}` : PAY[o.pay]}
+                  {o.deposit ? `Đặt cọc ${dong(o.deposit.amount)} bằng ${PAY[o.deposit.by].toLowerCase()}` : payName(o)}
                   {o.due &&
                     !o.deposit &&
                     isSale(o) &&

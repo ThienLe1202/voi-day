@@ -11,6 +11,7 @@ import { Thumb } from './Products'
 import { CartLines, Stepper, VariantDialog, addLine, isOver } from './Sell'
 import { type Book, dayLabel, dong, offsetOf } from './data'
 import { type Line, type Order, PAY, countOf, findVariant, levels, totalOf } from './shop'
+import { openShift, shiftStats } from './store'
 import { PageHead } from './views'
 
 const REASONS = ['Không vừa size', 'Khách đổi ý', 'Hàng lỗi', 'Lý do khác']
@@ -19,7 +20,14 @@ const soldOn = (o: Order) => {
   return d.startsWith('Hôm') ? d.toLowerCase() : d
 }
 
-export type SwapResult = { order: Order; back: Record<string, number>; lines: Line[]; reason: string; broken: boolean }
+export type SwapResult = {
+  order: Order
+  back: Record<string, number>
+  lines: Line[]
+  reason: string
+  broken: boolean
+  by?: 'cash' | 'bank'
+}
 
 /** Nhân viên đổi trả được đơn tại quầy trong 30 ngày. Đơn đội nhóm do chủ shop xử lý. */
 export const swappable = (o: Order) =>
@@ -40,6 +48,8 @@ export function SwapView({
   const [way, setWay] = useState('swap')
   const [lines, setLines] = useState<Line[]>([])
   const [reason, setReason] = useState(REASONS[0])
+  /** cách trả phần chênh, để trống thì theo đơn cũ */
+  const [typedBy, setBy] = useState<'cash' | 'bank'>()
   const [picking, setPicking] = useState(false)
   const order = book.orders.find((o) => o.id === id && o.status === 'done'),
     all = levels(book)
@@ -75,7 +85,11 @@ export function SwapView({
     fresh = swapping ? totalOf(lines) : 0,
     more = fresh - worth,
     broken = reason === 'Hàng lỗi',
-    cash = order?.pay === 'cash'
+    shift = openShift(book),
+    canCash = more >= 0 || (!!shift && shiftStats(book, shift).expected >= -more),
+    picked = (swapping && typedBy) || (order?.pay === 'cash' ? 'cash' : 'bank'),
+    by = swapping && !canCash ? 'bank' : picked,
+    cash = by === 'cash'
   const over = swapping && isOver(lines, all),
     ready = returned.length > 0 && (!swapping || lines.length > 0) && !over
   const first = returned[0] && findVariant(book, returned[0].variant).product
@@ -87,7 +101,7 @@ export function SwapView({
     ? 'Két không đổi.'
     : cash
       ? `Két ${more > 0 ? 'thêm' : 'bớt'} ${dong(Math.abs(more))}.`
-      : `Khách đã chuyển khoản nên phần chênh cũng chuyển khoản, két không đổi.`
+      : 'Phần chênh chuyển khoản, két không đổi.'
   return (
     <>
       <PageHead title="Đổi, trả hàng" note="Tìm đơn đã bán, chọn món khách mang lại, rồi chọn đổi hay trả tiền." />
@@ -251,6 +265,20 @@ export function SwapView({
               <dt className="total">{more < 0 ? 'Trả lại khách' : 'Khách trả thêm'}</dt>
               <dd className="total money">{dong(Math.abs(more))}</dd>
             </dl>
+            {swapping && ready && more !== 0 && (
+              <div className="field mt-4">
+                <span className="text-sm font-medium">{more > 0 ? 'Khách trả thêm bằng' : 'Trả lại khách bằng'}</span>
+                <Segmented value={by} onValueChange={(v) => setBy(v as 'cash' | 'bank')}>
+                  <SegmentedItem value="cash" disabled={!canCash}>
+                    Tiền mặt
+                  </SegmentedItem>
+                  <SegmentedItem value="bank">Chuyển khoản</SegmentedItem>
+                </Segmented>
+                {!canCash && (
+                  <span className="text-meta text-muted-foreground">Két không đủ tiền mặt để trả lại khách.</span>
+                )}
+              </div>
+            )}
             <p className="mt-4 mb-4 text-meta text-muted-foreground">
               {ready
                 ? `${stock}${moved} ${till}`
@@ -263,7 +291,7 @@ export function SwapView({
             <Button
               size="lg"
               disabled={!ready}
-              onClick={() => onDone({ order, back, lines: swapping ? lines : [], reason, broken })}
+              onClick={() => onDone({ order, back, lines: swapping ? lines : [], reason, broken, by })}
             >
               {swapping ? 'Xong, đổi hàng' : 'Xong, trả tiền'}
             </Button>

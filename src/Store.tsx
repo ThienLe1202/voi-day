@@ -91,6 +91,17 @@ export function StoreView({ book, openId, onOpen, onSell, onTask }: Props) {
                   <dd className="money">+{dong(stats.stay)}</dd>
                 </>
               )}
+              {!!stats.swap && (
+                <>
+                  <dt>
+                    Phần chênh khi đổi hàng<small>Tính vào tiền mặt</small>
+                  </dt>
+                  <dd className="money">
+                    {stats.swap > 0 ? '+' : '−'}
+                    {dong(Math.abs(stats.swap))}
+                  </dd>
+                </>
+              )}
               {stats.refund > 0 && (
                 <>
                   <dt>Trả lại khách hoàn hàng</dt>
@@ -103,6 +114,17 @@ export function StoreView({ book, openId, onOpen, onSell, onTask }: Props) {
                 Khách chuyển khoản<small>Vào thẳng tài khoản, không qua két</small>
               </dt>
               <dd className="money">{dong(stats.bank)}</dd>
+              {!!stats.swap && (
+                <>
+                  <dt>
+                    Phần chênh khi đổi hàng<small>Tính vào chuyển khoản</small>
+                  </dt>
+                  <dd className="money">
+                    {stats.swap < 0 ? '+' : '−'}
+                    {dong(Math.abs(stats.swap))}
+                  </dd>
+                </>
+              )}
             </dl>
           ) : (
             <p className="mt-3 text-meta text-muted-foreground">

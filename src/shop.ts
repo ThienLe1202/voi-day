@@ -39,6 +39,8 @@ export type Order = {
   pay?: Pay
   fee?: number
   shiftId?: string
+  /** tiền mặt vào (dương) hoặc ra (âm) két khác với `pay`, khi phần chênh đổi hàng trả bằng cách khác đơn cũ */ swapCash?: number
+  /** chủ shop tự bán tại quầy trong ca của nhân viên */ byOwner?: boolean
   refundShift?: string
   missing?: string[]
   partOf?: string
@@ -94,7 +96,11 @@ export const TEAM = 'Đội nhóm'
 /** Đơn đội nhóm phải đặt cọc ít nhất chừng này phần trăm giá trị đơn. */
 export const DEPOSIT = 35
 export const minDeposit = (total: number) => Math.min(total, Math.ceil((total * DEPOSIT) / 100 / 1000) * 1000)
-export const payName = (o: Order) => (o.deposit ? 'Đặt cọc' : o.pay && PAY[o.pay])
+export const payName = (o: Order) =>
+  o.deposit
+    ? 'Đặt cọc'
+    : o.pay &&
+      `${PAY[o.pay]}${o.swapCash ? `, phần chênh ${PAY[o.pay === 'cash' ? 'bank' : 'cash'].toLowerCase()}` : ''}`
 export const unitOf = (g: Group) => (g === 'Giày' ? 'đôi' : 'cái')
 export const STATUS: Record<
   Status,
@@ -457,7 +463,7 @@ export function setStatus(b: Book, id: string, to: Status): Book {
 const nextCode = (b: Book) => `VD${Math.max(1000, ...b.orders.map((o) => Number(o.code.slice(2)))) + 1}`
 export function createOrder(
   b: Book,
-  v: Pick<Order, 'channel' | 'customer' | 'place' | 'lines' | 'due' | 'customerId' | 'pay' | 'deposit'>,
+  v: Pick<Order, 'channel' | 'customer' | 'place' | 'lines' | 'due' | 'customerId' | 'pay' | 'deposit' | 'byOwner'>,
 ): { book: Book; order: Order } {
   const code = nextCode(b)
   // Khách mới thì lưu luôn vào danh sách khách hàng.
@@ -599,7 +605,16 @@ export function takeBack(
   const kept = o.lines
     .map((l) => ({ ...l, qty: l.qty - (lines.find((x) => x.variant === l.variant)?.qty ?? 0) }))
     .filter((l) => l.qty)
-  const part: Order = { ...o, id: uid('o'), code: nextCode(b), lines, partOf: o.code, reason, refundBy }
+  const part: Order = {
+    ...o,
+    id: uid('o'),
+    code: nextCode(b),
+    lines,
+    partOf: o.code,
+    reason,
+    refundBy,
+    swapCash: undefined,
+  }
   const next = kept.length
     ? setStatus(
         { ...b, orders: [part, ...b.orders.map((x) => (x.id === id ? { ...x, lines: kept } : x))] },
@@ -624,7 +639,7 @@ export function takeBack(
     ],
   }
 }
-/** Đổi hàng: nhận lại món cũ rồi bán món mới, trả bằng đúng cách khách đã trả lần trước nên két chỉ đổi phần chênh. */
+/** Đổi hàng: nhận lại món cũ rồi bán món mới, giữ cách trả của đơn cũ. `by` là cách trả riêng cho phần chênh. */
 export function swap(
   b: Book,
   id: string,
@@ -632,6 +647,7 @@ export function swap(
   lines: Line[],
   reason: string,
   broken: boolean,
+  by?: 'cash' | 'bank',
 ): { book: Book; order: Order } {
   const o = b.orders.find((x) => x.id === id)!
   const made = createOrder(takeBack(b, id, back, reason, broken), {
@@ -642,7 +658,9 @@ export function swap(
     pay: o.pay,
     lines,
   })
-  return { order: made.order, book: patchOrder(made.book, made.order.id, { swapFor: o.code }) }
+  const more = totalOf(lines) - totalOf(o.lines.map((l) => ({ ...l, qty: Math.min(l.qty, back[l.variant] ?? 0) }))),
+    swapCash = more && by && by !== o.pay ? (by === 'cash' ? more : -more) : undefined
+  return { order: made.order, book: patchOrder(made.book, made.order.id, { swapFor: o.code, swapCash }) }
 }
 
 /** `supplier` là nhà cung cấp có sẵn hoặc tên một nhà cung cấp mới. */

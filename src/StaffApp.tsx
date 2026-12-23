@@ -291,7 +291,7 @@ export function StaffApp({ me, book, theme, onTheme, onRole, onSave }: Props) {
               code={swapping.code}
               onDone={(r) => {
                 if (r.lines.length) {
-                  const made = swap(book, r.order.id, r.back, r.lines, r.reason, r.broken)
+                  const made = swap(book, r.order.id, r.back, r.lines, r.reason, r.broken, r.by)
                   onSave(`Đã đổi hàng, đơn mới ${made.order.code}`, made.book)
                 } else onSave(`Đã trả tiền đơn ${r.order.code}`, takeBack(book, r.order.id, r.back, r.reason, r.broken))
                 setSwapping({ n: swapping.n + 1 })

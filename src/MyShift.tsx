@@ -140,6 +140,7 @@ export function MyShift({ shift, book, onClose }: { shift: Shift; book: Book; on
                       {o.customer}
                       {o.swapFor && `, đổi từ ${o.swapFor}`}
                     </div>
+                    {o.byOwner && <Badge className="mt-1">Chủ shop bán</Badge>}
                   </TableHead>
                   <TableCell className="wide">
                     {s.text}

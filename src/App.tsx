@@ -171,6 +171,7 @@ export function App() {
     back = useRef<Place | null>(null)
   const [finding, setFinding] = useState(false)
   const [tab, setTab] = useState<OrderTab>('all')
+  /** tăng thì danh sách đơn bắt đầu lại với bộ lọc trống */ const [listKey, setListKey] = useState(0)
   const [ordering, setOrdering] = useState<Customer | boolean>(false)
   const [supply, setSupply] = useState<SupplyTab>('orders')
   const [person, setPerson] = useState<{ customer?: Customer } | null>(null)
@@ -190,6 +191,12 @@ export function App() {
     bookNow.current = book
   }, [book])
   useEffect(() => keepRole(role), [role])
+  // Sang màn khác thì bỏ bộ lọc đơn, vì từ khoá cũng không còn.
+  useEffect(() => {
+    if (view === 'don-hang') return
+    setTab('all')
+    setChannel('all')
+  }, [view])
   // Trang để mở qua đêm thì dời ngày khi người xem quay lại.
   useEffect(() => {
     const wake = () => document.visibilityState === 'visible' && setRaw(toToday)
@@ -311,6 +318,7 @@ export function App() {
     lost = book.orders.filter((o) => o.missing && lacking.has(o.id)),
     waiting = lacking.size - lost.length,
     slow = lateOrders(book, lacking),
+    overdue = book.purchases.filter((p) => p.status === 'wait' && offsetOf(p.expected) < 0),
     gaps = newGaps(book),
     markets = lostTodo(book)
   const empty = book.products.flatMap((p) =>
@@ -323,6 +331,7 @@ export function App() {
     lost.length +
     (waiting ? 1 : 0) +
     (slow.size ? 1 : 0) +
+    overdue.length +
     gaps.length +
     markets.length
   /** Mở trang Cửa hàng, cuộn tới ca bị lệch và ghi là đã xem. */
@@ -380,10 +389,20 @@ export function App() {
       next,
     )
   }
+  /** Vào Đơn hàng từ menu thì danh sách mở lại từ đầu. Lùi từ trang đơn không đi qua đây nên bộ lọc còn nguyên. */
+  const fresher = (id: string) =>
+    id === 'don-hang'
+      ? () => {
+          origin.current = null
+          setTab('all')
+          setChannel('all')
+          setListKey((k) => k + 1)
+        }
+      : undefined
   const link = (id: string) => {
     const { label, Icon } = VIEWS.find((v) => v.id === id)!
     return (
-      <a href={`#${id}`} aria-current={view === id ? 'page' : undefined}>
+      <a href={`#${id}`} aria-current={view === id ? 'page' : undefined} onClick={fresher(id)}>
         <Icon width="16" height="16" />
         {label}
         {id === 'cong-no' && late.length > 0 && (
@@ -461,7 +480,12 @@ export function App() {
                     <Fragment key={id}>{link(id)}</Fragment>
                   ))}
                 </div>
-                <a className="narrow" href={`#${ids[0]}`} aria-current={ids.includes(view) ? 'page' : undefined}>
+                <a
+                  className="narrow"
+                  href={`#${ids[0]}`}
+                  aria-current={ids.includes(view) ? 'page' : undefined}
+                  onClick={fresher(ids[0])}
+                >
                   <Icon width="16" height="16" />
                   {label}
                   {label === 'Bán hàng' && todo.length > 0 && <small>{todo.length}</small>}
@@ -590,6 +614,17 @@ export function App() {
                     })}
                   </>
                 )}
+                {overdue.length > 0 && (
+                  <>
+                    <DropdownMenuLabel>Đơn nhập trễ hẹn</DropdownMenuLabel>
+                    {overdue.map((p) => (
+                      <DropdownMenuItem key={p.id} onSelect={() => open(p.id)}>
+                        {p.code}, {book.suppliers.find((s) => s.id === p.supplierId)?.name}, trễ {-offsetOf(p.expected)}{' '}
+                        ngày
+                      </DropdownMenuItem>
+                    ))}
+                  </>
+                )}
                 {gaps.length > 0 && (
                   <>
                     <DropdownMenuLabel>Lệch két</DropdownMenuLabel>
@@ -629,7 +664,7 @@ export function App() {
           {section && (
             <nav className="fintabs" aria-label={section.label}>
               {section.ids.map((id) => (
-                <a key={id} href={`#${id}`} aria-current={view === id ? 'page' : undefined}>
+                <a key={id} href={`#${id}`} aria-current={view === id ? 'page' : undefined} onClick={fresher(id)}>
                   {VIEWS.find((v) => v.id === id)!.label}
                 </a>
               ))}
@@ -653,6 +688,7 @@ export function App() {
           {view === 'don-hang' && (
             <div hidden={!!order}>
               <OrdersView
+                key={listKey}
                 book={book}
                 tab={tab}
                 setTab={setTab}
@@ -826,7 +862,13 @@ export function App() {
           book={book}
           closing={store.kind === 'close' ? openShift(book) : undefined}
           onClose={() => setStore(null)}
-          onStart={(v) => save(`Đã mở ${v.name.toLowerCase()}`, startShift(book, v))}
+          onStart={(v) => {
+            // Mở ca từ hộp Bán tại quầy thì hộp đó vẫn mở, đơn đang nhập còn nguyên.
+            const next = startShift(book, v)
+            notify(`Đã mở ${v.name.toLowerCase()}`, next)
+            setBook(next)
+            setStore(null)
+          }}
           onFinish={(v) => save('Đã chốt ca', closeShift(book, openShift(book)!.id, v))}
         />
       )}
@@ -845,8 +887,9 @@ export function App() {
           book={book}
           customer={ordering === true ? undefined : ordering}
           onClose={() => setOrdering(false)}
+          onShift={() => setStore({ kind: 'open' })}
           onSave={(v) => {
-            const r = createOrder(book, v)
+            const r = createOrder(book, { ...v, byOwner: v.channel === 'Cửa hàng' || undefined })
             save(
               v.deposit
                 ? `Đã nhận cọc đơn ${r.order.code}`
