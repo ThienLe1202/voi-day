@@ -29,7 +29,11 @@ export function DatePicker({
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
         <Button variant="outline" size="lg" className="w-full justify-between font-normal" id={id} type="button">
-          {toDate(value).toLocaleDateString('vi-VN', { day: '2-digit', month: '2-digit', year: 'numeric' })}
+          {value ? (
+            toDate(value).toLocaleDateString('vi-VN', { day: '2-digit', month: '2-digit', year: 'numeric' })
+          ) : (
+            <span className="text-muted-foreground">Chọn ngày</span>
+          )}
           <CalendarBlankIcon size={16} />
         </Button>
       </PopoverTrigger>
@@ -38,13 +42,13 @@ export function DatePicker({
           mode="single"
           required
           locale={vi}
-          selected={toDate(value)}
-          defaultMonth={toDate(value)}
+          selected={value ? toDate(value) : undefined}
+          defaultMonth={toDate(value || dayAt(0))}
           onSelect={pick}
           disabled={max ? { after: toDate(max) } : undefined}
           className="[--cell-size:--spacing(10)]"
         />
-        {offsetOf(value) !== 0 && (
+        {(!value || offsetOf(value) !== 0) && (
           <div className="border-t p-2">
             <Button variant="ghost" size="lg" className="w-full" type="button" onClick={() => pick(toDate(dayAt(0)))}>
               Hôm nay

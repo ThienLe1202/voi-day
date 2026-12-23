@@ -16,27 +16,51 @@ import { Panel } from './Panel'
 import { type Order, type Purchase, TEAM, countOf, totalOf } from './shop'
 import { type Item, type Kind, CATEGORIES, SALES, dayAt, dong, offsetOf, shortDate } from './data'
 
-type Save = (v: Omit<Item, 'id' | 'done'>, plan?: boolean) => void
-type FormProps = { item: Item | null; initialKind?: Kind; onClose: () => void; onSave: Save; onDelete?: () => void }
+type Save = (v: Omit<Item, 'id'>, plan?: boolean) => void
+type FormProps = {
+  item: Item | null
+  initialKind?: Kind
+  /** thêm từ trang Công nợ: khoản mới mặc định chưa thu, chưa trả */ owed?: boolean
+  onClose: () => void
+  onSave: Save
+  onDelete?: () => void
+}
 
-function ItemForm({ item, initialKind = 'out', onClose, onSave, onDelete }: FormProps) {
+function ItemForm({ item, initialKind = 'out', owed = false, onClose, onSave, onDelete }: FormProps) {
+  /** Tiền khách còn phải trả thường là của đội nhóm. */
+  const firstOf = (k: Kind) => (owed && k === 'in' ? TEAM : CATEGORIES[k][0])
   const [kind, setKind] = useState<Kind>(item?.kind ?? initialKind)
   const [name, setName] = useState(item?.name ?? '')
   const [amount, setAmount] = useState(item?.amount ?? 0)
-  const [date, setDate] = useState(item?.date ?? dayAt(0))
-  const [category, setCategory] = useState(item?.category ?? CATEGORIES[initialKind][0])
+  const [date, setDate] = useState(item?.date ?? (owed ? '' : dayAt(0)))
+  const [done, setDone] = useState(item?.done ?? !owed)
+  const [category, setCategory] = useState(item?.category ?? firstOf(initialKind))
   const [tried, setTried] = useState(false)
   const [plan, setPlan] = useState(true)
-  const canPlan = !item && kind === 'in' && SALES.includes(category) && !!date && offsetOf(date) > 0
+  const canPlan = !item && !owed && !done && kind === 'in' && SALES.includes(category) && !!date && offsetOf(date) > 0
+  const verb = kind === 'in' ? 'thu' : 'trả'
   const errors = {
     name: !name.trim() && 'Nhập nội dung',
     amount: !amount && 'Nhập số tiền lớn hơn 0',
-    date: !date ? 'Chọn ngày' : item?.done && offsetOf(date) > 0 && 'Giao dịch đã xong không thể ở tương lai',
+    date: !date
+      ? done
+        ? 'Chọn ngày'
+        : `Chọn hạn ${verb}`
+      : done && offsetOf(date) > 0 && 'Giao dịch đã xong không thể ở tương lai',
   }
-  const hint =
-    date && offsetOf(date) <= 0
-      ? 'Ghi vào sổ giao dịch, quỹ hôm nay thay đổi ngay.'
-      : 'Ngày ở tương lai nên khoản này vào dự báo, chưa trừ quỹ.'
+  const hint = done
+    ? 'Ghi vào sổ giao dịch, quỹ hôm nay thay đổi ngay.'
+    : 'Khoản này nằm trong Công nợ, quỹ chưa đổi cho tới khi bạn đánh dấu đã xong.'
+  /** Khoản đã thu thì ngày không ở tương lai, nên đổi trạng thái có thể phải đổi cả ngày. */
+  const setState = (v: boolean) => {
+    setDone(v)
+    if (v && (!date || offsetOf(date) > 0)) setDate(dayAt(0))
+    if (!v && date === dayAt(0)) setDate('')
+  }
+  const pickDate = (v: string) => {
+    setDate(v)
+    if (!item && offsetOf(v) > 0) setDone(false)
+  }
   const err = (m: string | false | undefined, id: string) =>
     tried && m ? (
       <span className="text-meta text-danger" id={id}>
@@ -51,7 +75,7 @@ function ItemForm({ item, initialKind = 'out', onClose, onSave, onDelete }: Form
         e.preventDefault()
         setTried(true)
         if (!errors.name && !errors.amount && !errors.date)
-          onSave({ kind, name: name.trim(), amount, date, category }, canPlan && plan)
+          onSave({ kind, name: name.trim(), amount, date, category, done }, canPlan && plan)
       }}
     >
       <div className="flex flex-col gap-4">
@@ -59,12 +83,21 @@ function ItemForm({ item, initialKind = 'out', onClose, onSave, onDelete }: Form
           value={kind}
           onValueChange={(v) => {
             setKind(v as Kind)
-            setCategory(CATEGORIES[v as Kind][0])
+            setCategory(firstOf(v as Kind))
           }}
         >
           <SegmentedItem value="in">Tiền vào</SegmentedItem>
           <SegmentedItem value="out">Tiền ra</SegmentedItem>
         </Segmented>
+        {!item && (
+          <div className="flex flex-col gap-1">
+            <span className="text-sm font-medium">Trạng thái</span>
+            <Segmented value={done ? 'yes' : 'no'} onValueChange={(v) => setState(v === 'yes')}>
+              <SegmentedItem value="no">Chưa {verb}</SegmentedItem>
+              <SegmentedItem value="yes">Đã {verb}</SegmentedItem>
+            </Segmented>
+          </div>
+        )}
         <div className="flex flex-col gap-1">
           <label className="text-sm font-medium" htmlFor="name">
             Nội dung
@@ -99,9 +132,9 @@ function ItemForm({ item, initialKind = 'out', onClose, onSave, onDelete }: Form
           </div>
           <div className="flex flex-col gap-1">
             <label className="text-sm font-medium" htmlFor="date">
-              Ngày
+              {done ? 'Ngày' : `Hạn ${verb}`}
             </label>
-            <DatePicker id="date" value={date} onChange={setDate} max={item?.done ? dayAt(0) : undefined} />
+            <DatePicker id="date" value={date} onChange={pickDate} max={item?.done ? dayAt(0) : undefined} />
             {err(errors.date, 'date-e')}
           </div>
         </div>
@@ -154,12 +187,22 @@ function ItemForm({ item, initialKind = 'out', onClose, onSave, onDelete }: Form
   )
 }
 
-export function AddDialog({ kind, onClose, onSave }: { kind: Kind; onClose: () => void; onSave: Save }) {
+export function AddDialog({
+  kind,
+  owed,
+  onClose,
+  onSave,
+}: {
+  kind: Kind
+  owed: boolean
+  onClose: () => void
+  onSave: Save
+}) {
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()}>
       <DialogContent className="sm:max-w-[480px]" aria-describedby={undefined}>
         <DialogTitle className="text-heading">Thêm khoản</DialogTitle>
-        <ItemForm item={null} initialKind={kind} onClose={onClose} onSave={onSave} />
+        <ItemForm item={null} initialKind={kind} owed={owed} onClose={onClose} onSave={onSave} />
       </DialogContent>
     </Dialog>
   )
@@ -168,7 +211,7 @@ export function AddDialog({ kind, onClose, onSave }: { kind: Kind; onClose: () =
 const reminder = (t: Item, deposit?: number) =>
   `Chào ${t.name}, Sân Nhà Sport xin nhắc ${deposit ? `phần còn lại ${dong(t.amount)} (đã đặt cọc ${dong(deposit)})` : `khoản ${dong(t.amount)}`} hẹn ngày ${shortDate(t.date)}. Mình cho shop xin ngày chuyển khoản dự kiến nhé. Cảm ơn bạn!`
 
-type PanelProps = Required<Omit<FormProps, 'item' | 'initialKind'>> & {
+type PanelProps = Required<Omit<FormProps, 'item' | 'initialKind' | 'owed'>> & {
   item: Item
   onPin: () => void
   onDone: () => void

@@ -289,7 +289,7 @@ export function App() {
     onOff: (variant, c, off) =>
       save(off ? `Đã ghi nhận tắt trên ${c}` : `Đã ghi nhận bật lại trên ${c}`, setOff(book, variant, c, off)),
   }
-  const add = (kind: Kind = 'out') => {
+  const add = (kind: Kind = view === 'cong-no' ? debt : 'out') => {
     setOpenId(null)
     setAdding(kind)
   }
@@ -707,8 +707,11 @@ export function App() {
       {adding && (
         <AddDialog
           kind={adding}
+          owed={view === 'cong-no'}
           onClose={() => setAdding(null)}
-          onSave={(v, isPlan) =>
+          onSave={(v, isPlan) => {
+            // Mở đúng thẻ chứa khoản vừa thêm.
+            if (!v.done) setDebt(v.kind)
             change('Đã thêm khoản', {
               ...book,
               items: [
@@ -717,11 +720,10 @@ export function App() {
                   ...v,
                   ...(isPlan && { from: planStart(book.items, v) }),
                   id: `u${Date.now()}`,
-                  done: offsetOf(v.date) <= 0,
                 },
               ],
             })
-          }
+          }}
         />
       )}
       {opened && (
