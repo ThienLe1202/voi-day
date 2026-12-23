@@ -83,6 +83,14 @@ export function StoreView({ book, openId, onOpen, onSell, onTask }: Props) {
                 Khách trả tiền mặt<small>{stats.cashCount} đơn</small>
               </dt>
               <dd className="money">+{dong(stats.cash)}</dd>
+              {!!stats.stay && (
+                <>
+                  <dt>
+                    Tiền mặt của đơn đã hoàn<small>Hoàn cho khách bằng chuyển khoản</small>
+                  </dt>
+                  <dd className="money">+{dong(stats.stay)}</dd>
+                </>
+              )}
               {stats.refund > 0 && (
                 <>
                   <dt>Trả lại khách hoàn hàng</dt>

@@ -2,6 +2,7 @@ import { useEffect, useRef } from 'react'
 import { Button } from '@/components/ui/button'
 import { CaretRightIcon, CheckIcon } from '@phosphor-icons/react'
 import { Thumb } from './Products'
+import type { ReturnAsk } from './Return'
 import { type Book, type Item, dong, shortDate } from './data'
 import {
   NEXT,
@@ -9,6 +10,7 @@ import {
   PAY,
   STATUS,
   type Status,
+  canReopen,
   countOf,
   findVariant,
   isOut,
@@ -79,9 +81,11 @@ type Props = {
   onStatus: (to: Status) => void
   /** gỡ báo thiếu hàng của nhân viên */ onFound: () => void
   onBuy: (product: string) => void
+  /** huỷ và hoàn đều hỏi lại trước */ onAsk: (ask: ReturnAsk) => void
+  onReopen: () => void
 }
 
-export function OrderPage({ order: o, book, item, from, onOpen, onStatus, onFound, onBuy }: Props) {
+export function OrderPage({ order: o, book, item, from, onOpen, onStatus, onFound, onBuy, onAsk, onReopen }: Props) {
   const title = useRef<HTMLHeadingElement>(null)
   useEffect(() => title.current?.focus({ preventScroll: true }), [])
   const all = levels(book),
@@ -133,6 +137,11 @@ export function OrderPage({ order: o, book, item, from, onOpen, onStatus, onFoun
               </h1>
               <p>{when(o)}</p>
             </div>
+            {o.status === 'back' && (
+              <Button size="lg" onClick={() => onAsk('got')}>
+                Đã nhận hàng hoàn
+              </Button>
+            )}
             {next && (
               <Button
                 size="lg"
@@ -264,7 +273,13 @@ export function OrderPage({ order: o, book, item, from, onOpen, onStatus, onFoun
               <p className="soft">
                 {o.status === 'cancel'
                   ? 'Đơn đã huỷ nên không thu tiền.'
-                  : 'Khách đã hoàn hàng, tiền được rút khỏi sổ.'}
+                  : o.status === 'back'
+                    ? item?.done
+                      ? 'Tiền được hoàn cho khách khi shop nhận lại hàng.'
+                      : 'Khoản tiền chưa về đã rút khỏi dự báo.'
+                    : o.refundBy === 'bank'
+                      ? 'Khách đã hoàn hàng, shop trả tiền bằng chuyển khoản.'
+                      : 'Khách đã hoàn hàng, tiền được rút khỏi sổ.'}
               </p>
             )}
           </section>
@@ -292,17 +307,30 @@ export function OrderPage({ order: o, book, item, from, onOpen, onStatus, onFoun
           )}
           {waiting && (
             <section>
-              <Button variant="destructive" size="lg" onClick={() => onStatus('cancel')}>
+              <Button variant="destructive" size="lg" onClick={() => onAsk('cancel')}>
                 Huỷ đơn
               </Button>
             </section>
           )}
-          {isOut(o.status) && (
+          {isOut(o.status) && o.status !== 'back' && (
             <section>
-              <Button variant="destructive" size="lg" onClick={() => onStatus('return')}>
+              <Button variant="destructive" size="lg" onClick={() => onAsk(store ? 'store' : 'back')}>
                 Khách hoàn hàng
               </Button>
-              <p className="soft mt-2">Hàng cộng lại vào kho, tiền được rút khỏi sổ.</p>
+            </section>
+          )}
+          {canReopen(o) && (
+            <section>
+              <Button variant="secondary" size="lg" onClick={onReopen}>
+                Mở lại đơn
+              </Button>
+              <p className="soft mt-2">
+                {o.status === 'cancel'
+                  ? `Đơn về lại ${o.confirmed ? 'Chờ đóng gói' : 'Chờ xác nhận'}.`
+                  : o.status === 'back'
+                    ? `Khách không hoàn nữa, đơn về lại ${o.was === 'done' ? 'Hoàn tất' : 'Đang giao'}.`
+                    : 'Chưa nhận được hàng, đơn về lại Đang hoàn về.'}
+              </p>
             </section>
           )}
         </div>

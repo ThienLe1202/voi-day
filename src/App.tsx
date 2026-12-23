@@ -42,9 +42,11 @@ import { CustomerDialog, CustomerPanel, CustomersView } from './Customers'
 import { PurchasePanel, SupplierDialog, SupplierPanel, SuppliersView, type SupplyTab } from './Suppliers'
 import { ReportsView } from './Reports'
 import { ChannelPanel, type ChannelTab, ChannelsView, MarketPanel } from './Channels'
-import { ONLINE, type Online, autoSync, push, setSync } from './channels'
+import { ONLINE, type Online, autoSync, lostTodo, push, setOff, setSync } from './channels'
 import { ListingDialog } from './Listing'
 import { ShiftDialog, StoreView, type StoreTask, TransferDialog } from './Store'
+import { type LostActions } from './Lost'
+import { ReturnDialog, type ReturnAsk } from './Return'
 import { closeShift, gapOf, newGaps, openShift, seeGap, startShift } from './store'
 import { sampleBook } from './sample'
 import {
@@ -58,7 +60,10 @@ import {
   levels,
   purchase,
   receivePurchase,
+  clearLost,
+  findVariant,
   recount,
+  reopen,
   setMissing,
   setStatus,
   shortOrders,
@@ -169,6 +174,7 @@ export function App() {
   const [channelTab, setChannelTab] = useState<ChannelTab>('all')
   const [listing, setListing] = useState<{ product?: string } | null>(null)
   const [store, setStore] = useState<StoreTask | null>(null)
+  const [asking, setAsking] = useState<ReturnAsk | null>(null)
   const [task, setTask] = useState<StockTask | null>(null)
 
   /** Sổ mới nhất cho các hàm chỉ gắn một lần lúc mở trang. */
@@ -202,6 +208,7 @@ export function App() {
       if (staffViewFromHash()) setRole((r) => (r === 'owner' ? onDuty(bookNow.current) : r))
       setView(view)
       setOrderCode(code)
+      setAsking(null)
       setPreview(null)
       setOpenId(back.current?.openId ?? null)
     }
@@ -245,6 +252,7 @@ export function App() {
     setVendor(null)
     setListing(null)
     setStore(null)
+    setAsking(null)
   }
   const update = (id: string, patch: Partial<Item>): Book => ({
     ...book,
@@ -275,6 +283,12 @@ export function App() {
   const online = ONLINE.find((c) => c === openId),
     tin = book.market.find((m) => m.id === openId)
   const syncNow = (c: Online) => save(`Đã đồng bộ ${c}`, push(book, c))
+  const lostActions: LostActions = {
+    onCount: (product) => setTask({ mode: 'count', product }),
+    onFound: (variant) => save('Đã ghi nhận tìm thấy hàng', clearLost(book, [variant])),
+    onOff: (variant, c, off) =>
+      save(off ? `Đã ghi nhận tắt trên ${c}` : `Đã ghi nhận bật lại trên ${c}`, setOff(book, variant, c, off)),
+  }
   const add = (kind: Kind = 'out') => {
     setOpenId(null)
     setAdding(kind)
@@ -291,11 +305,13 @@ export function App() {
     lacking = shortOrders(book, all),
     lost = book.orders.filter((o) => o.missing && lacking.has(o.id)),
     waiting = lacking.size - lost.length,
-    gaps = newGaps(book)
+    gaps = newGaps(book),
+    markets = lostTodo(book)
   const empty = book.products.flatMap((p) =>
     p.variants.filter((v) => variantHealth(p, all[v.id]) === 'out').map((v) => ({ p, v })),
   )
-  const alerts = fresh.length + empty.length + late.length + lost.length + (waiting ? 1 : 0) + gaps.length
+  const alerts =
+    fresh.length + empty.length + late.length + lost.length + (waiting ? 1 : 0) + gaps.length + markets.length
   /** Mở trang Cửa hàng, cuộn tới ca bị lệch và ghi là đã xem. */
   const showGap = (id: string) => {
     setBook((b) => seeGap(b, id))
@@ -538,6 +554,25 @@ export function App() {
                     ))}
                   </>
                 )}
+                {markets.length > 0 && (
+                  <>
+                    <DropdownMenuLabel>Cần làm trên sàn</DropdownMenuLabel>
+                    {markets.map(({ variant, channel, turnOff }) => {
+                      const f = findVariant(book, variant)
+                      return (
+                        <DropdownMenuItem
+                          key={variant + channel}
+                          onSelect={() => {
+                            setOpenId(null)
+                            location.hash = 'kenh-ban'
+                          }}
+                        >
+                          {turnOff ? 'Tắt' : 'Bật lại'} trên {channel}: {f.product.name}, {f.variant.name}
+                        </DropdownMenuItem>
+                      )
+                    })}
+                  </>
+                )}
                 {gaps.length > 0 && (
                   <>
                     <DropdownMenuLabel>Lệch két</DropdownMenuLabel>
@@ -621,6 +656,8 @@ export function App() {
               from={{ href: `#${source.id}`, label: source.label }}
               onOpen={open}
               onStatus={(to) => advance([order.id], to)}
+              onAsk={setAsking}
+              onReopen={() => save(`Đã mở lại đơn ${order.code}`, reopen(book, order.id))}
               onFound={() => save('Đã gỡ báo thiếu hàng', setMissing(book, order.id))}
               onBuy={(product) => setTask({ mode: 'in', product })}
             />
@@ -634,12 +671,13 @@ export function App() {
               onOpen={open}
               onEdit={(product) => setListing({ product })}
               onSync={syncNow}
+              lost={lostActions}
             />
           )}
           {view === 'cua-hang' && (
             <StoreView book={book} openId={openId} onOpen={open} onSell={newOrder} onTask={setStore} />
           )}
-          {view === 'san-pham' && <ProductsView book={book} openId={openId} onOpen={open} />}
+          {view === 'san-pham' && <ProductsView book={book} openId={openId} onOpen={open} lost={lostActions} />}
           {view === 'khach-hang' && <CustomersView book={book} openId={openId} onOpen={open} />}
           {view === 'nha-cung-cap' && (
             <SuppliersView
@@ -793,6 +831,9 @@ export function App() {
             showOrder(r.order.code)
           }}
         />
+      )}
+      {asking && order && (
+        <ReturnDialog ask={asking} order={order} book={book} onClose={() => setAsking(null)} onSave={save} />
       )}
       {task && (task.mode === 'in' || task.mode === 'count') && (
         <StockDialog

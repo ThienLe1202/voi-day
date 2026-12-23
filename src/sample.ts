@@ -29,6 +29,7 @@ import {
   netOf,
   totalOf,
   transitDays,
+  sendBack,
 } from './shop'
 import { STAFF, type Shift, shiftTotals } from './store'
 
@@ -907,5 +908,8 @@ export function sampleBook(): Book {
   for (const [id, n] of Object.entries(drift)) old[id] = (old[id] ?? 0) + n
   const ago = (min: number) => new Date(Date.now() - min * 6e4).toISOString()
   book = setSync(book, 'TikTok Shop', { auto: false, pushed: old, at: ago(26 * 60) })
+  // Một đơn giao không thành công đang trên đường về, để thấy bước nhận hàng hoàn.
+  const failed = book.orders.findLast((o) => o.status === 'ship')
+  if (failed) book = sendBack(book, failed.id, 'Giao không thành công')
   return setSync(setSync(book, 'Shopee', { at: ago(4) }), 'Web riêng', { at: ago(1) })
 }

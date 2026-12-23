@@ -62,7 +62,7 @@ import {
   sum,
 } from './data'
 import { ChannelIcon, SyncBadge } from './Channels'
-import { ONLINE, gapsOf, measure } from './channels'
+import { ONLINE, gapsOf, lostTodo, measure } from './channels'
 import { openShift, shiftStats } from './store'
 import { Button } from '@/components/ui/button'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
@@ -162,6 +162,11 @@ export function HomeView({
     late = sum(book.items.filter((t) => !t.done && t.kind === 'in' && offsetOf(t.date) < 0))
   const waiting = book.orders.filter((o) => o.status === 'new' || o.status === 'pack'),
     lacking = shortOrders(book, all).size
+  const off = new Set(
+    lostTodo(book)
+      .filter((x) => x.turnOff)
+      .map((x) => x.variant),
+  ).size
   const wrong = ONLINE.map((c) => ({ c, n: gapsOf(book, c, all).filter((g) => g.over).length })).filter((x) => x.n)
   const restock = book.products
     .flatMap((p) => p.variants.map((v) => ({ p, v, l: all[v.id], h: variantHealth(p, all[v.id]) })))
@@ -205,6 +210,14 @@ export function HomeView({
                 <CaretRightIcon size={14} />
               </button>
             </li>
+            {off > 0 && (
+              <li>
+                <a href="#kenh-ban">
+                  {off} phân loại cần tắt trên sàn vì không tìm thấy hàng
+                  <CaretRightIcon size={14} />
+                </a>
+              </li>
+            )}
             {wrong.map(({ c, n }) => (
               <li key={c}>
                 <a href="#kenh-ban">
@@ -380,7 +393,7 @@ function TodoCard({ book, onOrders, onNew }: { book: Book; onOrders: (t: OrderTa
     ['new', 'Chờ xác nhận', 'Kiểm tra rồi xác nhận với khách'],
     ['pack', 'Chờ đóng gói', 'Đóng gói và giao cho vận chuyển'],
     ['ship', 'Đang giao', 'Chờ khách nhận hàng'],
-    ['return', 'Hoàn hàng', 'Đã cộng lại vào kho'],
+    ['back', 'Đang hoàn về', 'Nhận lại hàng rồi kiểm tra tình trạng'],
   ]
   return (
     <Tile

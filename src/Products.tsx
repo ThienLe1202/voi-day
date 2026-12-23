@@ -46,6 +46,7 @@ import {
   unitOf,
   variantHealth,
 } from './shop'
+import { type LostActions, LostList } from './Lost'
 import { PageHead, Row, Stats } from './views'
 
 export const ICONS = { Giày: SneakerIcon, Áo: TShirtIcon, Quần: PantsIcon, 'Phụ kiện': BackpackIcon }
@@ -75,10 +76,12 @@ export function ProductsView({
   book,
   openId,
   onOpen,
+  lost,
 }: {
   book: Book
   openId: string | null
   onOpen: (id: string) => void
+  lost: LostActions
 }) {
   const [query, setQuery] = useState('')
   const [group, setGroup] = useState('all')
@@ -116,6 +119,7 @@ export function ProductsView({
             : 'Không có phân loại nào dưới mức tối thiểu.'
         }
       />
+      <LostList {...lost} book={book} />
       <Stats
         items={[
           ['Tổng tồn', rows.reduce((s, r) => s + r.t.on, 0).toLocaleString('vi-VN')],
@@ -517,7 +521,10 @@ export function StockDialog({
   const noName = supplier === 'new' && !newName.trim()
   const actual = Object.fromEntries(p.variants.map((v) => [v.id, qty[v.id] ? digits(qty[v.id], 5) : all[v.id].on]))
   const diff = p.variants.reduce((s, v) => s + actual[v.id] - all[v.id].on, 0),
-    changed = p.variants.some((v) => actual[v.id] !== all[v.id].on)
+    /** loại đang bị báo thiếu thì chỉ tính là đã kiểm khi có nhập số */ counted = Object.fromEntries(
+      Object.entries(actual).filter(([v]) => qty[v] || !all[v].lost),
+    ),
+    changed = Object.entries(counted).some(([v, n]) => n !== all[v].on || all[v].lost > 0)
   const isIn = mode === 'in'
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()}>
@@ -529,7 +536,7 @@ export function StockDialog({
             e.preventDefault()
             setTried(true)
             if (!isIn) {
-              if (changed) onCount(actual)
+              if (changed) onCount(counted)
             } else if (count && !noName)
               onReceive({
                 supplier: supplier === 'new' ? { name: newName.trim() } : supplier,
@@ -586,7 +593,14 @@ export function StockDialog({
               <tbody>
                 {p.variants.map((v) => (
                   <tr key={v.id}>
-                    <th scope="row">{v.name}</th>
+                    <th scope="row">
+                      {v.name}
+                      {!isIn && all[v.id].lost > 0 && (
+                        <span className="block text-meta font-normal text-danger">
+                          Không tìm thấy {all[v.id].lost}, đếm lại loại này
+                        </span>
+                      )}
+                    </th>
                     <td>{all[v.id].on}</td>
                     <td>
                       <Input

@@ -2,6 +2,7 @@ import type { Book } from './data'
 import {
   type Channel,
   type Level,
+  type Lost,
   type Levels,
   type Order,
   type Product,
@@ -54,7 +55,20 @@ function offered(b: Book, c: Channel): string[] {
 }
 /** Số tồn đúng ra kênh phải hiện: tồn bán được chung trừ phần giữ lại. */
 const target = (b: Book, c: Online, all: Levels) =>
-  Object.fromEntries(offered(b, c).map((id) => [id, Math.max(0, all[id].free - b.sync[c].buffer)]))
+  Object.fromEntries(
+    offered(b, c).map((id) => {
+      const lost = c === 'Web riêng' ? undefined : b.lost?.[id]
+      return [
+        id,
+        // Trên sàn, phân loại đang bị báo thiếu do chủ shop tự tắt, nên không đẩy số mới lên.
+        lost?.off.includes(c)
+          ? 0
+          : lost?.qty
+            ? (b.sync[c].pushed[id] ?? 0)
+            : Math.max(0, all[id].free - b.sync[c].buffer),
+      ]
+    }),
+  )
 
 export type Gap = {
   variant: string
@@ -85,6 +99,38 @@ export const push = (b: Book, c: Online): Book => ({
 export function autoSync(b: Book): Book {
   const all = levels(b)
   return ONLINE.reduce((next, c) => (next.sync[c].auto && gapsOf(next, c, all).length ? push(next, c) : next), b)
+}
+export type LostOn = { channel: Market; shown: number; off: boolean }
+export type LostRow = { variant: string; lost: Lost; on: LostOn[] }
+/** Các phân loại bị báo không tìm thấy, và từng sàn đang bán phân loại đó. Hết báo thiếu mà sàn vẫn tắt thì còn ở đây để nhắc bật lại. */
+export const lostRows = (b: Book): LostRow[] =>
+  Object.entries(b.lost ?? {}).map(([variant, lost]) => ({
+    variant,
+    lost,
+    on: MARKETS.filter((c) => offered(b, c).includes(variant)).map((channel) => ({
+      channel,
+      shown: b.sync[channel].pushed[variant] ?? 0,
+      off: lost.off.includes(channel),
+    })),
+  }))
+/** Sàn cần chủ shop tắt, hoặc cần bật lại vì hàng đã đủ. */
+export const lostTodo = (b: Book) =>
+  lostRows(b).flatMap(({ variant, lost, on }) =>
+    on
+      .filter((x) => (lost.qty ? !x.off && x.shown > 0 : x.off))
+      .map((x) => ({ variant, channel: x.channel, turnOff: lost.qty > 0 })),
+  )
+/** Ghi lại việc chủ shop vừa tắt hoặc bật một phân loại trên sàn. */
+export function setOff(b: Book, variant: string, c: Market, off: boolean): Book {
+  const x = b.lost?.[variant]
+  if (!x) return b
+  const rest = { ...b.lost },
+    list = off ? [...x.off, c] : x.off.filter((k) => k !== c)
+  if (x.qty || list.length) rest[variant] = { ...x, off: list }
+  else delete rest[variant]
+  const next = { ...b, lost: rest },
+    shown = off ? 0 : Math.max(0, (levels(next)[variant]?.free ?? 0) - b.sync[c].buffer)
+  return setSync(next, c, { pushed: { ...b.sync[c].pushed, [variant]: shown } })
 }
 export const setSync = (b: Book, c: Online, patch: Partial<Sync>): Book => ({
   ...b,

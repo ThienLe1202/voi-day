@@ -298,11 +298,17 @@ export function StaffApp({ me, book, theme, onTheme, onRole, onSave }: Props) {
                 go('dong-goi')
               }}
               onMissing={(list) => {
+                const next = setMissing(book, order.id, list),
+                  short = !!next.orders.find((o) => o.id === order.id)?.missing
                 onSave(
-                  list.length ? `Đã báo thiếu hàng đơn ${order.code}` : 'Đã gỡ báo thiếu hàng',
-                  setMissing(book, order.id, list),
+                  !list.length
+                    ? 'Đã gỡ báo thiếu hàng'
+                    : short
+                      ? `Đã báo thiếu hàng đơn ${order.code}`
+                      : 'Đã báo kho không có, lấy ở cửa hàng cho đơn này',
+                  next,
                 )
-                if (list.length) go('dong-goi')
+                if (short) go('dong-goi')
               }}
             />
           )}

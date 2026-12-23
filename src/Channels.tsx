@@ -20,6 +20,7 @@ import {
 } from '@phosphor-icons/react'
 import { DayBars, salesByDay } from './Bars'
 import { ListingBadge, Photo, STATE } from './Listing'
+import { type LostActions, LostList } from './Lost'
 import { Panel } from './Panel'
 import { Thumb } from './Products'
 import {
@@ -78,9 +79,10 @@ type Props = {
   onOpen: (id: string) => void
   onEdit: (product: string) => void
   onSync: (c: Online) => void
+  lost: LostActions
 }
 
-export function ChannelsView({ book, tab, setTab, openId, onOpen, onEdit, onSync }: Props) {
+export function ChannelsView({ lost, book, tab, setTab, openId, onOpen, onEdit, onSync }: Props) {
   const all = levels(book),
     gaps = Object.fromEntries(ONLINE.map((c) => [c, gapsOf(book, c, all)])) as Record<Online, Gap[]>
   const wrong = ONLINE.filter((c) => gaps[c].length),
@@ -106,6 +108,7 @@ export function ChannelsView({ book, tab, setTab, openId, onOpen, onEdit, onSync
         }
       />
       <Demo />
+      <LostList {...lost} book={book} />
       <Tabs value={tab} onValueChange={(v) => setTab(v as ChannelTab)}>
         <TabsList variant="line" className="scrolltabs mb-6">
           <TabsTrigger value="all">Tổng quan</TabsTrigger>

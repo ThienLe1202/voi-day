@@ -1,4 +1,4 @@
-import type { Customer, Order, Product, Purchase, StockMove, Supplier, Transfer } from './shop'
+import type { Customer, Order, Product, Purchase, Lost, StockMove, Supplier, Transfer } from './shop'
 import type { MarketListing, Online, Sync, WebListing } from './channels'
 import type { Shift } from './store'
 
@@ -33,6 +33,7 @@ export type Book = {
   /** sản phẩm đăng trên web của shop */ listings: WebListing[]
   /** tin đăng đọc về từ Shopee và TikTok Shop */ market: MarketListing[]
   sync: Record<Online, Sync>
+  /** hàng nhân viên không tìm thấy lúc đóng gói, theo phân loại */ lost?: Record<string, Lost>
 }
 export type Move = { id: string; offset: number }
 export type Fix = Move & { title: string; reason: string; low: number }

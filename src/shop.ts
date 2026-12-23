@@ -15,7 +15,8 @@ export type Product = {
   variants: Variant[]
 }
 export type Line = { variant: string; qty: number; price: number }
-export type Status = 'new' | 'pack' | 'ship' | 'done' | 'cancel' | 'return'
+/** `back` là hàng khách hoàn đang trên đường về, `return` là shop đã nhận lại hàng. */
+export type Status = 'new' | 'pack' | 'ship' | 'done' | 'back' | 'cancel' | 'return'
 /** `due` chỉ có ở đơn trả sau; `fee` là phí kênh bán giữ lại; `itemId` là khoản tiền trong sổ mà đơn này được tính vào.
     `confirmed`, `shipped`, `received` là ngày xác nhận, ngày gửi và ngày khách nhận.
     `refundShift` là ca phải trả lại tiền mặt khi khách hoàn một đơn của ca trước.
@@ -43,7 +44,12 @@ export type Order = {
   partOf?: string
   swapFor?: string
   reason?: string
+  /** trạng thái ngay trước khi hoàn, để mở lại đơn */ was?: 'ship' | 'done'
+  /** đơn trả tiền mặt nhưng hoàn bằng chuyển khoản */ refundBy?: 'bank'
+  /** khoản hoàn tiền đã ghi vào sổ */ refundItem?: string
 }
+/** Số không tìm thấy của một phân loại. `code` là đơn được báo lần gần nhất, `off` là các sàn chủ shop đã tắt phân loại này. */
+export type Lost = { qty: number; code: string; off: string[] }
 export type Pay = 'cash' | 'bank' | 'later'
 export type Customer = { id: string; name: string; phone: string; place: string; kind: 'retail' | 'bulk'; note: string }
 export type Supplier = { id: string; name: string; phone: string; supplies: string; terms: number }
@@ -70,6 +76,7 @@ export type StockMove = {
   type: 'in' | 'count'
   note: string
   purchaseId?: string
+  /** hàng lỗi của đơn hoàn này */ returnOf?: string
 }
 
 /** Chuyển hàng giữa kho và cửa hàng: số dương là ra cửa hàng, số âm là về kho. */
@@ -91,8 +98,9 @@ export const STATUS: Record<
   pack: { label: 'Chờ đóng gói', badge: 'info' },
   ship: { label: 'Đang giao', badge: 'moving' },
   done: { label: 'Hoàn tất', badge: 'success' },
+  back: { label: 'Đang hoàn về', badge: 'warning' },
   cancel: { label: 'Đã huỷ', badge: 'default' },
-  return: { label: 'Hoàn hàng', badge: 'danger' },
+  return: { label: 'Đã hoàn hàng', badge: 'danger' },
 }
 /** Bước kế tiếp của đơn và chữ trên nút. */
 export const NEXT: Partial<Record<Status, { to: Status; label: string; did: string }>> = {
@@ -102,9 +110,9 @@ export const NEXT: Partial<Record<Status, { to: Status; label: string; did: stri
 }
 /** Tên dùng cho khách mua tại cửa hàng mà không để lại thông tin. */
 export const WALK_IN = 'Khách lẻ'
-export const isOut = (s: Status) => s === 'ship' || s === 'done'
+export const isOut = (s: Status) => s === 'ship' || s === 'done' || s === 'back'
 const isHeld = (s: Status) => s === 'new' || s === 'pack'
-export const isSale = (o: Order) => o.status !== 'cancel' && o.status !== 'return'
+export const isSale = (o: Order) => o.status !== 'cancel' && o.status !== 'return' && o.status !== 'back'
 
 export const totalOf = (lines: Line[]) => lines.reduce((s, l) => s + l.qty * l.price, 0)
 export const countOf = (lines: Line[]) => lines.reduce((s, l) => s + l.qty, 0)
@@ -118,9 +126,10 @@ export function findVariant(b: Book, id: string) {
   return { product, variant: product.variants.find((v) => v.id === id)! }
 }
 
-/** `on` là tổng tồn, `shop` là phần đang ở cửa hàng, phần còn lại nằm trong kho. */
+/** `lost` là số ghi trong sổ nhưng nhân viên không tìm thấy, đã trừ khỏi `on` cho tới khi kiểm kho. `on` là tổng tồn, `shop` là phần đang ở cửa hàng, phần còn lại nằm trong kho. */
 export type Level = {
   on: number
+  lost: number
   shop: number
   held: number
   free: number
@@ -134,7 +143,7 @@ export function levels(b: Book): Levels {
   const all: Levels = {}
   for (const p of b.products)
     for (const v of p.variants)
-      all[v.id] = { on: v.opening, shop: v.shop, held: 0, free: 0, coming: 0, sold7: 0, sold14: 0 }
+      all[v.id] = { on: v.opening, lost: 0, shop: v.shop, held: 0, free: 0, coming: 0, sold7: 0, sold14: 0 }
   for (const o of b.purchases)
     if (o.status === 'wait') for (const l of o.lines) if (all[l.variant]) all[l.variant].coming += l.qty
   for (const m of b.moves) if (all[m.variant]) all[m.variant].on += m.qty
@@ -153,7 +162,9 @@ export function levels(b: Book): Levels {
       if (isSale(o) && ago < 14) l.sold14 += qty
     }
   }
-  for (const l of Object.values(all)) {
+  for (const [id, l] of Object.entries(all)) {
+    l.lost = Math.min(b.lost?.[id]?.qty ?? 0, Math.max(0, l.on))
+    l.on -= l.lost
     l.free = l.on - l.held
     l.shop = Math.max(0, Math.min(l.shop, l.on))
   }
@@ -165,6 +176,7 @@ export const sumLevels = (p: Product, all: Levels) =>
       const l = all[id]
       return {
         on: s.on + l.on,
+        lost: s.lost + l.lost,
         shop: s.shop + l.shop,
         held: s.held + l.held,
         free: s.free + l.free,
@@ -173,7 +185,7 @@ export const sumLevels = (p: Product, all: Levels) =>
         sold14: s.sold14 + l.sold14,
       }
     },
-    { on: 0, shop: 0, held: 0, free: 0, coming: 0, sold7: 0, sold14: 0 },
+    { on: 0, lost: 0, shop: 0, held: 0, free: 0, coming: 0, sold7: 0, sold14: 0 },
   )
 /** Số ngày còn bán được theo tốc độ 14 ngày qua; null khi chưa bán được cái nào. */
 export const daysLeft = (l: Level) => (l.sold14 ? Math.max(0, Math.floor(l.free / (l.sold14 / 14))) : null)
@@ -200,8 +212,7 @@ export function shortOrders(b: Book, all = levels(b)): Map<string, Record<string
     .sort((x, y) => x.date.localeCompare(y.date) || turn(x) - turn(y)))
     for (const [id, qty] of needs(o.lines)) {
       const have = Math.max(0, left[id] ?? all[id]?.on ?? 0)
-      if (o.missing?.includes(id)) short.set(o.id, { ...short.get(o.id), [id]: 0 })
-      else if (have < qty) short.set(o.id, { ...short.get(o.id), [id]: have })
+      if (have < qty) short.set(o.id, { ...short.get(o.id), [id]: have })
       left[id] = have - qty
     }
   return short
@@ -308,16 +319,26 @@ function unbookMoney(b: Book, o: Order): Book {
   const item = b.items.find((t) => t.id === o.itemId),
     amount = netOf(o)
   if (!item) return b
-  if (item.done)
-    return addItem(b, {
-      kind: 'out',
-      name: `Hoàn tiền đơn ${o.code}`,
-      category: 'Chi khác',
-      amount,
-      date: dayAt(0),
-      done: true,
-      refund: item.category,
-    })
+  if (item.done) {
+    const refundItem = uid('u')
+    return patchOrder(
+      addItem(
+        b,
+        {
+          kind: 'out',
+          name: `Hoàn tiền đơn ${o.code}`,
+          category: 'Chi khác',
+          amount,
+          date: dayAt(0),
+          done: true,
+          refund: item.category,
+        },
+        refundItem,
+      ),
+      o.id,
+      { refundItem },
+    )
+  }
   const left = item.amount - amount
   return {
     ...b,
@@ -354,7 +375,7 @@ export const transfer = (b: Book, qty: Record<string, number>, note: string): Bo
 /** Đổi trạng thái đơn. Tồn kho tự đổi theo vì được tính từ đơn; tiền được ghi khi hàng rời kho. */
 export function setStatus(b: Book, id: string, to: Status): Book {
   const o = b.orders.find((x) => x.id === id)!
-  const shift = to === 'return' && o.pay === 'cash' ? openShift(b)?.id : undefined
+  const shift = to === 'return' && o.pay === 'cash' && o.refundBy !== 'bank' ? openShift(b)?.id : undefined
   const next = patchOrder(!isOut(o.status) && isOut(to) ? bring(b, o) : b, id, {
     status: to,
     ...(to === 'pack' && { confirmed: dayAt(0) }),
@@ -408,26 +429,118 @@ export function createOrder(
   }
 }
 
-/** Nhân viên báo không tìm thấy hàng lúc đóng gói, hoặc báo đã tìm thấy khi `missing` để trống. */
-export const setMissing = (b: Book, id: string, missing?: string[]): Book =>
-  patchOrder(b, id, { missing: missing?.length ? missing : undefined })
+/** Khách báo hoàn một đơn trên mạng. Hàng còn trên đường nên tồn kho chưa đổi. Tiền chưa về thì rút khỏi dự báo ngay,
+    tiền đã nhận thì chỉ hoàn khi shop nhận lại hàng. */
+export function sendBack(b: Book, id: string, reason: string): Book {
+  const o = b.orders.find((x) => x.id === id)!,
+    paid = b.items.find((t) => t.id === o.itemId)?.done
+  const next = patchOrder(b, id, { status: 'back', was: o.status === 'done' ? 'done' : 'ship', reason })
+  return paid ? next : patchOrder(unbookMoney(next, o), id, { itemId: undefined })
+}
+/** Shop nhận lại hàng hoàn của một đơn trên mạng. Hàng lỗi không cộng lại vào kho. */
+export function receiveBack(b: Book, id: string, broken: boolean): Book {
+  const o = b.orders.find((x) => x.id === id)!,
+    next = setStatus(b, id, 'return')
+  return broken ? { ...next, moves: [...brokenMoves(o), ...next.moves] } : next
+}
+const brokenMoves = (o: Order): StockMove[] =>
+  o.lines.map((l) => ({
+    id: uid('m'),
+    variant: l.variant,
+    qty: -l.qty,
+    date: dayAt(0),
+    type: 'count',
+    note: `Hàng lỗi khách trả, đơn ${o.code}`,
+    returnOf: o.id,
+  }))
+/** Đơn huỷ hoặc hoàn nhầm có mở lại được không. Đơn tại quầy đã đổi trả thì hàng và tiền đã qua tay khách nên không mở lại. */
+export const canReopen = (o: Order) =>
+  o.channel !== 'Cửa hàng' && (o.status === 'cancel' || o.status === 'back' || o.status === 'return')
+/** Lùi đúng một bước: đơn huỷ về lại hàng chờ, đang hoàn về thì về như trước khi hoàn, đã hoàn thì về đang hoàn. */
+export function reopen(b: Book, id: string): Book {
+  const o = b.orders.find((x) => x.id === id)!
+  if (o.status === 'cancel') return patchOrder(b, id, { status: o.confirmed ? 'pack' : 'new' })
+  if (o.status === 'back') {
+    const next = patchOrder(b, id, { status: o.was ?? 'ship', was: undefined, reason: undefined })
+    return o.itemId ? next : bookMoney(next, o)
+  }
+  const paid = b.items.find((t) => t.id === o.itemId)?.done
+  return patchOrder(
+    {
+      ...b,
+      items: b.items.filter((t) => t.id !== o.refundItem),
+      moves: b.moves.filter((m) => m.returnOf !== id),
+    },
+    id,
+    {
+      status: 'back',
+      was: o.was ?? (o.received ? 'done' : 'ship'),
+      refundItem: undefined,
+      itemId: paid && o.refundItem ? o.itemId : undefined,
+    },
+  )
+}
+
+/** Bỏ các dòng không còn gì phải theo dõi. */
+const keepLost = (lost: Record<string, Lost>) =>
+  Object.fromEntries(Object.entries(lost).filter(([, x]) => x.qty > 0 || x.off.length))
+/** Hàng đã tìm thấy hoặc vừa kiểm lại: số báo thiếu về 0. Sàn đã tắt vẫn được nhớ để nhắc bật lại. */
+export const clearLost = (b: Book, variants: string[]): Book =>
+  b.lost
+    ? {
+        ...b,
+        lost: keepLost(
+          Object.fromEntries(Object.entries(b.lost).map(([v, x]) => [v, variants.includes(v) ? { ...x, qty: 0 } : x])),
+        ),
+        orders: b.orders.map((o) => {
+          const missing = o.missing?.filter((v) => !variants.includes(v))
+          return o.missing && missing!.length < o.missing.length
+            ? { ...o, missing: missing!.length ? missing : undefined }
+            : o
+        }),
+      }
+    : b
+/** Nhân viên báo không tìm thấy hàng lúc đóng gói, hoặc báo đã tìm thấy khi `missing` để trống. Số ghi ở chỗ vừa tìm bị trừ
+    khỏi tồn, nên mọi nơi chỉ còn bán số thật sự thấy được. Cửa hàng còn đủ thì đơn lấy ở đó và không bị coi là thiếu. */
+export function setMissing(b: Book, id: string, missing: string[] = []): Book {
+  const o = b.orders.find((x) => x.id === id)!
+  if (!missing.length) return patchOrder(clearLost(b, o.missing ?? []), id, { missing: undefined })
+  const all = levels(b),
+    lost = { ...b.lost }
+  for (const [v, qty] of needs(o.lines).filter(([v]) => missing.includes(v))) {
+    const l = all[v],
+      depot = l.on - l.shop
+    lost[v] = { qty: l.lost + (depot >= qty ? depot : l.on), code: o.code, off: lost[v]?.off ?? [] }
+  }
+  const next = { ...b, lost },
+    short = shortOrders(next).get(id) ?? {},
+    still = missing.filter((v) => v in short)
+  return patchOrder(next, id, { missing: still.length ? still : undefined })
+}
 
 /** Khách mang hàng mua tại cửa hàng tới trả. `back` là số trả lại của từng phân loại. Trả một phần thì phần đó tách thành
     một đơn hoàn riêng, đơn gốc giữ các món còn lại. Hàng lỗi không cộng vào cửa hàng. */
-export function takeBack(b: Book, id: string, back: Record<string, number>, reason: string, broken: boolean): Book {
+export function takeBack(
+  b: Book,
+  id: string,
+  back: Record<string, number>,
+  reason: string,
+  broken: boolean,
+  refundBy?: 'bank',
+): Book {
   const o = b.orders.find((x) => x.id === id)!,
     lines = o.lines.map((l) => ({ ...l, qty: Math.min(l.qty, back[l.variant] ?? 0) })).filter((l) => l.qty)
   const kept = o.lines
     .map((l) => ({ ...l, qty: l.qty - (lines.find((x) => x.variant === l.variant)?.qty ?? 0) }))
     .filter((l) => l.qty)
-  const part: Order = { ...o, id: uid('o'), code: nextCode(b), lines, partOf: o.code, reason }
+  const part: Order = { ...o, id: uid('o'), code: nextCode(b), lines, partOf: o.code, reason, refundBy }
   const next = kept.length
     ? setStatus(
         { ...b, orders: [part, ...b.orders.map((x) => (x.id === id ? { ...x, lines: kept } : x))] },
         part.id,
         'return',
       )
-    : setStatus(patchOrder(b, id, { reason }), id, 'return')
+    : setStatus(patchOrder(b, id, { reason, refundBy }), id, 'return')
   if (!broken) return next
   const note = `Hàng lỗi khách trả, đơn ${o.code}`
   return {
@@ -594,16 +707,16 @@ export function cancelPurchase(b: Book, id: string): Book {
 export function recount(b: Book, actual: Record<string, number>): Book {
   const all = levels(b)
   const rows = Object.entries(actual)
-    .filter(([id, n]) => n !== all[id].on)
+    .filter(([id, n]) => n !== all[id].on + all[id].lost)
     .map(([variant, n]) => ({
       id: uid('m'),
       variant,
-      qty: n - all[variant].on,
+      qty: n - all[variant].on - all[variant].lost,
       date: dayAt(0),
       type: 'count' as const,
       note: 'Kiểm kho',
     }))
-  return { ...b, moves: [...rows, ...b.moves] }
+  return clearLost({ ...b, moves: [...rows, ...b.moves] }, Object.keys(actual))
 }
 
 /** Lịch sử kho của một sản phẩm, mới nhất trước. */

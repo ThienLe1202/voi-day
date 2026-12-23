@@ -40,7 +40,7 @@ import {
 import { PERIODS, PageHead, Row } from './views'
 
 export type OrderTab = Status | 'all' | 'short'
-const TABS: OrderTab[] = ['all', 'new', 'pack', 'short', 'ship', 'done', 'cancel', 'return']
+const TABS: OrderTab[] = ['all', 'new', 'pack', 'short', 'ship', 'done', 'back', 'cancel', 'return']
 const PAGE = 40
 const tabName = (t: OrderTab) => (t === 'all' ? 'Tất cả' : t === 'short' ? 'Thiếu hàng' : STATUS[t].label)
 
