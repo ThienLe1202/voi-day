@@ -1,3 +1,4 @@
+import { flushSync } from 'react-dom'
 import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import {
   DropdownMenu,
@@ -48,6 +49,7 @@ import { ShiftDialog, StoreView, type StoreTask, TransferDialog } from './Store'
 import { type LostActions } from './Lost'
 import { ReturnDialog, type ReturnAsk } from './Return'
 import { closeShift, gapOf, newGaps, openShift, seeGap, startShift } from './store'
+import { restartAt } from './back'
 import { sampleBook } from './sample'
 import {
   type Customer,
@@ -57,7 +59,10 @@ import {
   cancelPurchase,
   countOf,
   createOrder,
+  lateOrders,
   levels,
+  noPlace,
+  setPlace,
   purchase,
   receivePurchase,
   clearLost,
@@ -305,13 +310,21 @@ export function App() {
     lacking = shortOrders(book, all),
     lost = book.orders.filter((o) => o.missing && lacking.has(o.id)),
     waiting = lacking.size - lost.length,
+    slow = lateOrders(book, lacking),
     gaps = newGaps(book),
     markets = lostTodo(book)
   const empty = book.products.flatMap((p) =>
     p.variants.filter((v) => variantHealth(p, all[v.id]) === 'out').map((v) => ({ p, v })),
   )
   const alerts =
-    fresh.length + empty.length + late.length + lost.length + (waiting ? 1 : 0) + gaps.length + markets.length
+    fresh.length +
+    empty.length +
+    late.length +
+    lost.length +
+    (waiting ? 1 : 0) +
+    (slow.size ? 1 : 0) +
+    gaps.length +
+    markets.length
   /** Mở trang Cửa hàng, cuộn tới ca bị lệch và ghi là đã xem. */
   const showGap = (id: string) => {
     setBook((b) => seeGap(b, id))
@@ -354,14 +367,16 @@ export function App() {
     let next = book
     // Gửi lần lượt từng đơn: đơn trước có thể lấy hết hàng của đơn sau.
     const moved = ids.filter((id) => {
-      if (to === 'ship' && shortOrders(next).has(id)) return false
+      if (to === 'ship' && (shortOrders(next).has(id) || noPlace(book.orders.find((o) => o.id === id)!))) return false
       next = setStatus(next, id, to)
       return true
     })
     const codes = moved.map((id) => book.orders.find((o) => o.id === id)!.code),
       left = ids.length - moved.length
     save(
-      moved.length ? doneText(to, codes) + (left ? `, ${left} đơn thiếu hàng ở lại` : '') : 'Kho không đủ hàng để gửi',
+      moved.length
+        ? doneText(to, codes) + (left ? `, ${left} đơn chưa gửi được` : '')
+        : 'Đơn thiếu hàng hoặc thiếu địa chỉ nên chưa gửi được',
       next,
     )
   }
@@ -393,8 +408,7 @@ export function App() {
   const pickRole = (r: Role) => {
     setOpenId(null)
     setFinding(false)
-    setRole(r)
-    location.hash = r === 'owner' ? 'trang-chu' : 'quay'
+    restartAt(r === 'owner' ? 'trang-chu' : 'quay', () => flushSync(() => setRole(r)))
   }
   if (role !== 'owner')
     return (
@@ -544,6 +558,9 @@ export function App() {
                 {waiting > 0 && (
                   <DropdownMenuItem onSelect={() => showOrders('short')}>{waiting} đơn thiếu hàng</DropdownMenuItem>
                 )}
+                {slow.size > 0 && (
+                  <DropdownMenuItem onSelect={() => showOrders('late')}>{slow.size} đơn trễ hẹn</DropdownMenuItem>
+                )}
                 {lost.length > 0 && (
                   <>
                     <DropdownMenuLabel>Nhân viên báo không tìm thấy hàng</DropdownMenuLabel>
@@ -658,6 +675,7 @@ export function App() {
               onStatus={(to) => advance([order.id], to)}
               onAsk={setAsking}
               onReopen={() => save(`Đã mở lại đơn ${order.code}`, reopen(book, order.id))}
+              onPlace={(place) => save(`Đã lưu địa chỉ đơn ${order.code}`, setPlace(book, order.id, place))}
               onFound={() => save('Đã gỡ báo thiếu hàng', setMissing(book, order.id))}
               onBuy={(product) => setTask({ mode: 'in', product })}
             />

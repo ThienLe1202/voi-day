@@ -4,8 +4,10 @@ import { XIcon } from '@phosphor-icons/react'
 import { Dialog as DialogPrimitive } from 'radix-ui'
 
 import { Button } from '@/components/ui/button'
+import { useLayer } from '@/back'
 
 function Dialog({ ...props }: React.ComponentProps<typeof DialogPrimitive.Root>) {
+  useLayer(!!props.open, () => props.onOpenChange?.(false))
   return <DialogPrimitive.Root data-slot="dialog" {...props} />
 }
 

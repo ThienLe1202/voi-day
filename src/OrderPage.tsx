@@ -1,5 +1,6 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
 import { CaretRightIcon, CheckIcon } from '@phosphor-icons/react'
 import { Thumb } from './Products'
 import type { ReturnAsk } from './Return'
@@ -17,6 +18,7 @@ import {
   isSale,
   levels,
   netOf,
+  noPlace,
   shortOrders,
   timeline,
   totalOf,
@@ -59,8 +61,9 @@ export function Track({ order: o, marks }: { order: Order; marks: ReturnType<typ
             </span>
             {mark ? (
               <small>
-                {!mark.sure && (past ? 'Khoảng ' : 'Dự kiến ')}
+                {mark.late ? 'Hẹn ' : !mark.sure && (past ? 'Khoảng ' : 'Dự kiến ')}
                 <b>{shortDate(mark.date)}</b>
+                {mark.late && <em>Trễ {mark.late} ngày</em>}
               </small>
             ) : (
               s.at === 'ship' && <small>Chờ nhập hàng</small>
@@ -69,6 +72,67 @@ export function Track({ order: o, marks }: { order: Order; marks: ReturnType<typ
         )
       })}
     </ol>
+  )
+}
+
+/** Nơi nhận của đơn trên mạng. Sửa được cho tới khi đơn rời kho. */
+function Place({ order: o, onSave }: { order: Order; onSave?: (place: string) => void }) {
+  const none = noPlace(o)
+  const [text, setText] = useState<string | null>(null)
+  const edit = useRef<HTMLButtonElement>(null)
+  const close = () => {
+    setText(null)
+    setTimeout(() => edit.current?.focus())
+  }
+  return (
+    <div className="to">
+      <h2 className="text-label">Giao đến</h2>
+      {text === null ? (
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+          <p id="order-place" className={none ? 'text-danger' : undefined}>
+            {none ? 'Chưa có địa chỉ, thêm rồi mới giao cho vận chuyển được.' : o.place}
+          </p>
+          {onSave && (
+            <Button
+              ref={edit}
+              variant={none ? 'default' : 'secondary'}
+              size="sm"
+              onClick={() => setText(none ? '' : o.place)}
+            >
+              {none ? 'Thêm địa chỉ' : 'Sửa địa chỉ'}
+            </Button>
+          )}
+        </div>
+      ) : (
+        <form
+          className="flex flex-wrap gap-2"
+          onSubmit={(e) => {
+            e.preventDefault()
+            if (!text.trim()) return
+            onSave?.(text.trim())
+            close()
+          }}
+          onKeyDown={(e) => e.key === 'Escape' && close()}
+        >
+          <Input
+            autoFocus
+            className="min-w-0 grow basis-[220px] max-[560px]:basis-full"
+            aria-label="Địa chỉ giao hàng"
+            placeholder="Số nhà, đường, quận, tỉnh thành"
+            maxLength={80}
+            autoComplete="off"
+            value={text}
+            onChange={(e) => setText(e.target.value)}
+          />
+          <Button size="lg" type="submit" disabled={!text.trim()}>
+            Lưu
+          </Button>
+          <Button variant="secondary" size="lg" type="button" onClick={close}>
+            Huỷ
+          </Button>
+        </form>
+      )}
+    </div>
   )
 }
 
@@ -83,9 +147,22 @@ type Props = {
   onBuy: (product: string) => void
   /** huỷ và hoàn đều hỏi lại trước */ onAsk: (ask: ReturnAsk) => void
   onReopen: () => void
+  onPlace: (place: string) => void
 }
 
-export function OrderPage({ order: o, book, item, from, onOpen, onStatus, onFound, onBuy, onAsk, onReopen }: Props) {
+export function OrderPage({
+  order: o,
+  book,
+  item,
+  from,
+  onOpen,
+  onStatus,
+  onFound,
+  onBuy,
+  onAsk,
+  onReopen,
+  onPlace,
+}: Props) {
   const title = useRef<HTMLHeadingElement>(null)
   useEffect(() => title.current?.focus({ preventScroll: true }), [])
   const all = levels(book),
@@ -145,8 +222,8 @@ export function OrderPage({ order: o, book, item, from, onOpen, onStatus, onFoun
             {next && (
               <Button
                 size="lg"
-                disabled={o.status === 'pack' && !!short}
-                aria-describedby={short ? 'order-short' : undefined}
+                disabled={o.status === 'pack' && (!!short || noPlace(o))}
+                aria-describedby={short ? 'order-short' : noPlace(o) ? 'order-place' : undefined}
                 onClick={() => onStatus(next.to)}
               >
                 {next.label}
@@ -186,12 +263,7 @@ export function OrderPage({ order: o, book, item, from, onOpen, onStatus, onFoun
             )
           )}
           {isTracked(o) && <Track order={o} marks={marks} />}
-          {!store && (
-            <div className="to">
-              <h2 className="text-label">Giao đến</h2>
-              <p>{o.place}</p>
-            </div>
-          )}
+          {!store && <Place order={o} onSave={waiting ? onPlace : undefined} />}
           <h2 className="text-label">{countOf(o.lines)} sản phẩm</h2>
           <ul className="lines">
             {o.lines.map((l) => {

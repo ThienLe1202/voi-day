@@ -12,8 +12,21 @@ import { Track, isTracked, when } from './OrderPage'
 import { summary } from './Orders'
 import { Thumb } from './Products'
 import { ONLINE, depot } from './channels'
-import { type Book, offsetOf, shortDate } from './data'
-import { type Level, type Order, STATUS, countOf, findVariant, levels, shortOrders, timeline } from './shop'
+import { type Book, dong, offsetOf, shortDate } from './data'
+import {
+  type Level,
+  type Order,
+  STATUS,
+  countOf,
+  findVariant,
+  lateOrders,
+  levels,
+  noPlace,
+  payName,
+  shortOrders,
+  timeline,
+  totalOf,
+} from './shop'
 import { PageHead, Row } from './views'
 
 /** Đơn đã xác nhận, đang chờ gửi. `ready` đủ hàng để gửi ngay, `stuck` đang thiếu hàng. */
@@ -38,7 +51,8 @@ export function PackingView({ book, tab, setTab, onOpen }: ListProps) {
   const [query, setQuery] = useState('')
   const [channel, setChannel] = useState('all')
   const lists = packList(book),
-    { ready, stuck } = lists
+    { ready, stuck } = lists,
+    late = lateOrders(book)
   const fits = (o: Order) =>
     (channel === 'all' || o.channel === channel) &&
     matches(
@@ -131,6 +145,8 @@ export function PackingView({ book, tab, setTab, onOpen }: ListProps) {
                   <TableCell className="whitespace-normal">
                     {s.text}
                     {o.lines.length > 1 && <div className="text-meta text-muted-foreground">{s.more}</div>}
+                    {noPlace(o) && <div className="text-meta text-danger">Chưa có địa chỉ giao</div>}
+                    {late.has(o.id) && <div className="text-meta text-danger">Trễ {late.get(o.id)} ngày</div>}
                     {o.missing && <div className="text-meta text-danger">Đã báo không tìm thấy hàng</div>}
                   </TableCell>
                   <TableCell className="wide">
@@ -172,30 +188,34 @@ const source = (l: Level, qty: number) => {
 type PageProps = {
   order: Order
   book: Book
+  /** trang đã mở đơn này */ from: { href: string; label: string }
+  /** mở màn đổi trả, chỉ có với đơn tại quầy còn đổi được */ onSwap?: () => void
   onSend: () => void
   onMissing: (variants: string[]) => void
   onPrint: () => void
 }
-/** Trang một đơn cho người đóng gói. Cùng bố cục với trang của chủ shop, nhưng không có khối tiền. */
-export function PackPage({ order: o, book, onSend, onMissing, onPrint }: PageProps) {
+/** Trang một đơn cho nhân viên: đóng gói, hoặc chỉ xem khi khách hỏi. Đơn trên mạng không hiện tiền, đơn tại quầy có tổng tiền để đối chiếu với khách. */
+export function PackPage({ order: o, book, from, onSwap, onSend, onMissing, onPrint }: PageProps) {
   const title = useRef<HTMLHeadingElement>(null)
   useEffect(() => title.current?.focus({ preventScroll: true }), [])
   const [got, setGot] = useState<string[]>([])
   const all = levels(book),
     short = shortOrders(book, all).get(o.id),
     pack = o.status === 'pack',
+    store = o.channel === 'Cửa hàng',
+    homeless = noPlace(o),
     phone = book.customers.find((c) => c.id === o.customerId)?.phone
   const left = o.lines.filter((l) => !got.includes(l.variant)),
     picking = pack && !short
   return (
     <article className="order">
       <nav className="crumbs" aria-label="Vị trí trang">
-        <a href="#dong-goi">Đóng gói</a>
+        <a href={from.href}>{from.label}</a>
         <CaretRightIcon size={12} aria-hidden="true" />
         <span aria-current="page">Đơn {o.code}</span>
       </nav>
       <div className="cols">
-        <section className="journey" aria-label="Đóng gói đơn">
+        <section className="journey" aria-label={pack ? 'Đóng gói đơn' : 'Đơn hàng'}>
           <header>
             <div>
               <h1 ref={title} tabIndex={-1} className="text-display">
@@ -204,7 +224,12 @@ export function PackPage({ order: o, book, onSend, onMissing, onPrint }: PagePro
               <p>{when(o)}</p>
             </div>
             {pack && (
-              <Button size="lg" disabled={!picking || left.length > 0} aria-describedby="pack-state" onClick={onSend}>
+              <Button
+                size="lg"
+                disabled={!picking || homeless || left.length > 0}
+                aria-describedby={homeless ? 'pack-place' : 'pack-state'}
+                onClick={onSend}
+              >
                 <TruckIcon size={16} />
                 Giao cho vận chuyển
               </Button>
@@ -229,11 +254,17 @@ export function PackPage({ order: o, book, onSend, onMissing, onPrint }: PagePro
                   : `Đã lấy đủ ${o.lines.length} trên ${o.lines.length} loại.`}
               </p>
             ))}
+          {o.status === 'new' && <p className="mt-3 text-muted-foreground">Chủ shop chưa xác nhận đơn này.</p>}
+          {o.reason && <p className="mt-3 text-muted-foreground">Lý do: {o.reason.toLowerCase()}.</p>}
           {isTracked(o) && <Track order={o} marks={timeline(book, o, short)} />}
-          <div className="to">
-            <h2 className="text-label">Giao đến</h2>
-            <p>{o.place}</p>
-          </div>
+          {!store && (
+            <div className="to">
+              <h2 className="text-label">Giao đến</h2>
+              <p id="pack-place" className={homeless ? 'text-danger' : undefined}>
+                {homeless ? 'Chưa có địa chỉ. Nhờ chủ shop thêm rồi mới giao được.' : o.place}
+              </p>
+            </div>
+          )}
           <h2 className="text-label">{pack ? 'Lấy hàng' : `${countOf(o.lines)} sản phẩm`}</h2>
           <ul className="lines">
             {o.lines.map((l) => {
@@ -275,7 +306,7 @@ export function PackPage({ order: o, book, onSend, onMissing, onPrint }: PagePro
         </section>
         <div className="side">
           <section>
-            <h2 className="text-subhead">Người nhận</h2>
+            <h2 className="text-subhead">{store ? 'Khách hàng' : 'Người nhận'}</h2>
             <p>{o.customer}</p>
             {phone && <p className="soft num">{phone}</p>}
           </section>
@@ -294,13 +325,32 @@ export function PackPage({ order: o, book, onSend, onMissing, onPrint }: PagePro
                 <dt>Số món</dt>
                 <dd>{countOf(o.lines)}</dd>
               </div>
+              {store && (
+                <>
+                  <div>
+                    <dt>Tổng tiền</dt>
+                    <dd className="money">{dong(totalOf(o.lines))}</dd>
+                  </div>
+                  <div>
+                    <dt>Trả bằng</dt>
+                    <dd>{payName(o)}</dd>
+                  </div>
+                </>
+              )}
             </dl>
           </section>
           <section>
             <div className="flex flex-wrap gap-2">
-              <Button variant="secondary" size="lg" onClick={onPrint}>
-                In phiếu gửi
-              </Button>
+              {(pack || o.status === 'ship') && (
+                <Button variant="secondary" size="lg" onClick={onPrint}>
+                  In phiếu gửi
+                </Button>
+              )}
+              {onSwap && (
+                <Button variant="secondary" size="lg" onClick={onSwap}>
+                  Đổi trả đơn này
+                </Button>
+              )}
               {picking && (
                 <Button
                   variant="secondary"

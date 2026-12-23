@@ -21,6 +21,10 @@ const soldOn = (o: Order) => {
 
 export type SwapResult = { order: Order; back: Record<string, number>; lines: Line[]; reason: string; broken: boolean }
 
+/** Nhân viên đổi trả được đơn tại quầy trong 30 ngày. Đơn đội nhóm do chủ shop xử lý. */
+export const swappable = (o: Order) =>
+  o.channel === 'Cửa hàng' && o.status === 'done' && o.pay !== 'later' && offsetOf(o.date) > -31
+
 export function SwapView({
   book,
   code,
@@ -46,10 +50,8 @@ export function SwapView({
           matches(`${o.code} ${o.customer} ${phoneOf(o)} ${phoneOf(o).replace(/ /g, '')}`, query),
         )
       : []
-  const usable = (o: Order) =>
-    o.channel === 'Cửa hàng' && o.status === 'done' && o.pay !== 'later' && offsetOf(o.date) > -31
-  const found = hits.filter(usable).slice(0, 6),
-    blocked = hits.find((o) => o.code.toLowerCase() === query.trim().toLowerCase() && !usable(o))
+  const found = hits.filter(swappable).slice(0, 6),
+    blocked = hits.find((o) => o.code.toLowerCase() === query.trim().toLowerCase() && !swappable(o))
   const why =
     blocked &&
     (blocked.status === 'return'

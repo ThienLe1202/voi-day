@@ -909,6 +909,11 @@
   .track b {
     font-weight: 400;
   }
+  .track em {
+    display: block;
+    font-style: normal;
+    color: var(--danger);
+  }
   .track :is(b, li > span) {
     white-space: nowrap;
   }
@@ -1322,6 +1327,7 @@
       justify-content: center;
       gap: 2px;
       min-height: 48px;
+      text-align: center;
       font-size: 12px;
       line-height: 16px;
       padding: 4px;
@@ -2023,9 +2029,6 @@
     font-weight: 500;
   }
   @media (max-width: 860px) {
-    .staff .rail nav {
-      grid-template-columns: repeat(4, 1fr);
-    }
     .cartbar {
       bottom: 74px;
     }

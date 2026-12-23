@@ -226,8 +226,8 @@ export function shortOrders(b: Book, all = levels(b)): Map<string, Record<string
 /** Số ngày giao ước tính. Shop gửi từ TP.HCM nên đơn trong thành phố tới nhanh hơn. */
 export const transitDays = (place: string) => (/TP\.? ?HCM|Hồ Chí Minh/i.test(place) ? 1 : 3)
 /** Ngày của từng mốc. `sure` là ngày đã lưu. Mốc đã qua mà không lưu thì ước tính theo mốc liền trước,
-    mốc chưa tới thì dự kiến và không sớm hơn hôm nay. Đơn thiếu hàng chỉ dự kiến được khi mọi món thiếu đang có đơn nhập. */
-export type Mark = { date: string; sure: boolean } | null
+    mốc chưa tới thì dự kiến. Mốc kế tiếp đã qua hẹn thì giữ ngày hẹn cũ, `late` là số ngày trễ. Đơn thiếu hàng chỉ dự kiến được khi mọi món thiếu đang có đơn nhập. */
+export type Mark = { date: string; sure: boolean; late?: number } | null
 export function timeline(
   b: Book,
   o: Order,
@@ -242,7 +242,11 @@ export function timeline(
     at >= step && saved
       ? { date: saved, sure: true }
       : guess
-        ? { date: at >= step ? early(guess, today) : late(guess, today), sure: false }
+        ? at >= step
+          ? { date: early(guess, today), sure: false }
+          : step > 1 && step === at + 1 && guess < today
+            ? { date: guess, sure: false, late: -offsetOf(guess) }
+            : { date: late(guess, today), sure: false }
         : null
   const pack = mark(1, o.confirmed, o.date)!
   const stock = Object.keys(short ?? {}).map(
@@ -257,7 +261,28 @@ export function timeline(
     new: { date: o.date, sure: true },
     pack,
     ship,
-    done: mark(3, o.received, ship && after(ship.date, transitDays(o.place))),
+    done: mark(3, o.received, ship && after(ship.late ? today : ship.date, transitDays(o.place))),
+  }
+}
+/** Đơn chờ gửi hoặc đang giao đã qua ngày hẹn, kèm số ngày trễ. */
+export function lateOrders(b: Book, short = shortOrders(b)): Map<string, number> {
+  const late = new Map<string, number>()
+  for (const o of b.orders) {
+    const next = o.status === 'pack' ? 'ship' : o.status === 'ship' ? 'done' : null,
+      days = next && timeline(b, o, short.get(o.id) ?? {})[next]?.late
+    if (days) late.set(o.id, days)
+  }
+  return late
+}
+export const NO_PLACE = 'Chưa có địa chỉ'
+/** Đơn trên mạng chưa có nơi nhận thì chưa giao cho vận chuyển được. */
+export const noPlace = (o: Order) => o.channel !== 'Cửa hàng' && (!o.place.trim() || o.place === NO_PLACE)
+/** Sửa nơi nhận của đơn. Khách chưa có địa chỉ thì lưu luôn cho khách. */
+export const setPlace = (b: Book, id: string, place: string): Book => {
+  const who = b.orders.find((o) => o.id === id)!.customerId
+  return {
+    ...patchOrder(b, id, { place }),
+    customers: b.customers.map((c) => (c.id === who && (!c.place || c.place === NO_PLACE) ? { ...c, place } : c)),
   }
 }
 export const needs = (lines: Line[]) =>

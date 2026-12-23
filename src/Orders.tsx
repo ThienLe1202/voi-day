@@ -29,9 +29,12 @@ import {
   type Status,
   findVariant,
   shortOrders,
+  lateOrders,
   levels,
   minDeposit,
   needs,
+  NO_PLACE,
+  noPlace,
   PAY,
   type Pay,
   teamPrice,
@@ -41,10 +44,11 @@ import {
 } from './shop'
 import { PERIODS, PageHead, Row } from './views'
 
-export type OrderTab = Status | 'all' | 'short'
-const TABS: OrderTab[] = ['all', 'new', 'pack', 'short', 'ship', 'done', 'back', 'cancel', 'return']
+export type OrderTab = Status | 'all' | 'short' | 'late'
+const TABS: OrderTab[] = ['all', 'new', 'pack', 'short', 'late', 'ship', 'done', 'back', 'cancel', 'return']
 const PAGE = 40
-const tabName = (t: OrderTab) => (t === 'all' ? 'Tất cả' : t === 'short' ? 'Thiếu hàng' : STATUS[t].label)
+const tabName = (t: OrderTab) =>
+  t === 'all' ? 'Tất cả' : t === 'short' ? 'Thiếu hàng' : t === 'late' ? 'Trễ hẹn' : STATUS[t].label
 
 const StatusBadge = ({ status }: { status: Status }) => (
   <Badge variant={STATUS[status].badge}>{STATUS[status].label}</Badge>
@@ -83,7 +87,8 @@ export function OrdersView({ book, tab, setTab, channel, setChannel, openId, onO
       row.scrollLeft +=
         on.getBoundingClientRect().left - row.getBoundingClientRect().left - (row.clientWidth - on.offsetWidth) / 2
   }, [tab])
-  const short = shortOrders(book)
+  const short = shortOrders(book),
+    late = lateOrders(book, short)
   const base = book.orders.filter(
     (o) =>
       (channel === 'all' || o.channel === channel) &&
@@ -99,11 +104,13 @@ export function OrdersView({ book, tab, setTab, channel, setChannel, openId, onO
       ),
   )
   const inTab = (t: OrderTab) =>
-    t === 'all' ? base : base.filter((o) => (t === 'short' ? short.has(o.id) : o.status === t))
+    t === 'all'
+      ? base
+      : base.filter((o) => (t === 'short' ? short.has(o.id) : t === 'late' ? late.has(o.id) : o.status === t))
   const list = inTab(tab),
     rows = list.slice(0, shown)
-  const next = tab === 'all' || tab === 'short' ? undefined : NEXT[tab]
-  const usable = (o: Order) => tab !== 'pack' || !short.has(o.id)
+  const next = tab === 'all' || tab === 'short' || tab === 'late' ? undefined : NEXT[tab]
+  const usable = (o: Order) => tab !== 'pack' || (!short.has(o.id) && !noPlace(o))
   const chosen = picked.filter((id) => rows.some((o) => o.id === id && usable(o))),
     free = rows.filter(usable)
   const reset = () => {
@@ -301,6 +308,7 @@ export function OrdersView({ book, tab, setTab, channel, setChannel, openId, onO
                   <TableCell>
                     <div className="flex gap-1 flex-wrap">
                       <StatusBadge status={o.status} />
+                      {late.has(o.id) && <Badge variant="danger">Trễ {late.get(o.id)} ngày</Badge>}
                       {short.has(o.id) && <Badge variant="danger">Thiếu hàng</Badge>}
                     </div>
                   </TableCell>
@@ -429,7 +437,7 @@ export function OrderDialog({
                 pay: shop ? pay : undefined,
                 customerId,
                 customer: customer.trim() || WALK_IN,
-                place: shop ? 'Mua tại cửa hàng' : place.trim() || 'Chưa có địa chỉ',
+                place: shop ? 'Mua tại cửa hàng' : place.trim() || NO_PLACE,
                 lines,
                 due: bulk && deposit < total ? due : undefined,
                 deposit: bulk ? { amount: deposit, by: depositBy } : undefined,

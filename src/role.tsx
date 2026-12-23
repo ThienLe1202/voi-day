@@ -15,12 +15,14 @@ export type Role = 'owner' | (string & {})
 const KEY = 'voi-day-vai-tro'
 
 /** Các màn của nhân viên. Địa chỉ không trùng với màn nào của chủ shop. */
-export const STAFF_VIEWS = ['quay', 'doi-tra', 'dong-goi', 'ton-kho', 'ca-cua-toi'] as const
+export const STAFF_VIEWS = ['quay', 'doi-tra', 'dong-goi', 'tra-don', 'ton-kho', 'ca-cua-toi'] as const
 export type StaffView = (typeof STAFF_VIEWS)[number]
-const PACK_HASH = /^#dong-goi-(VD\d+)$/
-export const packFromHash = () => PACK_HASH.exec(location.hash)?.[1] ?? null
+const ORDER_HASH = /^#(dong-goi|tra-don)-(VD\d+)$/
+/** Mã đơn đang mở ở màn Đóng gói hoặc Tra đơn. */
+export const staffOrderFromHash = () => ORDER_HASH.exec(location.hash)?.[2] ?? null
 export const staffViewFromHash = (): StaffView | undefined =>
-  packFromHash() ? 'dong-goi' : STAFF_VIEWS.find((v) => v === location.hash.slice(1))
+  (ORDER_HASH.exec(location.hash)?.[1] as StaffView | undefined) ??
+  STAFF_VIEWS.find((v) => v === location.hash.slice(1))
 
 const saved = (): Role => {
   try {

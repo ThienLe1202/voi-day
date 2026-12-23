@@ -25,8 +25,10 @@ import {
   LockKeyIcon,
   MagnifyingGlassIcon,
   PackageIcon,
+  ReceiptIcon,
   SneakerIcon,
 } from '@phosphor-icons/react'
+import { toast } from 'sonner'
 import { rank } from './QuickFind'
 import { CloseShift, MyShift, OpenShift, OthersShift, PastShifts } from './MyShift'
 import { PackPage, type PackTab, PackingView, packList } from './Packing'
@@ -43,22 +45,30 @@ import {
   sell,
 } from './Sell'
 import { SlipDialog, type SlipTask } from './Slip'
+import { StaffOrdersView } from './StaffOrders'
 import { StaffStockPanel, StaffStockView } from './StaffStock'
 import { TransferDialog } from './Store'
-import { SwapView } from './Swap'
-import { type Book, dong, offsetOf } from './data'
-import { type Role, RoleMenu, type StaffView, packFromHash, staffViewFromHash } from './role'
+import { SwapView, swappable } from './Swap'
+import { type Book, dong } from './data'
+import { type Role, RoleMenu, type StaffView, staffOrderFromHash, staffViewFromHash } from './role'
 import { type Product, STATUS, levels, setMissing, setStatus, swap, takeBack, totalOf, transfer } from './shop'
 import { closeShift, openShift, startShift } from './store'
 import { THEMES, type Theme } from './theme'
 
 const NAV: { id: StaffView; label: string; Icon: typeof LockKeyIcon }[] = [
-  { id: 'quay', label: 'Bán tại quầy', Icon: CashRegisterIcon },
+  { id: 'quay', label: 'Bán hàng', Icon: CashRegisterIcon },
   { id: 'dong-goi', label: 'Đóng gói', Icon: PackageIcon },
+  { id: 'tra-don', label: 'Tra đơn', Icon: ReceiptIcon },
   { id: 'ton-kho', label: 'Tồn kho', Icon: SneakerIcon },
   { id: 'ca-cua-toi', label: 'Ca của tôi', Icon: LockKeyIcon },
 ]
-const here = () => ({ view: staffViewFromHash() ?? 'quay', code: packFromHash() })
+/** Link của chủ shop mở ở vai nhân viên: link một đơn thì mở đơn đó ở màn Tra đơn, màn khác thì về Bán tại quầy. */
+const here = () => {
+  const code = /^#don-hang-(VD\d+)$/.exec(location.hash)?.[1],
+    denied = !!location.hash && !staffViewFromHash() && !code
+  if (!staffViewFromHash()) history.replaceState(history.state, '', code ? `#tra-don-${code}` : '#quay')
+  return { view: staffViewFromHash() ?? 'quay', code: staffOrderFromHash(), denied }
+}
 
 type Props = {
   me: string
@@ -75,7 +85,8 @@ type Props = {
 
 /** Giao diện nhân viên: bán tại quầy, đóng gói, tra tồn, ca của mình. Không có doanh thu tổng, giá vốn hay nhà cung cấp. */
 export function StaffApp({ me, book, theme, onTheme, onRole, onSave }: Props) {
-  const [{ view, code }, setPlace] = useState(here)
+  const [place, setPlace] = useState(here),
+    { view, code } = place
   const [cart, setCart] = useState<Cart>(EMPTY_CART)
   /** Việc làm tiếp sau khi đồng ý bỏ đơn đang nhập. */
   const [dropping, setDropping] = useState<{ then?: () => void } | null>(null)
@@ -98,6 +109,9 @@ export function StaffApp({ me, book, theme, onTheme, onRole, onSave }: Props) {
     addEventListener('hashchange', go)
     return () => removeEventListener('hashchange', go)
   }, [])
+  useEffect(() => {
+    if (place.denied) toast('Màn đó chỉ dành cho chủ shop', { id: 'status' })
+  }, [place])
   useLayoutEffect(() => {
     scrollTo(0, 0)
   }, [view, code])
@@ -115,12 +129,14 @@ export function StaffApp({ me, book, theme, onTheme, onRole, onSave }: Props) {
   const open = openShift(book),
     mine = open?.staff === me ? open : undefined,
     { ready, stuck } = packList(book)
-  const order = code
-      ? book.orders.find((o) => o.code === code && o.channel !== 'Cửa hàng' && o.status !== 'new')
-      : undefined,
+  const order = code ? book.orders.find((o) => o.code === code) : undefined,
     product = view === 'ton-kho' ? book.products.find((p) => p.id === openId) : undefined
   const go = (id: string) => {
     location.hash = id
+  }
+  const startSwap = (code: string) => {
+    setSwapping({ code, n: swapping.n + 1 })
+    go('doi-tra')
   }
   /** Việc làm mất giỏ hàng thì hỏi lại trước. */
   const leave = (then: () => void) => (isStarted(cart) ? setDropping({ then }) : then())
@@ -140,7 +156,7 @@ export function StaffApp({ me, book, theme, onTheme, onRole, onSave }: Props) {
       }}
     />
   )
-  const counter = !!mine || view === 'ton-kho' || view === 'dong-goi'
+  const counter = !!mine || view === 'ton-kho' || view === 'dong-goi' || view === 'tra-don'
 
   return (
     <>
@@ -287,11 +303,20 @@ export function StaffApp({ me, book, theme, onTheme, onRole, onSave }: Props) {
               <PackingView book={book} tab={tab} setTab={setTab} onOpen={(c) => go(`dong-goi-${c}`)} />
             </div>
           )}
+          {view === 'tra-don' && (
+            <div hidden={!!order}>
+              <StaffOrdersView book={book} onOpen={(c) => go(`tra-don-${c}`)} />
+            </div>
+          )}
           {order && (
             <PackPage
               key={order.id}
               order={order}
               book={book}
+              from={
+                view === 'tra-don' ? { href: '#tra-don', label: 'Tra đơn' } : { href: '#dong-goi', label: 'Đóng gói' }
+              }
+              onSwap={swappable(order) ? () => startSwap(order.code) : undefined}
               onPrint={() => setSlip({ kind: 'parcel', order })}
               onSend={() => {
                 onSave(`Đã giao đơn ${order.code} cho vận chuyển`, setStatus(book, order.id, 'ship'))
@@ -391,30 +416,27 @@ export function StaffApp({ me, book, theme, onTheme, onRole, onSave }: Props) {
           go('ton-kho')
           setTimeout(() => setOpenId(id))
         }}
-        onPack={(c) => go(`dong-goi-${c}`)}
-        onSwap={(c) => {
-          setSwapping({ code: c, n: swapping.n + 1 })
-          go('doi-tra')
-        }}
+        onOrder={(c) => go(`tra-don-${c}`)}
+        onSwap={startSwap}
       />
     </>
   )
 }
 
-/** Tìm nhanh của nhân viên: chỉ sản phẩm, đơn đóng gói và đơn bán tại quầy gần đây. */
+/** Tìm nhanh của nhân viên: sản phẩm, đơn trên mạng và đơn bán tại quầy gần đây. */
 function StaffFind({
   open,
   onOpenChange,
   book,
   onProduct,
-  onPack,
+  onOrder,
   onSwap,
 }: {
   open: boolean
   onOpenChange: (o: boolean) => void
   book: Book
   onProduct: (id: string) => void
-  onPack: (code: string) => void
+  onOrder: (code: string) => void
   onSwap: (code: string) => void
 }) {
   const [query, setQuery] = useState('')
@@ -424,10 +446,8 @@ function StaffFind({
       setQuery('')
       fn()
     }
-  const online = book.orders.filter((o) => o.channel !== 'Cửa hàng' && (o.status === 'pack' || o.status === 'ship')),
-    store = book.orders.filter(
-      (o) => o.channel === 'Cửa hàng' && o.status === 'done' && o.pay !== 'later' && offsetOf(o.date) > -31,
-    )
+  const online = book.orders.filter((o) => o.channel !== 'Cửa hàng'),
+    store = book.orders.filter(swappable)
   return (
     <CommandDialog
       open={open}
@@ -455,7 +475,11 @@ function StaffFind({
         </CommandGroup>
         <CommandGroup heading="Đơn giao hàng">
           {some(online).map((o) => (
-            <CommandItem key={o.id} value={`${o.code} ${o.customer} ${o.channel}`} onSelect={run(() => onPack(o.code))}>
+            <CommandItem
+              key={o.id}
+              value={`${o.code} ${o.customer} ${o.channel}`}
+              onSelect={run(() => onOrder(o.code))}
+            >
               <span className="w-16 shrink-0 text-muted-foreground">{o.code}</span>
               {o.customer}
               <CommandShortcut className="text-sm tracking-normal">{STATUS[o.status].label}</CommandShortcut>

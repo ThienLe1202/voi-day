@@ -2,6 +2,7 @@ import { type ReactNode, useEffect, useRef, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog'
 import { XIcon } from '@phosphor-icons/react'
+import { useLayer } from './back'
 
 const WIDE = '(min-width: 1100px)'
 
@@ -31,6 +32,8 @@ export function Panel({
 }) {
   const wide = useWide(),
     ref = useRef<HTMLElement>(null)
+  // Khi hẹp thì khung là một hộp, hộp tự lo nút lùi.
+  useLayer(wide, onClose)
   useEffect(() => {
     const back = document.activeElement as HTMLElement | null
     ref.current?.focus({ preventScroll: true })

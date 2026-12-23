@@ -924,5 +924,19 @@ export function sampleBook(): Book {
   // Một đơn giao không thành công đang trên đường về, để thấy bước nhận hàng hoàn.
   const failed = book.orders.findLast((o) => o.status === 'ship')
   if (failed) book = sendBack(book, failed.id, 'Giao không thành công')
+  // Một đơn giao quá ngày hẹn, tiền chưa về.
+  const slow = book.orders.findLast(
+    (o) =>
+      o.channel !== 'Cửa hàng' &&
+      o.status === 'done' &&
+      o.date >= dayAt(-6) &&
+      transitDays(o.place) > 1 &&
+      !book.items.find((t) => t.id === o.itemId)?.done,
+  )
+  if (slow)
+    book = {
+      ...book,
+      orders: book.orders.map((o) => (o === slow ? { ...o, status: 'ship', received: undefined } : o)),
+    }
   return setSync(setSync(book, 'Shopee', { at: ago(4) }), 'Web riêng', { at: ago(1) })
 }
