@@ -12,11 +12,14 @@ import { ArrowsLeftRightIcon, CashRegisterIcon, LockKeyIcon } from '@phosphor-ic
 import { Actions, MoneyField, Thumb } from './Products'
 import { depot, measure } from './channels'
 import { type Book, dayLabel, dong, millions, offsetOf, shortDate } from './data'
-import { levels, sumLevels } from './shop'
+import { levels, sumLevels, toBring } from './shop'
 import { STAFF, type Shift, openShift, shiftName, shiftStats } from './store'
 import { PageHead, Row, Stats } from './views'
 
-export type StoreTask = { kind: 'open' } | { kind: 'close' } | { kind: 'move'; product: string }
+export type StoreTask =
+  | { kind: 'open' }
+  | { kind: 'close' }
+  | { kind: 'move'; product: string; /** phân loại được gợi ý mang ra */ variant?: string }
 type Props = {
   book: Book
   openId: string | null
@@ -171,7 +174,7 @@ export function StoreView({ book, openId, onOpen, onSell, onTask }: Props) {
                   variant="soft"
                   size="sm"
                   aria-label={`Chuyển ${p.name}, ${v.name} ra cửa hàng`}
-                  onClick={() => onTask({ kind: 'move', product: p.id })}
+                  onClick={() => onTask({ kind: 'move', product: p.id, variant: v.id })}
                 >
                   Chuyển
                 </Button>
@@ -412,18 +415,23 @@ export function ShiftDialog({
 export function TransferDialog({
   book,
   product,
+  variant,
   onClose,
   onSave,
 }: {
   book: Book
   product: string
+  variant?: string
   onClose: () => void
   onSave: (qty: Record<string, number>, toShop: boolean) => void
 }) {
   const all = levels(book)
   const [id, setId] = useState(product)
   const [way, setWay] = useState('shop')
-  const [qty, setQty] = useState<Record<string, string>>({})
+  const [hinted] = useState<Record<string, string>>(() =>
+    variant ? { [variant]: String(toBring(book, all[variant], variant)) } : {},
+  )
+  const [qty, setQty] = useState(hinted)
   const [tried, setTried] = useState(false)
   const p = book.products.find((x) => x.id === id)!,
     toShop = way === 'shop',
@@ -515,7 +523,9 @@ export function TransferDialog({
                 ? `Có phân loại chuyển nhiều hơn số đang có ${toShop ? 'trong kho' : 'ở cửa hàng'}.`
                 : tried && !count
                   ? 'Nhập số lượng cho ít nhất một phân loại'
-                  : 'Tổng tồn không đổi, chỉ đổi chỗ để hàng.'}
+                  : variant && qty[variant] === hinted[variant]
+                    ? 'Điền sẵn theo số bán tại quầy 7 ngày qua, ít nhất 1 món. Bạn sửa được.'
+                    : 'Tổng tồn không đổi, chỉ đổi chỗ để hàng.'}
             </span>
             <Actions onClose={onClose} label={count ? `Chuyển ${count} món` : 'Chuyển'} />
           </div>

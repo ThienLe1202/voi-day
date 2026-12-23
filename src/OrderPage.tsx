@@ -145,7 +145,7 @@ type Props = {
   onOpen: (id: string) => void
   onStatus: (to: Status) => void
   /** gỡ báo thiếu hàng của nhân viên */ onFound: () => void
-  onBuy: (product: string) => void
+  /** `need` là các phân loại thiếu chưa đặt nhập */ onBuy: (product: string, need: string[]) => void
   /** huỷ và hoàn đều hỏi lại trước */ onAsk: (ask: ReturnAsk) => void
   onReopen: () => void
   onPlace: (place: string) => void
@@ -177,7 +177,15 @@ export function OrderPage({
     unbought = lacking.find((id) => !coming(id)),
     arriving = lacking.length > 0 && !unbought ? coming(lacking[0]) : undefined
   const supply = unbought ? (
-    <Button size="sm" onClick={() => onBuy(findVariant(book, unbought).product.id)}>
+    <Button
+      size="sm"
+      onClick={() =>
+        onBuy(
+          findVariant(book, unbought).product.id,
+          lacking.filter((id) => !coming(id)),
+        )
+      }
+    >
       Nhập hàng
     </Button>
   ) : (

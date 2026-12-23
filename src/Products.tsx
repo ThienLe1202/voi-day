@@ -38,6 +38,7 @@ import {
   type Receipt,
   countOf,
   daysLeft,
+  lackOf,
   levels,
   movesOf,
   productHealth,
@@ -254,7 +255,14 @@ export function ProductsView({
   )
 }
 
-export type StockTask = { mode: 'in' | 'count' | 'edit'; product: string; supplier?: string } | { mode: 'new' }
+export type StockTask =
+  | {
+      mode: 'in' | 'count' | 'edit'
+      product: string
+      supplier?: string
+      /** các phân loại đang thiếu của một đơn */ need?: string[]
+    }
+  | { mode: 'new' }
 
 export function ProductPanel({
   product: p,
@@ -481,6 +489,7 @@ export function StockDialog({
   mode,
   product,
   supplier: from,
+  need,
   onClose,
   onReceive,
   onCount,
@@ -489,6 +498,7 @@ export function StockDialog({
   mode: 'in' | 'count'
   product: string
   supplier?: string
+  need?: string[]
   onClose: () => void
   onReceive: (r: Receipt) => void
   onCount: (actual: Record<string, number>) => void
@@ -496,7 +506,13 @@ export function StockDialog({
   const all = levels(book)
   const [id, setId] = useState(product)
   const p = book.products.find((x) => x.id === id)!
-  const [qty, setQty] = useState<Record<string, string>>({})
+  // Mở từ một đơn thiếu hàng thì điền sẵn số còn thiếu. Chỉ điền món đang mở, vì món khác có thể lấy từ nhà cung cấp khác.
+  const [lacking] = useState(() =>
+    Object.fromEntries(
+      p.variants.filter((v) => need?.includes(v.id) && lackOf(all[v.id])).map((v) => [v.id, String(lackOf(all[v.id]))]),
+    ),
+  )
+  const [qty, setQty] = useState<Record<string, string>>(lacking)
   const [costs, setCosts] = useState<Record<string, number>>({})
   const termsOf = (x: string) => book.suppliers.find((y) => y.id === x)?.terms ?? 14
   const [supplier, setSupplier] = useState(
@@ -616,6 +632,11 @@ export function StockDialog({
                 ))}
               </tbody>
             </table>
+            {p.variants.some((v) => lacking[v.id]) && (
+              <span className="-mt-2 text-meta text-muted-foreground">
+                Điền sẵn số còn thiếu cho các đơn đang chờ, bạn sửa được.
+              </span>
+            )}
             {isIn ? (
               <>
                 <div className="two">

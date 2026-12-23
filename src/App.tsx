@@ -679,7 +679,7 @@ export function App() {
               onOrders={showOrders}
               onNewOrder={newOrder}
               onSell={newOrder}
-              onMove={(product) => setStore({ kind: 'move', product })}
+              onMove={(product, variant) => setStore({ kind: 'move', product, variant })}
               onStaff={() => pickRole(onDuty(book))}
               onReceive={(product) => setTask({ mode: 'in', product })}
             />
@@ -713,7 +713,7 @@ export function App() {
               onReopen={() => save(`Đã mở lại đơn ${order.code}`, reopen(book, order.id))}
               onPlace={(place) => save(`Đã lưu địa chỉ đơn ${order.code}`, setPlace(book, order.id, place))}
               onFound={() => save('Đã gỡ báo thiếu hàng', setMissing(book, order.id))}
-              onBuy={(product) => setTask({ mode: 'in', product })}
+              onBuy={(product, need) => setTask({ mode: 'in', product, need })}
             />
           )}
           {view === 'kenh-ban' && (
@@ -876,6 +876,7 @@ export function App() {
         <TransferDialog
           book={book}
           product={store.product}
+          variant={store.variant}
           onClose={() => setStore(null)}
           onSave={(qty, out) =>
             save(out ? 'Đã chuyển hàng ra cửa hàng' : 'Đã chuyển hàng về kho', transfer(book, qty, 'Chuyển hàng'))
@@ -911,6 +912,7 @@ export function App() {
           mode={task.mode}
           product={task.product}
           supplier={task.mode === 'in' ? task.supplier : undefined}
+          need={task.need}
           onClose={() => setTask(null)}
           onReceive={(r) => {
             const made = purchase(book, r)

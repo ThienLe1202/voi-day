@@ -229,6 +229,16 @@ export function shortOrders(b: Book, all = levels(b)): Map<string, Record<string
     }
   return short
 }
+/** Số cần nhập thêm để đủ cho các đơn đang chờ, đã trừ hàng đang về. */
+export const lackOf = (l: Level) => Math.max(0, -l.free - l.coming)
+/** Số nên mang ra cửa hàng: bằng số bán tại quầy 7 ngày qua, ít nhất 1, không lấy vào hàng giữ cho đơn trên mạng. */
+export const toBring = (b: Book, l: Level, variant: string) => {
+  const sold = b.orders
+    .filter((o) => o.channel === 'Cửa hàng' && isSale(o) && offsetOf(o.date) > -7)
+    .flatMap((o) => o.lines)
+    .reduce((n, x) => n + (x.variant === variant ? x.qty : 0), 0)
+  return Math.min(Math.max(1, sold), Math.max(0, l.on - l.shop - l.held))
+}
 /** Số ngày giao ước tính. Shop gửi từ TP.HCM nên đơn trong thành phố tới nhanh hơn. */
 export const transitDays = (place: string) => (/TP\.? ?HCM|Hồ Chí Minh/i.test(place) ? 1 : 3)
 /** Ngày của từng mốc. `sure` là ngày đã lưu. Mốc đã qua mà không lưu thì ước tính theo mốc liền trước,

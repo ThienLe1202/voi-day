@@ -113,7 +113,7 @@ type Props = {
   onNewOrder: () => void
   onReceive: (product: string) => void
   onSell: () => void
-  onMove: (product: string) => void
+  onMove: (product: string, variant: string) => void
   /** đổi sang giao diện nhân viên */ onStaff: () => void
 }
 
@@ -469,7 +469,15 @@ function CompareCard({ book }: { book: Book }) {
   )
 }
 
-function StoreCard({ book, onSell, onMove }: { book: Book; onSell: () => void; onMove: (product: string) => void }) {
+function StoreCard({
+  book,
+  onSell,
+  onMove,
+}: {
+  book: Book
+  onSell: () => void
+  onMove: (product: string, variant: string) => void
+}) {
   const all = levels(book),
     shift = openShift(book),
     t = shift && shiftStats(book, shift),
@@ -526,7 +534,7 @@ function StoreCard({ book, onSell, onMove }: { book: Book; onSell: () => void; o
         </li>
         {gone.slice(0, 2).map(({ p, v }) => (
           <li key={v.id}>
-            <button onClick={() => onMove(p.id)}>
+            <button onClick={() => onMove(p.id, v.id)}>
               <span>
                 {p.name}
                 <small>
