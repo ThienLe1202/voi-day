@@ -347,6 +347,11 @@
     line-height: var(--type-meta-line);
     color: var(--muted-foreground);
   }
+  .figures button > small[data-ahead] {
+    margin-top: 2px;
+    font-weight: 500;
+    color: var(--foreground);
+  }
   .figures button > small[data-alert] {
     color: var(--danger);
   }

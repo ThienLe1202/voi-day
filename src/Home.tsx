@@ -56,6 +56,7 @@ import {
   lowestDay,
   millions,
   net,
+  nextBig,
   offsetOf,
   shortDate,
   signedMillions,
@@ -83,12 +84,14 @@ const Figure = ({
   label,
   n,
   note,
+  ahead,
   alert,
   onOpen,
 }: {
   label: string
   n: number
   note: string
+  /** dòng nhắc thêm, đậm hơn dòng giải thích */ ahead?: string
   alert?: boolean
   onOpen: () => void
 }) => (
@@ -103,6 +106,7 @@ const Figure = ({
       </span>
     </b>
     <small data-alert={alert ? '' : undefined}>{note}</small>
+    {ahead && <small data-ahead="">{ahead}</small>}
   </button>
 )
 
@@ -124,6 +128,7 @@ function Figures({
     next = held.find((t) => offsetOf(t.date) >= 0)
   const owed = book.items.filter((t) => !t.done && t.kind === 'out'),
     due = dueSoon(owed),
+    big = nextBig(owed),
     late = owed.filter((t) => offsetOf(t.date) < 0)
   return (
     <section className="figures" aria-label="Số tiền chính">
@@ -176,6 +181,7 @@ function Figures({
               ? `${due.length} khoản trong 7 ngày tới`
               : 'Không có khoản nào trong 7 ngày tới'
         }
+        ahead={big && `Khoản lớn ${shortDate(big.date)}, ${millions(big.amount)}`}
         alert={late.length > 0}
         onOpen={() => onDebt('out')}
       />
