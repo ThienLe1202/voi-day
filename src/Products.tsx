@@ -1,0 +1,893 @@
+import { useState } from 'react'
+import { cn, matches } from '@/lib/utils'
+import { Badge } from '@/components/ui/badge'
+import { Button } from '@/components/ui/button'
+import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog'
+import { Input } from '@/components/ui/input'
+import { InputGroup, InputGroupAddon, InputGroupInput } from '@/components/ui/input-group'
+import { Segmented, SegmentedItem } from '@/components/ui/segmented'
+import { Select, SelectContent, SelectItem, SelectSeparator, SelectTrigger, SelectValue } from '@/components/ui/select'
+import { Separator } from '@/components/ui/separator'
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
+import {
+  ArrowsLeftRightIcon,
+  BackpackIcon,
+  ClipboardTextIcon,
+  DownloadSimpleIcon,
+  MagnifyingGlassIcon,
+  PantsIcon,
+  PencilSimpleIcon,
+  SneakerIcon,
+  TShirtIcon,
+  XIcon,
+} from '@phosphor-icons/react'
+import { ChannelIcon } from './Channels'
+import { onSale, priceOn } from './channels'
+import { coverOf, photoOf } from './photos'
+import { STATE } from './Listing'
+import { DatePicker } from './DatePicker'
+import { Panel } from './Panel'
+import { type Book, dayAt, dong, millions, shortDate } from './data'
+import {
+  CHANNELS,
+  GROUPS,
+  type Group,
+  type Health,
+  type Line,
+  type Product,
+  type Receipt,
+  countOf,
+  daysLeft,
+  levels,
+  movesOf,
+  productHealth,
+  sumLevels,
+  totalOf,
+  unitOf,
+  variantHealth,
+} from './shop'
+import { PageHead, Row, Stats } from './views'
+
+export const ICONS = { Giày: SneakerIcon, Áo: TShirtIcon, Quần: PantsIcon, 'Phụ kiện': BackpackIcon }
+export const Thumb = ({ p, color }: { p: Product; color?: string }) => {
+  const src = (color && photoOf(p, color.split(', ')[0])) || coverOf(p),
+    Icon = ICONS[p.group]
+  return src ? (
+    <img className="thumb object-cover" src={src} alt="" loading="lazy" />
+  ) : (
+    <i className="thumb" aria-hidden="true">
+      <Icon size={18} />
+    </i>
+  )
+}
+
+const COLOR = { out: 'danger', low: 'warning', slow: 'default', ok: 'success' } as const
+const FILTERS: [Health | 'all', string][] = [
+  ['all', 'Mọi tình trạng'],
+  ['out', 'Có loại hết hàng'],
+  ['low', 'Sắp hết'],
+  ['slow', 'Bán chậm'],
+  ['ok', 'Đủ hàng'],
+]
+const left = (n: number | null) => (n === null ? 'Chưa bán' : n > 90 ? 'Hơn 90 ngày' : n ? `${n} ngày` : 'Hết')
+
+export function ProductsView({
+  book,
+  openId,
+  onOpen,
+}: {
+  book: Book
+  openId: string | null
+  onOpen: (id: string) => void
+}) {
+  const [query, setQuery] = useState('')
+  const [group, setGroup] = useState('all')
+  const [brand, setBrand] = useState('all')
+  const [state, setState] = useState<string>('all')
+  const all = levels(book)
+  const rows = book.products.map((p) => ({ p, t: sumLevels(p, all), h: productHealth(p, all) }))
+  const list = rows.filter(
+    ({ p, h }) =>
+      (group === 'all' || p.group === group) &&
+      (brand === 'all' || p.brand === brand) &&
+      (state === 'all' || h.state === state) &&
+      matches(`${p.sku} ${p.brand} ${p.name} ${p.variants.map((v) => v.name).join(' ')}`, query),
+  )
+  const variants = book.products.flatMap((p) => p.variants.map((v) => variantHealth(p, all[v.id]))),
+    out = variants.filter((h) => h === 'out').length,
+    low = variants.filter((h) => h === 'low').length
+  const filtered = query.trim() || group !== 'all' || brand !== 'all' || state !== 'all'
+  return (
+    <>
+      <PageHead
+        title={
+          out + low
+            ? [
+                [1, String(out + low)],
+                [3, 'phân loại'],
+                [4, 'cần'],
+                [2, 'nhập thêm'],
+              ]
+            : 'Kho đang đủ hàng'
+        }
+        note={
+          out + low
+            ? `${out} phân loại đã hết để bán, ${low} phân loại dưới mức tối thiểu.`
+            : 'Không có phân loại nào dưới mức tối thiểu.'
+        }
+      />
+      <Stats
+        items={[
+          ['Tổng tồn', rows.reduce((s, r) => s + r.t.on, 0).toLocaleString('vi-VN')],
+          ['Đang ở cửa hàng', String(rows.reduce((s, r) => s + r.t.shop, 0))],
+          ['Giá vốn hàng tồn', millions(rows.reduce((s, r) => s + r.t.on * r.p.cost, 0))],
+          ['Bán trong 7 ngày', String(rows.reduce((s, r) => s + r.t.sold7, 0))],
+        ]}
+      />
+      <div className="filters">
+        <InputGroup>
+          <InputGroupInput
+            type="search"
+            placeholder="Tìm tên, màu, size, mã"
+            aria-label="Tìm sản phẩm"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+          />
+          <InputGroupAddon>
+            <MagnifyingGlassIcon size={16} />
+          </InputGroupAddon>
+        </InputGroup>
+        <Select value={brand} onValueChange={setBrand}>
+          <SelectTrigger variant={brand === 'all' ? 'default' : 'soft'} aria-label="Brand">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="all">Mọi brand</SelectItem>
+            <SelectSeparator />
+            {[...new Set(book.products.map((p) => p.brand))].sort().map((b) => (
+              <SelectItem key={b} value={b}>
+                {b}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+        <Select value={group} onValueChange={setGroup}>
+          <SelectTrigger variant={group === 'all' ? 'default' : 'soft'} aria-label="Nhóm hàng">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="all">Mọi nhóm</SelectItem>
+            <SelectSeparator />
+            {GROUPS.map((g) => (
+              <SelectItem key={g} value={g}>
+                {g}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+        <Select value={state} onValueChange={setState}>
+          <SelectTrigger variant={state === 'all' ? 'default' : 'soft'} aria-label="Tình trạng">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            {FILTERS.map(([k, v]) => (
+              <SelectItem key={k} value={k}>
+                {v}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+        {filtered && (
+          <Button
+            variant="ghost"
+            size="lg"
+            className="mx-1 text-muted-foreground"
+            onClick={() => {
+              setQuery('')
+              setGroup('all')
+              setBrand('all')
+              setState('all')
+            }}
+          >
+            <XIcon size={16} />
+            Xoá lọc
+          </Button>
+        )}
+      </div>
+      {list.length ? (
+        <Table>
+          <TableHeader>
+            <TableRow>
+              <TableHead>Sản phẩm</TableHead>
+              <TableHead>Tình trạng</TableHead>
+              <TableHead className="wide text-right">Trong kho</TableHead>
+              <TableHead className="wide text-right">Cửa hàng</TableHead>
+              <TableHead className="text-right">Bán được</TableHead>
+              <TableHead className="wide text-right">Đủ bán</TableHead>
+              <TableHead className="wide text-right">Giá bán</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {list.map(({ p, t, h }) => (
+              <Row key={p.id} t={p} openId={openId} onOpen={onOpen}>
+                <TableHead scope="row" className="h-auto py-3 whitespace-normal">
+                  <div className="flex items-center gap-3">
+                    <Thumb p={p} />
+                    <div>
+                      <Button variant="inline" size="inline" className="rowbtn">
+                        {p.name}
+                      </Button>
+                      <div className="text-meta text-muted-foreground">
+                        {p.brand}, {p.variants.length} phân loại
+                      </div>
+                    </div>
+                  </div>
+                </TableHead>
+                <TableCell>
+                  <Badge variant={COLOR[h.state]}>{h.text}</Badge>
+                </TableCell>
+                <TableCell className="wide num text-right">
+                  <span className="text-muted-foreground">{t.on - t.shop}</span>
+                </TableCell>
+                <TableCell className="wide num text-right">
+                  <span className="text-muted-foreground">{t.shop}</span>
+                </TableCell>
+                <TableCell className="num text-right">
+                  <span className="font-semibold">{t.free}</span>
+                </TableCell>
+                <TableCell className="wide text-right">
+                  <span className="text-muted-foreground">{left(daysLeft(t))}</span>
+                </TableCell>
+                <TableCell className="wide money text-right">{dong(p.price)}</TableCell>
+              </Row>
+            ))}
+          </TableBody>
+        </Table>
+      ) : (
+        <p className="my-6 text-muted-foreground">Không tìm thấy sản phẩm. Thử từ khoá hoặc bộ lọc khác.</p>
+      )}
+    </>
+  )
+}
+
+export type StockTask = { mode: 'in' | 'count' | 'edit'; product: string; supplier?: string } | { mode: 'new' }
+
+export function ProductPanel({
+  product: p,
+  book,
+  onClose,
+  onOpen,
+  onTask,
+  onMove,
+  onList,
+}: {
+  product: Product
+  book: Book
+  onMove: () => void
+  onList: () => void
+  onClose: () => void
+  onOpen: (id: string) => void
+  onTask: (t: StockTask) => void
+}) {
+  const [full, setFull] = useState(false)
+  const all = levels(book),
+    t = sumLevels(p, all),
+    h = productHealth(p, all),
+    log = movesOf(book, p)
+  return (
+    <Panel title={p.name} onClose={onClose}>
+      <div className="mt-1 text-display">
+        {t.free} <span className="text-base font-normal text-muted-foreground">bán được</span>
+      </div>
+      <div className="flex mt-2 mb-6">
+        <Badge variant={COLOR[h.state]}>{h.text}</Badge>
+      </div>
+      <Button size="lg" className="w-full" onClick={() => onTask({ mode: 'in', product: p.id })}>
+        <DownloadSimpleIcon size={16} />
+        Nhập hàng
+      </Button>
+      <div className="mt-2 grid grid-cols-3 gap-2">
+        <Button variant="secondary" size="lg" className="px-2" onClick={onMove}>
+          <ArrowsLeftRightIcon size={16} />
+          Chuyển
+        </Button>
+        <Button variant="secondary" size="lg" className="px-2" onClick={() => onTask({ mode: 'count', product: p.id })}>
+          <ClipboardTextIcon size={16} />
+          Kiểm kho
+        </Button>
+        <Button variant="secondary" size="lg" className="px-2" onClick={() => onTask({ mode: 'edit', product: p.id })}>
+          <PencilSimpleIcon size={16} />
+          Sửa
+        </Button>
+      </div>
+      <table className="mini">
+        <thead>
+          <tr>
+            <th>Phân loại</th>
+            <th>Kho</th>
+            <th>Cửa hàng</th>
+            <th>Giữ</th>
+            <th>Bán được</th>
+          </tr>
+        </thead>
+        <tbody>
+          {p.variants.map((v) => {
+            const l = all[v.id],
+              s = variantHealth(p, l)
+            return (
+              <tr key={v.id}>
+                <th scope="row">{v.name}</th>
+                <td>{l.on - l.shop}</td>
+                <td>{l.shop}</td>
+                <td>{l.held}</td>
+                <td data-state={s}>{l.free}</td>
+              </tr>
+            )
+          })}
+        </tbody>
+      </table>
+      <div className="mt-6 mb-1 text-label">Bày bán ở</div>
+      <ul className="lines">
+        {CHANNELS.map((c) => {
+          const q = onSale(book, c, p, all),
+            page = c === 'Web riêng',
+            link =
+              c === 'Shopee' || c === 'TikTok Shop'
+                ? book.market.find((m) => m.channel === c && m.productId === p.id)
+                : undefined,
+            state = book.listings.find((x) => x.id === p.id)?.state
+          return (
+            <li key={c}>
+              <ChannelIcon c={c} />
+              <span>
+                {link ? (
+                  <Button variant="inline" size="inline" className="rowbtn" onClick={() => onOpen(link.id)}>
+                    {c}
+                  </Button>
+                ) : (
+                  c
+                )}
+                <small className="money">
+                  {q === null && !(page && state)
+                    ? page
+                      ? 'Chưa đăng'
+                      : 'Chưa có tin nào nối với sản phẩm này'
+                    : page && state !== 'live'
+                      ? STATE[state!][0]
+                      : dong(priceOn(book, c, p.variants[0].id))}
+                </small>
+              </span>
+              {page ? (
+                <Button variant="soft" size="sm" onClick={onList}>
+                  {state ? 'Sửa trang bán' : 'Đăng lên web'}
+                </Button>
+              ) : (
+                <b>{q ?? '-'}</b>
+              )}
+            </li>
+          )
+        })}
+      </ul>
+      <dl className="facts full">
+        <dt>Brand</dt>
+        <dd>{p.brand}</dd>
+        <dt>Mã sản phẩm</dt>
+        <dd>{p.sku}</dd>
+        <dt>Giá bán</dt>
+        <dd className="money">{dong(p.price)}</dd>
+        <dt>Giá vốn</dt>
+        <dd className="money">{dong(p.cost)}</dd>
+        <dt>Lãi mỗi {unitOf(p.group)}</dt>
+        <dd className="money">{dong(p.price - p.cost)}</dd>
+        <dt>Báo sắp hết khi còn</dt>
+        <dd>{p.min} mỗi loại</dd>
+        {t.coming > 0 && (
+          <>
+            <dt>Đang về</dt>
+            <dd>{t.coming}</dd>
+          </>
+        )}
+        <dt>Bán 14 ngày qua</dt>
+        <dd>{t.sold14}</dd>
+        <dt>Đủ bán</dt>
+        <dd>{left(daysLeft(t))}</dd>
+      </dl>
+      <Separator className="my-6" />
+      <div className="mb-1 text-label">Lịch sử kho</div>
+      {log.length ? (
+        <ul className="lines">
+          {log.slice(0, full ? 60 : 6).map((m) => (
+            <li key={m.id}>
+              <span>
+                {m.orderId ? (
+                  <Button variant="inline" size="inline" className="rowbtn" onClick={() => onOpen(m.orderId)}>
+                    {m.note}
+                  </Button>
+                ) : (
+                  m.note
+                )}
+                <small>
+                  {m.name}, {shortDate(m.date)}
+                </small>
+              </span>
+              <b data-in={m.qty > 0 ? '' : undefined}>
+                {m.qty > 0 ? '+' : '−'}
+                {Math.abs(m.qty)}
+              </b>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <span className="text-meta text-muted-foreground">Chưa có lần nhập hay xuất nào.</span>
+      )}
+      {!full && log.length > 6 && (
+        <Button variant="link" size="sm" className="mt-3 px-0" onClick={() => setFull(true)}>
+          Xem thêm
+        </Button>
+      )}
+    </Panel>
+  )
+}
+
+const digits = (s: string, n = 9) => Number(s.replace(/\D/g, '').slice(0, n))
+export const MoneyField = ({
+  id,
+  label,
+  value,
+  onChange,
+  error,
+}: {
+  id: string
+  label: string
+  value: number
+  onChange: (n: number) => void
+  error?: string | false
+}) => (
+  <div className="field">
+    <label className="text-sm font-medium" htmlFor={id}>
+      {label}
+    </label>
+    <InputGroup>
+      <InputGroupInput
+        id={id}
+        inputMode="numeric"
+        autoComplete="off"
+        value={value ? value.toLocaleString('vi-VN') : ''}
+        onChange={(e) => onChange(digits(e.target.value))}
+      />
+      <InputGroupAddon align="inline-end">₫</InputGroupAddon>
+    </InputGroup>
+    {error && <span className="text-meta text-danger">{error}</span>}
+  </div>
+)
+export const Actions = ({ onClose, label }: { onClose: () => void; label: string }) => (
+  <div className="flex mt-2 justify-end gap-3">
+    <Button variant="secondary" size="lg" type="button" onClick={onClose}>
+      Huỷ
+    </Button>
+    <Button size="lg" type="submit">
+      {label}
+    </Button>
+  </div>
+)
+
+/** Nhập hàng hoặc kiểm kho cho từng phân loại. */
+export function StockDialog({
+  book,
+  mode,
+  product,
+  supplier: from,
+  onClose,
+  onReceive,
+  onCount,
+}: {
+  book: Book
+  mode: 'in' | 'count'
+  product: string
+  supplier?: string
+  onClose: () => void
+  onReceive: (r: Receipt) => void
+  onCount: (actual: Record<string, number>) => void
+}) {
+  const all = levels(book)
+  const [id, setId] = useState(product)
+  const p = book.products.find((x) => x.id === id)!
+  const [qty, setQty] = useState<Record<string, string>>({})
+  const [costs, setCosts] = useState<Record<string, number>>({})
+  const termsOf = (x: string) => book.suppliers.find((y) => y.id === x)?.terms ?? 14
+  const [supplier, setSupplier] = useState(
+    from ??
+      (book.suppliers.find((x) => x.supplies.toLowerCase().includes(p.brand.toLowerCase())) ?? book.suppliers[0])?.id ??
+      'new',
+  )
+  const [newName, setNewName] = useState('')
+  const [arrived, setArrived] = useState('yes')
+  const [expected, setExpected] = useState(dayAt(7))
+  const [paid, setPaid] = useState(termsOf(supplier) ? 'later' : 'now')
+  const [due, setDue] = useState(dayAt(termsOf(supplier) || 14))
+  const [tried, setTried] = useState(false)
+  const costOf = (x: Product) => costs[x.id] ?? x.cost
+  const lines: Line[] = book.products
+    .flatMap((x) => x.variants.map((v) => ({ variant: v.id, qty: digits(qty[v.id] ?? '', 5), price: costOf(x) })))
+    .filter((l) => l.qty)
+  const count = countOf(lines),
+    others = [
+      ...new Set(lines.map((l) => book.products.find((x) => x.variants.some((v) => v.id === l.variant))!)),
+    ].filter((x) => x.id !== id)
+  const noName = supplier === 'new' && !newName.trim()
+  const actual = Object.fromEntries(p.variants.map((v) => [v.id, qty[v.id] ? digits(qty[v.id], 5) : all[v.id].on]))
+  const diff = p.variants.reduce((s, v) => s + actual[v.id] - all[v.id].on, 0),
+    changed = p.variants.some((v) => actual[v.id] !== all[v.id].on)
+  const isIn = mode === 'in'
+  return (
+    <Dialog open onOpenChange={(o) => !o && onClose()}>
+      <DialogContent className="sm:max-w-[520px]" aria-describedby={undefined}>
+        <DialogTitle className="text-heading">{isIn ? 'Nhập hàng' : 'Kiểm kho'}</DialogTitle>
+        <form
+          noValidate
+          onSubmit={(e) => {
+            e.preventDefault()
+            setTried(true)
+            if (!isIn) {
+              if (changed) onCount(actual)
+            } else if (count && !noName)
+              onReceive({
+                supplier: supplier === 'new' ? { name: newName.trim() } : supplier,
+                lines,
+                paid: paid === 'now',
+                due,
+                arrived: arrived === 'yes',
+                expected,
+              })
+          }}
+        >
+          <div className="flex flex-col gap-4">
+            <div className="field">
+              <label className="text-sm font-medium" htmlFor="k-product">
+                Sản phẩm
+              </label>
+              <Select
+                value={id}
+                onValueChange={(v) => {
+                  setId(v)
+                  if (!isIn) setQty({})
+                }}
+              >
+                <SelectTrigger className="w-full" id="k-product">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {book.products.map((x) => (
+                    <SelectItem key={x.id} value={x.id}>
+                      {x.name}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              {isIn && others.length > 0 && (
+                <span className="text-meta text-muted-foreground">
+                  Cùng đơn:{' '}
+                  {others
+                    .map(
+                      (x) => `${x.name} (${countOf(lines.filter((l) => x.variants.some((v) => v.id === l.variant)))})`,
+                    )
+                    .join(', ')}
+                </span>
+              )}
+            </div>
+            <table className="mini">
+              <thead>
+                <tr>
+                  <th>Phân loại</th>
+                  <th>Tổng tồn</th>
+                  <th>{isIn ? 'Nhập thêm' : 'Đếm được'}</th>
+                </tr>
+              </thead>
+              <tbody>
+                {p.variants.map((v) => (
+                  <tr key={v.id}>
+                    <th scope="row">{v.name}</th>
+                    <td>{all[v.id].on}</td>
+                    <td>
+                      <Input
+                        className="qty h-8 ml-auto w-16 px-1 text-center"
+                        inputMode="numeric"
+                        aria-label={`${isIn ? 'Nhập thêm' : 'Đếm được'} ${v.name}`}
+                        placeholder={isIn ? '0' : String(all[v.id].on)}
+                        value={qty[v.id] ?? ''}
+                        onChange={(e) => setQty({ ...qty, [v.id]: e.target.value.replace(/\D/g, '').slice(0, 5) })}
+                      />
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+            {isIn ? (
+              <>
+                <div className="two">
+                  <MoneyField
+                    id="k-cost"
+                    label="Giá nhập mỗi món"
+                    value={costOf(p)}
+                    onChange={(n) => setCosts({ ...costs, [id]: n })}
+                  />
+                  <div className="field">
+                    <label className="text-sm font-medium" htmlFor="k-from">
+                      Nhà cung cấp
+                    </label>
+                    <Select
+                      value={supplier}
+                      onValueChange={(v) => {
+                        setSupplier(v)
+                        setPaid(termsOf(v) ? 'later' : 'now')
+                        setDue(dayAt(termsOf(v) || 14))
+                      }}
+                    >
+                      <SelectTrigger className="w-full" id="k-from">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {book.suppliers.map((x) => (
+                          <SelectItem key={x.id} value={x.id}>
+                            {x.name}
+                          </SelectItem>
+                        ))}
+                        <SelectSeparator />
+                        <SelectItem value="new">Nhà cung cấp mới</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  {supplier === 'new' && (
+                    <div className="field" style={{ gridColumn: '1 / -1' }}>
+                      <label className="text-sm font-medium" htmlFor="k-name">
+                        Tên nhà cung cấp mới
+                      </label>
+                      <Input id="k-name" maxLength={60} value={newName} onChange={(e) => setNewName(e.target.value)} />
+                      {tried && noName && <span className="text-meta text-danger">Nhập tên nhà cung cấp</span>}
+                    </div>
+                  )}
+                  <div className="field">
+                    <span className="text-sm font-medium">Hàng</span>
+                    <Segmented value={arrived} onValueChange={setArrived}>
+                      <SegmentedItem value="yes">Đã về</SegmentedItem>
+                      <SegmentedItem value="no">Đặt trước</SegmentedItem>
+                    </Segmented>
+                  </div>
+                  <div className="field">
+                    <span className="text-sm font-medium">Thanh toán</span>
+                    <Segmented value={paid} onValueChange={setPaid}>
+                      <SegmentedItem value="later">Trả sau</SegmentedItem>
+                      <SegmentedItem value="now">Đã trả</SegmentedItem>
+                    </Segmented>
+                  </div>
+                  {arrived === 'no' && (
+                    <div className="field">
+                      <label className="text-sm font-medium" htmlFor="k-when">
+                        Hẹn giao
+                      </label>
+                      <DatePicker id="k-when" value={expected} onChange={setExpected} />
+                    </div>
+                  )}
+                  {paid === 'later' && (
+                    <div className="field">
+                      <label className="text-sm font-medium" htmlFor="k-due">
+                        Hẹn trả
+                      </label>
+                      <DatePicker id="k-due" value={due} onChange={setDue} />
+                    </div>
+                  )}
+                </div>
+                <div className="flex items-baseline justify-between gap-3">
+                  <span className={cn('text-meta', tried && !count ? 'text-danger' : 'text-muted-foreground')}>
+                    {tried && !count
+                      ? 'Nhập số lượng cho ít nhất một phân loại'
+                      : `${count} món, ${arrived === 'yes' ? 'vào kho ngay' : 'chờ nhận hàng'}, ${paid === 'now' ? 'trừ quỹ ngay' : 'ghi vào Công nợ'}`}
+                  </span>
+                  <span className="money text-figure">{dong(totalOf(lines))}</span>
+                </div>
+              </>
+            ) : (
+              <span className={cn('text-meta', tried && !changed ? 'text-danger' : 'text-muted-foreground')}>
+                {changed
+                  ? `Lệch ${diff > 0 ? '+' : diff < 0 ? '−' : ''}${Math.abs(diff)} món so với sổ. Phân loại để trống coi như đúng.`
+                  : 'Nhập số đếm được ở phân loại bị lệch. Để trống nếu đúng.'}
+              </span>
+            )}
+            <Actions onClose={onClose} label={isIn ? (arrived === 'yes' ? 'Nhập kho' : 'Đặt hàng') : 'Lưu kiểm kho'} />
+          </div>
+        </form>
+      </DialogContent>
+    </Dialog>
+  )
+}
+
+const split = (s: string) => [
+  ...new Set(
+    s
+      .split(',')
+      .map((x) => x.trim())
+      .filter(Boolean),
+  ),
+]
+
+export function ProductDialog({
+  product,
+  products,
+  onClose,
+  onSave,
+}: {
+  product?: Product
+  products: Product[]
+  onClose: () => void
+  onSave: (p: Product) => void
+}) {
+  const [name, setName] = useState(product?.name ?? '')
+  const [sku, setSku] = useState(product?.sku ?? `SP${products.length + 1}`)
+  const [group, setGroup] = useState<Group>(product?.group ?? 'Giày')
+  const [brand, setBrand] = useState(product?.brand ?? '')
+  const [price, setPrice] = useState(product?.price ?? 0)
+  const [cost, setCost] = useState(product?.cost ?? 0)
+  const [min, setMin] = useState(String(product?.min ?? 5))
+  const [colors, setColors] = useState('')
+  const [sizes, setSizes] = useState('')
+  const [tried, setTried] = useState(false)
+  const c = split(colors),
+    s = split(sizes),
+    names =
+      c.length && s.length ? c.flatMap((x) => s.map((y) => `${x}, ${y}`)) : c.length ? c : s.length ? s : ['Một loại']
+  const taken = products.some((p) => p.id !== product?.id && p.sku.toLowerCase() === sku.trim().toLowerCase())
+  const errors = {
+    name: !name.trim() && 'Nhập tên sản phẩm',
+    brand: !brand.trim() && 'Nhập brand',
+    sku: !sku.trim() ? 'Nhập mã' : taken && 'Mã này đã dùng',
+    price: !price && 'Nhập giá bán',
+  }
+  const id = product?.id ?? `s${Date.now()}`
+  return (
+    <Dialog open onOpenChange={(o) => !o && onClose()}>
+      <DialogContent className="sm:max-w-[520px]" aria-describedby={undefined}>
+        <DialogTitle className="text-heading">{product ? 'Sửa sản phẩm' : 'Thêm sản phẩm'}</DialogTitle>
+        <form
+          noValidate
+          onSubmit={(e) => {
+            e.preventDefault()
+            setTried(true)
+            if (!errors.name && !errors.brand && !errors.sku && !errors.price)
+              onSave({
+                id,
+                name: name.trim(),
+                brand: brand.trim(),
+                sku: sku.trim(),
+                group,
+                price,
+                cost,
+                min: digits(min, 4),
+                variants:
+                  product?.variants ?? names.map((n, i) => ({ id: `${id}.${i}`, name: n, opening: 0, shop: 0 })),
+              })
+          }}
+        >
+          <div className="flex flex-col gap-4">
+            <div className="field">
+              <label className="text-sm font-medium" htmlFor="s-name">
+                Tên sản phẩm
+              </label>
+              <Input
+                id="s-name"
+                maxLength={80}
+                autoComplete="off"
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+              />
+              {tried && errors.name && <span className="text-meta text-danger">{errors.name}</span>}
+            </div>
+            <div className="two">
+              <div className="field">
+                <label className="text-sm font-medium" htmlFor="s-brand">
+                  Brand
+                </label>
+                <Input
+                  id="s-brand"
+                  list="s-brands"
+                  maxLength={40}
+                  autoComplete="off"
+                  value={brand}
+                  onChange={(e) => setBrand(e.target.value)}
+                />
+                <datalist id="s-brands">
+                  {[...new Set(products.map((x) => x.brand))].map((b) => (
+                    <option key={b} value={b} />
+                  ))}
+                </datalist>
+                {tried && errors.brand && <span className="text-meta text-danger">{errors.brand}</span>}
+              </div>
+              <div className="field">
+                <label className="text-sm font-medium" htmlFor="s-sku">
+                  Mã sản phẩm
+                </label>
+                <Input
+                  id="s-sku"
+                  maxLength={20}
+                  autoComplete="off"
+                  value={sku}
+                  onChange={(e) => setSku(e.target.value)}
+                />
+                {tried && errors.sku && <span className="text-meta text-danger">{errors.sku}</span>}
+              </div>
+              <div className="field">
+                <label className="text-sm font-medium" htmlFor="s-group">
+                  Nhóm hàng
+                </label>
+                <Select value={group} onValueChange={(v) => setGroup(v as Group)}>
+                  <SelectTrigger className="w-full" id="s-group">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {GROUPS.map((g) => (
+                      <SelectItem key={g} value={g}>
+                        {g}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+              <MoneyField
+                id="s-price"
+                label="Giá bán"
+                value={price}
+                onChange={setPrice}
+                error={tried && errors.price}
+              />
+              <MoneyField id="s-cost" label="Giá vốn" value={cost} onChange={setCost} />
+            </div>
+            {!product && (
+              <div className="two">
+                <div className="field">
+                  <label className="text-sm font-medium" htmlFor="s-colors">
+                    Màu
+                  </label>
+                  <Input
+                    id="s-colors"
+                    placeholder="Trắng, Đen"
+                    autoComplete="off"
+                    value={colors}
+                    onChange={(e) => setColors(e.target.value)}
+                  />
+                </div>
+                <div className="field">
+                  <label className="text-sm font-medium" htmlFor="s-sizes">
+                    Size
+                  </label>
+                  <Input
+                    id="s-sizes"
+                    placeholder={group === 'Giày' ? '39, 40, 41' : 'S, M, L'}
+                    autoComplete="off"
+                    value={sizes}
+                    onChange={(e) => setSizes(e.target.value)}
+                  />
+                </div>
+              </div>
+            )}
+            <div className="field">
+              <label className="text-sm font-medium" htmlFor="s-min">
+                Báo sắp hết khi mỗi loại còn
+              </label>
+              <Input
+                id="s-min"
+                inputMode="numeric"
+                value={min}
+                onChange={(e) => setMin(e.target.value.replace(/\D/g, '').slice(0, 4))}
+              />
+            </div>
+            {!product && (
+              <span className="text-meta text-muted-foreground">
+                Tạo {names.length} phân loại, tồn ban đầu bằng 0. Bấm Nhập hàng để thêm số lượng.
+              </span>
+            )}
+            <Actions onClose={onClose} label="Lưu" />
+          </div>
+        </form>
+      </DialogContent>
+    </Dialog>
+  )
+}

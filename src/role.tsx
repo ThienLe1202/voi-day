@@ -1,0 +1,79 @@
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuLabel,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu'
+import type { Book } from './data'
+import { STAFF, openShift } from './store'
+
+/** Vai trò đang xem: chủ shop, hoặc tên một nhân viên. */
+export type Role = 'owner' | (string & {})
+const KEY = 'voi-day-vai-tro'
+
+/** Các màn của nhân viên. Địa chỉ không trùng với màn nào của chủ shop. */
+export const STAFF_VIEWS = ['quay', 'doi-tra', 'dong-goi', 'ton-kho', 'ca-cua-toi'] as const
+export type StaffView = (typeof STAFF_VIEWS)[number]
+const PACK_HASH = /^#dong-goi-(VD\d+)$/
+export const packFromHash = () => PACK_HASH.exec(location.hash)?.[1] ?? null
+export const staffViewFromHash = (): StaffView | undefined =>
+  packFromHash() ? 'dong-goi' : STAFF_VIEWS.find((v) => v === location.hash.slice(1))
+
+const saved = (): Role => {
+  try {
+    const v = localStorage.getItem(KEY)
+    return v && STAFF.includes(v) ? v : 'owner'
+  } catch {
+    return 'owner'
+  }
+}
+/** Người đứng ca hiện giờ, hoặc người của ca gần nhất. */
+export const onDuty = (b: Book) => openShift(b)?.staff ?? b.shifts[0]?.staff ?? STAFF[0]
+/** Link tới một màn của nhân viên thì mở luôn bằng vai trò nhân viên. */
+export const firstRole = (b: Book): Role => {
+  const role = saved()
+  return role === 'owner' && staffViewFromHash() ? onDuty(b) : role
+}
+export const keepRole = (role: Role) => {
+  try {
+    localStorage.setItem(KEY, role)
+  } catch {
+    /* trình duyệt chặn lưu trữ: chỉ đổi cho lần mở này */
+  }
+}
+
+/** Ảnh đại diện ở góc phải, bấm vào để đổi vai trò. */
+export function RoleMenu({ role, book, onRole }: { role: Role; book: Book; onRole: (r: Role) => void }) {
+  const shift = openShift(book),
+    owner = role === 'owner'
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <button
+          type="button"
+          className="avatar"
+          title="Đổi vai trò"
+          aria-label={`Đang xem với vai trò ${owner ? 'chủ shop' : `nhân viên ${role}`}. Đổi vai trò`}
+        >
+          {owner ? 'SN' : role[0]}
+        </button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end">
+        <DropdownMenuRadioGroup value={role} onValueChange={(r) => r !== role && onRole(r)}>
+          <DropdownMenuLabel>Xem với vai trò</DropdownMenuLabel>
+          <DropdownMenuRadioItem value="owner">Chủ shop</DropdownMenuRadioItem>
+          {STAFF.map((name) => (
+            <DropdownMenuRadioItem key={name} value={name}>
+              Nhân viên {name}
+              {shift?.staff === name && (
+                <span className="ml-auto pl-3 text-meta text-muted-foreground">Đang đứng ca</span>
+              )}
+            </DropdownMenuRadioItem>
+          ))}
+        </DropdownMenuRadioGroup>
+      </DropdownMenuContent>
+    </DropdownMenu>
+  )
+}

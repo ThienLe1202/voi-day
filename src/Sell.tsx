@@ -1,0 +1,683 @@
+import { useState } from 'react'
+import { cn, matches } from '@/lib/utils'
+import { Button } from '@/components/ui/button'
+import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog'
+import { Input } from '@/components/ui/input'
+import { InputGroup, InputGroupAddon, InputGroupInput } from '@/components/ui/input-group'
+import { Segmented, SegmentedItem } from '@/components/ui/segmented'
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
+import { ArrowsLeftRightIcon, MagnifyingGlassIcon, MinusIcon, PlusIcon } from '@phosphor-icons/react'
+import { ICONS, MoneyField, Thumb } from './Products'
+import { Panel, useWide } from './Panel'
+import { depot, partsOf } from './channels'
+import { type Book, dong } from './data'
+import { coverOf, photoOf } from './photos'
+import {
+  GROUPS,
+  type Level,
+  type Levels,
+  type Line,
+  type Order,
+  type Pay,
+  type Product,
+  WALK_IN,
+  countOf,
+  createOrder,
+  findVariant,
+  levels,
+  sumLevels,
+  totalOf,
+} from './shop'
+import type { Shift } from './store'
+import { PageHead } from './views'
+
+/** Đơn đang nhập ở quầy. Giữ nguyên khi nhân viên sang màn khác để tra hàng. */
+export type Cart = { lines: Line[]; customer: string; customerId?: string; pay: Exclude<Pay, 'later'>; given: number }
+export const EMPTY_CART: Cart = { lines: [], customer: '', pay: 'cash', given: 0 }
+export const isStarted = (c: Cart) => c.lines.length > 0 || !!c.customer.trim()
+
+/** Hàng đang ở đâu, để lấy cho khách. */
+const place = (l: Pick<Level, 'free' | 'shop'>) =>
+  l.free <= 0 ? 'Hết hàng' : l.shop ? `Cửa hàng còn ${l.shop}` : 'Chỉ còn trong kho'
+
+export const Photo = ({ p, color, className }: { p: Product; color?: string; className?: string }) => {
+  const src = (color && photoOf(p, color)) || coverOf(p),
+    Icon = ICONS[p.group]
+  return src ? (
+    <img className={cn('photo bg-muted object-cover', className)} src={src} alt="" loading="lazy" />
+  ) : (
+    <span className={cn('photo bg-muted text-muted-foreground', className)} aria-hidden="true">
+      <Icon size={32} />
+    </span>
+  )
+}
+
+export function Stepper({
+  label,
+  value,
+  max,
+  onChange,
+}: {
+  label: string
+  value: number
+  max: number
+  onChange: (n: number) => void
+}) {
+  return (
+    <div className="flex items-center gap-1">
+      <Button
+        variant="secondary"
+        size="icon-sm"
+        type="button"
+        aria-label={`Bớt ${label}`}
+        onClick={() => onChange(value - 1)}
+      >
+        <MinusIcon size={14} />
+      </Button>
+      <Input
+        className="qty h-8 w-11 px-1 text-center"
+        inputMode="numeric"
+        aria-label={`Số lượng ${label}`}
+        aria-invalid={value > max}
+        value={value}
+        onChange={(e) => onChange(Math.max(1, Number(e.target.value.replace(/\D/g, '').slice(0, 3))))}
+      />
+      <Button
+        variant="secondary"
+        size="icon-sm"
+        type="button"
+        aria-label={`Thêm ${label}`}
+        disabled={value >= max}
+        onClick={() => onChange(value + 1)}
+      >
+        <PlusIcon size={14} />
+      </Button>
+    </div>
+  )
+}
+
+/** Các món đang chọn, dùng chung cho giỏ hàng và món đổi sang. Giảm về 0 là bỏ món đó. */
+export function CartLines({
+  book,
+  all,
+  lines,
+  setLines,
+}: {
+  book: Book
+  all: Levels
+  lines: Line[]
+  setLines: (l: Line[]) => void
+}) {
+  return (
+    <ul className="lines cartlines">
+      {lines.map((l) => {
+        const { product: p, variant: v } = findVariant(book, l.variant),
+          { free, shop } = all[v.id]
+        return (
+          <li key={v.id}>
+            <Thumb p={p} color={v.name} />
+            <span>
+              {p.name}
+              <small>
+                {v.name}
+                {l.qty > free ? <em>, chỉ còn {Math.max(0, free)}</em> : l.qty > shop && `, lấy ${l.qty - shop} ở kho`}
+              </small>
+            </span>
+            <Stepper
+              label={`${p.name}, ${v.name}`}
+              value={l.qty}
+              max={free}
+              onChange={(qty) =>
+                setLines(
+                  qty < 1
+                    ? lines.filter((x) => x.variant !== v.id)
+                    : lines.map((x) => (x.variant === v.id ? { ...x, qty } : x)),
+                )
+              }
+            />
+            <b className="money">{dong(l.qty * l.price)}</b>
+          </li>
+        )
+      })}
+    </ul>
+  )
+}
+export const isOver = (lines: Line[], all: Levels) => lines.some((l) => l.qty > all[l.variant].free)
+export const addLine = (lines: Line[], p: Product, variant: string): Line[] =>
+  lines.some((l) => l.variant === variant)
+    ? lines.map((l) => (l.variant === variant ? { ...l, qty: l.qty + 1 } : l))
+    : [...lines, { variant, qty: 1, price: p.price }]
+
+/** Chọn màu và size. `query` là chữ đang tìm, để chọn sẵn đúng màu và size khách hỏi. `any` cho đổi sang sản phẩm khác. */
+export function VariantDialog({
+  book,
+  all,
+  product,
+  query = '',
+  lines,
+  any,
+  label = 'Thêm vào giỏ',
+  onClose,
+  onPick,
+}: {
+  book: Book
+  all: Levels
+  product: Product
+  query?: string
+  lines: Line[]
+  any?: boolean
+  label?: string
+  onClose: () => void
+  onPick: (p: Product, variant: string) => void
+}) {
+  const [id, setId] = useState(product.id)
+  const p = book.products.find((x) => x.id === id)!
+  const left = (v: string) => all[v].free - (lines.find((l) => l.variant === v)?.qty ?? 0)
+  const best = (x: Product, q = '') =>
+    (q && x.variants.find((v) => left(v.id) > 0 && matches(`${x.sku} ${x.brand} ${x.name} ${v.name}`, q))) ||
+    x.variants.find((v) => all[v.id].shop > 0 && left(v.id) > 0) ||
+    x.variants.find((v) => left(v.id) > 0) ||
+    x.variants[0]
+  const [picked, setPicked] = useState(() => best(product, query).id)
+  const v = p.variants.find((x) => x.id === picked) ?? p.variants[0],
+    { color, size } = partsOf(v.name)
+  const colors = [...new Set(p.variants.map((x) => partsOf(x.name).color))],
+    sizes = p.variants.filter((x) => partsOf(x.name).color === color)
+  const pickColor = (c: string) => {
+    const same = p.variants.filter((x) => partsOf(x.name).color === c)
+    setPicked(
+      (same.find((x) => partsOf(x.name).size === size && left(x.id) > 0) ?? same.find((x) => left(x.id) > 0) ?? same[0])
+        .id,
+    )
+  }
+  const none = left(v.id) <= 0
+  return (
+    <Dialog open onOpenChange={(o) => !o && onClose()}>
+      <DialogContent className="sm:max-w-[480px]" aria-describedby={undefined}>
+        <DialogTitle className="pr-8 text-heading">{any ? 'Chọn món đổi sang' : p.name}</DialogTitle>
+        <form
+          onSubmit={(e) => {
+            e.preventDefault()
+            if (!none) onPick(p, v.id)
+          }}
+        >
+          <div className="flex flex-col gap-4">
+            {any && (
+              <div className="field">
+                <label className="text-sm font-medium" htmlFor="b-product">
+                  Sản phẩm
+                </label>
+                <Select
+                  value={id}
+                  onValueChange={(x) => {
+                    setId(x)
+                    setPicked(best(book.products.find((y) => y.id === x)!).id)
+                  }}
+                >
+                  <SelectTrigger className="w-full" id="b-product">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {book.products.map((x) => (
+                      <SelectItem key={x.id} value={x.id}>
+                        {x.name}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+            )}
+            <div className="flex items-center gap-4">
+              <Photo p={p} color={color} className="w-24 shrink-0" />
+              <div>
+                <div className="money text-figure">{dong(p.price)}</div>
+                <div className="text-meta text-muted-foreground">{p.sku}</div>
+              </div>
+            </div>
+            {colors.length > 1 && (
+              <div className="field">
+                <span className="text-sm font-medium">Màu</span>
+                <Segmented value={color} onValueChange={pickColor}>
+                  {colors.map((c) => (
+                    <SegmentedItem key={c} value={c}>
+                      {c}
+                    </SegmentedItem>
+                  ))}
+                </Segmented>
+              </div>
+            )}
+            {size ? (
+              <div className="field" role="group" aria-label="Size">
+                <span className="text-sm font-medium">Size</span>
+                <div className="sizes">
+                  {sizes.map((x) => {
+                    const l = all[x.id]
+                    return (
+                      <button
+                        type="button"
+                        key={x.id}
+                        aria-pressed={x.id === v.id}
+                        disabled={left(x.id) <= 0}
+                        onClick={() => setPicked(x.id)}
+                      >
+                        {partsOf(x.name).size}
+                        <small>
+                          {l.free <= 0
+                            ? 'Hết hàng'
+                            : left(x.id) <= 0
+                              ? 'Đã lấy hết'
+                              : l.shop
+                                ? `Cửa hàng ${l.shop}`
+                                : `Kho ${depot(l)}`}
+                        </small>
+                      </button>
+                    )
+                  })}
+                </div>
+              </div>
+            ) : (
+              <p className="text-meta text-muted-foreground">{place(all[v.id])}</p>
+            )}
+            {all[v.id].shop === 0 && !none && (
+              <p className="text-meta text-muted-foreground">Món này chỉ còn trong kho, cần vào kho lấy cho khách.</p>
+            )}
+            <div className="flex justify-end gap-3">
+              <Button variant="secondary" size="lg" type="button" onClick={onClose}>
+                Huỷ
+              </Button>
+              <Button size="lg" type="submit" disabled={none}>
+                {label}
+              </Button>
+            </div>
+          </div>
+        </form>
+      </DialogContent>
+    </Dialog>
+  )
+}
+
+/** Hai mức tiền chẵn khách hay đưa: tròn trăm nghìn và tròn năm trăm nghìn. */
+const roundUps = (total: number) =>
+  [...new Set([1e5, 5e5].map((n) => Math.ceil(total / n) * n))].filter((n) => n > total)
+
+function Checkout({
+  book,
+  all,
+  cart,
+  setCart,
+  onPay,
+  onDrop,
+  title,
+}: {
+  book: Book
+  all: Levels
+  cart: Cart
+  setCart: (c: Cart) => void
+  onPay: () => void
+  onDrop: () => void
+  title?: boolean
+}) {
+  const [tried, setTried] = useState(false)
+  const { lines, pay, given } = cart,
+    total = totalOf(lines),
+    cash = pay === 'cash',
+    over = isOver(lines, all),
+    short = cash && given < total
+  const typed = cart.customer.trim(),
+    people =
+      typed.length > 2 && !cart.customerId
+        ? book.customers
+            .filter((c) => c.kind === 'retail' && matches(`${c.name} ${c.phone} ${c.phone.replace(/ /g, '')}`, typed))
+            .slice(0, 4)
+        : []
+  const head = title && (
+    <div className="flex min-h-8 items-center justify-between">
+      <h2 className="text-heading">Giỏ hàng</h2>
+      {isStarted(cart) && (
+        <Button variant="ghost" size="sm" className="-mr-3 text-muted-foreground" onClick={onDrop}>
+          Bỏ đơn
+        </Button>
+      )}
+    </div>
+  )
+  if (!lines.length)
+    return (
+      <>
+        {head}
+        <p className="mt-2 text-sm text-muted-foreground">Chưa có món nào. Bấm vào một sản phẩm để chọn màu và size.</p>
+      </>
+    )
+  return (
+    <>
+      {head}
+      <CartLines book={book} all={all} lines={lines} setLines={(l) => setCart({ ...cart, lines: l })} />
+      <form
+        noValidate
+        className="mt-4 flex flex-col gap-4"
+        onSubmit={(e) => {
+          e.preventDefault()
+          setTried(true)
+          if (!over && !short) onPay()
+        }}
+      >
+        <div className="field">
+          <label className="text-sm font-medium" htmlFor="g-name">
+            Khách
+          </label>
+          <Input
+            id="g-name"
+            className="h-10"
+            maxLength={60}
+            autoComplete="off"
+            placeholder="Khách lẻ, hoặc nhập số điện thoại"
+            value={cart.customer}
+            onChange={(e) => setCart({ ...cart, customer: e.target.value, customerId: undefined })}
+          />
+          {people.length > 0 && (
+            <div className="found" role="group" aria-label="Khách đã có">
+              {people.map((c) => (
+                <button
+                  type="button"
+                  key={c.id}
+                  onClick={() => setCart({ ...cart, customer: c.name, customerId: c.id })}
+                >
+                  <span>
+                    {c.name}
+                    <small>{c.phone || 'Chưa có số'}</small>
+                  </span>
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+        <div className="field">
+          <span className="text-sm font-medium">Khách trả bằng</span>
+          <Segmented value={pay} onValueChange={(v) => setCart({ ...cart, pay: v as Cart['pay'] })}>
+            <SegmentedItem value="cash">Tiền mặt</SegmentedItem>
+            <SegmentedItem value="bank">Chuyển khoản</SegmentedItem>
+          </Segmented>
+        </div>
+        {cash && (
+          <>
+            <MoneyField
+              id="g-given"
+              label="Tiền khách đưa"
+              value={given}
+              onChange={(n) => setCart({ ...cart, given: n })}
+              error={tried && short && (given ? `Còn thiếu ${dong(total - given)}` : 'Nhập số tiền khách đưa')}
+            />
+            <div className="flex gap-2">
+              {[total, ...roundUps(total)].map((n, i) => (
+                <Button
+                  key={n}
+                  type="button"
+                  size="sm"
+                  className="min-w-0 flex-1 px-1"
+                  variant={given === n ? 'soft' : 'secondary'}
+                  aria-pressed={given === n}
+                  onClick={() => setCart({ ...cart, given: n })}
+                >
+                  {i ? dong(n) : 'Vừa đủ'}
+                </Button>
+              ))}
+            </div>
+          </>
+        )}
+        <dl className="result mt-0">
+          {cash ? (
+            <>
+              <dt>
+                Tổng tiền<small>{countOf(lines)} món</small>
+              </dt>
+              <dd className="money">{dong(total)}</dd>
+              <dt className="total">Tiền thối</dt>
+              <dd className="total money">{dong(Math.max(0, given - total))}</dd>
+            </>
+          ) : (
+            <>
+              <dt className="total">
+                Tổng tiền<small>{countOf(lines)} món</small>
+              </dt>
+              <dd className="total money">{dong(total)}</dd>
+            </>
+          )}
+        </dl>
+        {over && <p className="text-meta text-danger">Có món nhiều hơn số còn bán được. Giảm số lượng rồi thu tiền.</p>}
+        {!cash && (
+          <p className="text-meta text-muted-foreground">Kiểm tra tiền đã vào tài khoản rồi mới bấm Thu tiền.</p>
+        )}
+        <Button size="lg" type="submit" disabled={over}>
+          Thu tiền
+        </Button>
+      </form>
+    </>
+  )
+}
+
+/** Ghi đơn tại quầy. Khách mới gõ số điện thoại thì lưu số đó vào danh sách khách. */
+export function sell(b: Book, c: Cart): { book: Book; order: Order } {
+  const typed = c.customer.trim(),
+    number = /^[\d .+]{8,}$/.test(typed) ? typed : '',
+    known = number && b.customers.find((x) => x.phone.replace(/\D/g, '') === number.replace(/\D/g, ''))
+  const name = known ? known.name : number ? `Khách ${number}` : typed || WALK_IN
+  const made = createOrder(b, {
+    channel: 'Cửa hàng',
+    customer: name,
+    customerId: known ? known.id : c.customerId,
+    place: 'Mua tại cửa hàng',
+    lines: c.lines,
+    pay: c.pay,
+  })
+  return number && !known
+    ? {
+        ...made,
+        book: {
+          ...made.book,
+          customers: made.book.customers.map((x) => (x.id === made.order.customerId ? { ...x, phone: number } : x)),
+        },
+      }
+    : made
+}
+
+type Props = { book: Book; shift: Shift; cart: Cart; setCart: (c: Cart) => void; onPay: () => void; onDrop: () => void }
+
+export function SellView({ book, shift, cart, setCart, onPay, onDrop }: Props) {
+  const [query, setQuery] = useState('')
+  const [group, setGroup] = useState('all')
+  const [picking, setPicking] = useState<Product | null>(null)
+  const [viewing, setViewing] = useState(false)
+  const wide = useWide(),
+    all = levels(book)
+  const list = book.products.filter(
+    (p) =>
+      (group === 'all' || p.group === group) &&
+      (!query.trim() || p.variants.some((v) => matches(`${p.sku} ${p.brand} ${p.name} ${v.name}`, query))),
+  )
+  const checkout = {
+    book,
+    all,
+    cart,
+    setCart,
+    onDrop,
+    onPay: () => {
+      setViewing(false)
+      onPay()
+    },
+  }
+  return (
+    <>
+      <PageHead title="Bán tại quầy" note={`${shift.name} của ${shift.staff}, mở từ ${shift.from}.`} />
+      <div className="sell">
+        <div className="min-w-0">
+          <div className="filters mb-5">
+            <InputGroup>
+              <InputGroupInput
+                type="search"
+                placeholder="Tìm tên, màu, size hoặc quét mã"
+                aria-label="Tìm sản phẩm"
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' && query.trim() && list[0]) {
+                    e.preventDefault()
+                    setPicking(list[0])
+                  }
+                }}
+              />
+              <InputGroupAddon>
+                <MagnifyingGlassIcon size={16} />
+              </InputGroupAddon>
+            </InputGroup>
+            <Button variant="secondary" size="lg" className="max-[560px]:w-full" asChild>
+              <a href="#doi-tra">
+                <ArrowsLeftRightIcon size={16} />
+                Đổi, trả hàng
+              </a>
+            </Button>
+          </div>
+          <Segmented value={group} onValueChange={setGroup}>
+            <SegmentedItem value="all">Tất cả</SegmentedItem>
+            {GROUPS.map((g) => (
+              <SegmentedItem key={g} value={g}>
+                {g}
+              </SegmentedItem>
+            ))}
+          </Segmented>
+          {list.length ? (
+            <div className="shelf">
+              {list.map((p) => {
+                const t = sumLevels(p, all)
+                return (
+                  <button type="button" key={p.id} onClick={() => setPicking(p)}>
+                    <Photo p={p} />
+                    <b>{p.name}</b>
+                    <small className="money">{dong(p.price)}</small>
+                    <small>{place(t)}</small>
+                  </button>
+                )
+              })}
+            </div>
+          ) : (
+            <p className="my-6 text-muted-foreground">Không tìm thấy sản phẩm. Thử từ khoá hoặc nhóm khác.</p>
+          )}
+        </div>
+        {wide ? (
+          <aside className="tile cart" aria-label="Giỏ hàng">
+            <Checkout {...checkout} title />
+          </aside>
+        ) : (
+          cart.lines.length > 0 && (
+            <div className="cartbar">
+              <div>
+                <small>{countOf(cart.lines)} món</small>
+                <b className="money">{dong(totalOf(cart.lines))}</b>
+              </div>
+              <Button size="lg" onClick={() => setViewing(true)}>
+                Xem giỏ hàng
+              </Button>
+            </div>
+          )
+        )}
+      </div>
+      {!wide && viewing && (
+        <Panel
+          title="Giỏ hàng"
+          onClose={() => setViewing(false)}
+          actions={
+            isStarted(cart) && (
+              <Button variant="ghost" size="default" className="text-muted-foreground" onClick={onDrop}>
+                Bỏ đơn
+              </Button>
+            )
+          }
+        >
+          <Checkout {...checkout} />
+        </Panel>
+      )}
+      {picking && (
+        <VariantDialog
+          key={picking.id}
+          book={book}
+          all={all}
+          product={picking}
+          query={query}
+          lines={cart.lines}
+          onClose={() => setPicking(null)}
+          onPick={(p, v) => {
+            setCart({ ...cart, lines: addLine(cart.lines, p, v) })
+            setPicking(null)
+          }}
+        />
+      )}
+    </>
+  )
+}
+
+/** Hỏi trước khi bỏ một giỏ hàng chưa thu tiền. */
+export function DropDialog({ cart, onStay, onDrop }: { cart: Cart; onStay: () => void; onDrop: () => void }) {
+  return (
+    <Dialog open onOpenChange={(o) => !o && onStay()}>
+      <DialogContent className="sm:max-w-[420px]" aria-describedby="drop-note">
+        <DialogTitle className="text-heading">Bỏ đơn đang nhập?</DialogTitle>
+        <p id="drop-note" className="text-sm text-muted-foreground">
+          {cart.lines.length
+            ? `Giỏ hàng có ${countOf(cart.lines)} món, ${dong(totalOf(cart.lines))}, chưa thu tiền. Bỏ đơn thì các món này được trả lại kệ.`
+            : 'Thông tin khách vừa nhập sẽ bị xoá.'}
+        </p>
+        <div className="flex justify-end gap-3">
+          <Button variant="destructive" size="lg" onClick={onDrop}>
+            Bỏ đơn
+          </Button>
+          <Button size="lg" autoFocus onClick={onStay}>
+            Nhập tiếp
+          </Button>
+        </div>
+      </DialogContent>
+    </Dialog>
+  )
+}
+
+export type Paid = { order: Order; given: number }
+export function PaidDialog({
+  paid: { order: o, given },
+  onPrint,
+  onNext,
+}: {
+  paid: Paid
+  onPrint: () => void
+  onNext: () => void
+}) {
+  const total = totalOf(o.lines),
+    cash = o.pay === 'cash'
+  return (
+    <Dialog open onOpenChange={(open) => !open && onNext()}>
+      <DialogContent className="sm:max-w-[420px]" aria-describedby={undefined}>
+        <DialogTitle className="text-heading">Đã thu tiền</DialogTitle>
+        <div>
+          <div className="text-meta text-muted-foreground">{cash ? 'Thối lại khách' : 'Khách đã chuyển khoản'}</div>
+          <div className="money text-display">{dong(cash ? given - total : total)}</div>
+        </div>
+        <dl className="result mt-0">
+          <dt>Đơn</dt>
+          <dd>{o.code}</dd>
+          {cash && (
+            <>
+              <dt>Tổng tiền</dt>
+              <dd className="money">{dong(total)}</dd>
+              <dt>Khách đưa</dt>
+              <dd className="money">{dong(given)}</dd>
+            </>
+          )}
+        </dl>
+        <div className="flex justify-end gap-3">
+          <Button variant="secondary" size="lg" onClick={onPrint}>
+            In hoá đơn
+          </Button>
+          <Button size="lg" autoFocus onClick={onNext}>
+            Đơn tiếp theo
+          </Button>
+        </div>
+      </DialogContent>
+    </Dialog>
+  )
+}

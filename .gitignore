@@ -1,0 +1,15 @@
+node_modules/
+dist/
+*.log
+.DS_Store
+.env
+.env.*
+*.local
+
+# Cấu hình riêng trên máy
+.claude/settings.local.json
+.impeccable/config.local.json
+
+# Công cụ hỗ trợ thiết kế, không thuộc mã của web
+.claude/
+.impeccable/

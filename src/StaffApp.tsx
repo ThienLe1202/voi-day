@@ -1,0 +1,466 @@
+import { useEffect, useLayoutEffect, useState } from 'react'
+import { Button } from '@/components/ui/button'
+import {
+  CommandDialog,
+  CommandEmpty,
+  CommandGroup,
+  CommandInput,
+  CommandItem,
+  CommandList,
+  CommandShortcut,
+} from '@/components/ui/command'
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu'
+import {
+  BellIcon,
+  CashRegisterIcon,
+  GearSixIcon,
+  LockKeyIcon,
+  MagnifyingGlassIcon,
+  PackageIcon,
+  SneakerIcon,
+} from '@phosphor-icons/react'
+import { rank } from './QuickFind'
+import { CloseShift, MyShift, OpenShift, OthersShift, PastShifts } from './MyShift'
+import { PackPage, type PackTab, PackingView, packList } from './Packing'
+import {
+  type Cart,
+  DropDialog,
+  EMPTY_CART,
+  type Paid,
+  PaidDialog,
+  SellView,
+  VariantDialog,
+  addLine,
+  isStarted,
+  sell,
+} from './Sell'
+import { SlipDialog, type SlipTask } from './Slip'
+import { StaffStockPanel, StaffStockView } from './StaffStock'
+import { TransferDialog } from './Store'
+import { SwapView } from './Swap'
+import { type Book, dong, offsetOf } from './data'
+import { type Role, RoleMenu, type StaffView, packFromHash, staffViewFromHash } from './role'
+import { type Product, STATUS, levels, setMissing, setStatus, swap, takeBack, totalOf, transfer } from './shop'
+import { closeShift, openShift, startShift } from './store'
+import { THEMES, type Theme } from './theme'
+
+const NAV: { id: StaffView; label: string; Icon: typeof LockKeyIcon }[] = [
+  { id: 'quay', label: 'Bán tại quầy', Icon: CashRegisterIcon },
+  { id: 'dong-goi', label: 'Đóng gói', Icon: PackageIcon },
+  { id: 'ton-kho', label: 'Tồn kho', Icon: SneakerIcon },
+  { id: 'ca-cua-toi', label: 'Ca của tôi', Icon: LockKeyIcon },
+]
+const here = () => ({ view: staffViewFromHash() ?? 'quay', code: packFromHash() })
+
+type Props = {
+  me: string
+  book: Book
+  theme: Theme
+  onTheme: (t: Theme) => void
+  onRole: (r: Role) => void
+  /** `text` trống thì không hiện thông báo, `undo` là có nút Hoàn tác */ onSave: (
+    text: string,
+    next: Book,
+    undo?: boolean,
+  ) => void
+}
+
+/** Giao diện nhân viên: bán tại quầy, đóng gói, tra tồn, ca của mình. Không có doanh thu tổng, giá vốn hay nhà cung cấp. */
+export function StaffApp({ me, book, theme, onTheme, onRole, onSave }: Props) {
+  const [{ view, code }, setPlace] = useState(here)
+  const [cart, setCart] = useState<Cart>(EMPTY_CART)
+  /** Việc làm tiếp sau khi đồng ý bỏ đơn đang nhập. */
+  const [dropping, setDropping] = useState<{ then?: () => void } | null>(null)
+  const [paid, setPaid] = useState<Paid | null>(null)
+  const [slip, setSlip] = useState<SlipTask | null>(null)
+  const [tab, setTab] = useState<PackTab>('ready')
+  const [openId, setOpenId] = useState<string | null>(null)
+  const [adding, setAdding] = useState<Product | null>(null)
+  const [moving, setMoving] = useState<string | null>(null)
+  const [closing, setClosing] = useState(false)
+  const [finding, setFinding] = useState(false)
+  /** Đơn mở sẵn ở màn đổi trả; `n` tăng để màn đó bắt đầu lại từ đầu sau mỗi lần xong. */
+  const [swapping, setSwapping] = useState<{ code?: string; n: number }>({ n: 0 })
+
+  useEffect(() => {
+    const go = () => {
+      setPlace(here())
+      setOpenId(null)
+    }
+    addEventListener('hashchange', go)
+    return () => removeEventListener('hashchange', go)
+  }, [])
+  useLayoutEffect(() => {
+    scrollTo(0, 0)
+  }, [view, code])
+  useEffect(() => {
+    const key = (e: KeyboardEvent) => {
+      if (e.key.toLowerCase() === 'k' && (e.metaKey || e.ctrlKey)) {
+        e.preventDefault()
+        if (!document.querySelector('[role=dialog]')) setFinding(true)
+      }
+    }
+    addEventListener('keydown', key)
+    return () => removeEventListener('keydown', key)
+  }, [])
+
+  const open = openShift(book),
+    mine = open?.staff === me ? open : undefined,
+    { ready, stuck } = packList(book)
+  const order = code
+      ? book.orders.find((o) => o.code === code && o.channel !== 'Cửa hàng' && o.status !== 'new')
+      : undefined,
+    product = view === 'ton-kho' ? book.products.find((p) => p.id === openId) : undefined
+  const go = (id: string) => {
+    location.hash = id
+  }
+  /** Việc làm mất giỏ hàng thì hỏi lại trước. */
+  const leave = (then: () => void) => (isStarted(cart) ? setDropping({ then }) : then())
+  const pay = () => {
+    const made = sell(book, cart)
+    onSave('', made.book)
+    setPaid({ order: made.order, given: cart.pay === 'cash' ? cart.given : 0 })
+    setCart(EMPTY_CART)
+  }
+  const start = (
+    <OpenShift
+      me={me}
+      book={book}
+      onStart={(v) => {
+        onSave(`Đã mở ${v.name.toLowerCase()}`, startShift(book, v))
+        go('quay')
+      }}
+    />
+  )
+  const counter = !!mine || view === 'ton-kho' || view === 'dong-goi'
+
+  return (
+    <>
+      <div className="app staff" data-panel={product ? '' : undefined}>
+        <header className="rail">
+          <a className="brand" href="#quay">
+            <svg width="24" height="24" viewBox="0 0 30 30" aria-hidden="true">
+              <path
+                d="M4 3h22v24l-3.700-2.400L18.700 27 15 24.600 11.300 27 7.700 24.600 4 27z"
+                fill="var(--logo-yellow)"
+              />
+              <path
+                d="M4 15c4-4 7-4 11 0s7 4 11 0v12l-3.700-2.400L18.700 27 15 24.600 11.300 27 7.700 24.600 4 27z"
+                fill="var(--logo-pink)"
+              />
+            </svg>
+            Vơi Đầy
+          </a>
+          <nav aria-label="Chính">
+            {NAV.map(({ id, label, Icon }) => (
+              <a
+                key={id}
+                href={`#${id}`}
+                aria-current={view === id || (id === 'quay' && view === 'doi-tra') ? 'page' : undefined}
+              >
+                <Icon width="16" height="16" />
+                {label}
+                {id === 'dong-goi' && ready.length + stuck.length > 0 && (
+                  <small aria-label={`${ready.length + stuck.length} đơn chờ đóng gói`}>
+                    {ready.length + stuck.length}
+                  </small>
+                )}
+              </a>
+            ))}
+          </nav>
+          <div className="pins">
+            <h2>Ca đang mở</h2>
+            <p>{open ? `${open.staff}, từ ${open.from}` : 'Chưa mở ca'}</p>
+          </div>
+        </header>
+        <main>
+          <div className="topbar">
+            <Button
+              variant="ghost"
+              className="search mr-auto -ml-3 text-sm font-medium max-[860px]:h-11"
+              aria-label="Tìm đơn, sản phẩm"
+              onClick={() => setFinding(true)}
+            >
+              <MagnifyingGlassIcon size={15} />
+              <span className="max-[560px]:hidden">Tìm đơn, sản phẩm</span>
+            </Button>
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button
+                  variant="ghost"
+                  size="icon-sm"
+                  className="tool max-[860px]:h-11 max-[860px]:w-9"
+                  aria-label="Cài đặt"
+                >
+                  <GearSixIcon size={17} />
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end">
+                <DropdownMenuLabel>Giao diện</DropdownMenuLabel>
+                <DropdownMenuRadioGroup value={theme} onValueChange={(v) => onTheme(v as Theme)}>
+                  {Object.entries(THEMES).map(([k, label]) => (
+                    <DropdownMenuRadioItem key={k} value={k}>
+                      {label}
+                    </DropdownMenuRadioItem>
+                  ))}
+                </DropdownMenuRadioGroup>
+              </DropdownMenuContent>
+            </DropdownMenu>
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button
+                  variant="ghost"
+                  size="icon-sm"
+                  className="tool max-[860px]:h-11 max-[860px]:w-9"
+                  aria-label={`Thông báo, ${ready.length + stuck.length} đơn chờ đóng gói`}
+                >
+                  <BellIcon size={17} />
+                  {ready.length + stuck.length > 0 && <i />}
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end">
+                {ready.length > 0 && (
+                  <DropdownMenuItem
+                    onSelect={() => {
+                      setTab('ready')
+                      go('dong-goi')
+                    }}
+                  >
+                    {ready.length} đơn đóng gói được ngay
+                  </DropdownMenuItem>
+                )}
+                {stuck.length > 0 && (
+                  <DropdownMenuItem
+                    onSelect={() => {
+                      setTab('stuck')
+                      go('dong-goi')
+                    }}
+                  >
+                    {stuck.length} đơn thiếu hàng
+                  </DropdownMenuItem>
+                )}
+                {!ready.length && !stuck.length && <DropdownMenuLabel>Không có việc nào cần chú ý</DropdownMenuLabel>}
+              </DropdownMenuContent>
+            </DropdownMenu>
+            <RoleMenu role={me} book={book} onRole={(r) => leave(() => onRole(r))} />
+          </div>
+          {!counter && (open ? <OthersShift shift={open} /> : start)}
+          {view === 'quay' && mine && (
+            <SellView
+              book={book}
+              shift={mine}
+              cart={cart}
+              setCart={setCart}
+              onPay={pay}
+              onDrop={() => setDropping({})}
+            />
+          )}
+          {view === 'doi-tra' && mine && (
+            <SwapView
+              key={`${swapping.code}${swapping.n}`}
+              book={book}
+              code={swapping.code}
+              onDone={(r) => {
+                if (r.lines.length) {
+                  const made = swap(book, r.order.id, r.back, r.lines, r.reason, r.broken)
+                  onSave(`Đã đổi hàng, đơn mới ${made.order.code}`, made.book)
+                } else onSave(`Đã trả tiền đơn ${r.order.code}`, takeBack(book, r.order.id, r.back, r.reason, r.broken))
+                setSwapping({ n: swapping.n + 1 })
+              }}
+            />
+          )}
+          {view === 'dong-goi' && (
+            <div hidden={!!order}>
+              <PackingView book={book} tab={tab} setTab={setTab} onOpen={(c) => go(`dong-goi-${c}`)} />
+            </div>
+          )}
+          {order && (
+            <PackPage
+              key={order.id}
+              order={order}
+              book={book}
+              onPrint={() => setSlip({ kind: 'parcel', order })}
+              onSend={() => {
+                onSave(`Đã giao đơn ${order.code} cho vận chuyển`, setStatus(book, order.id, 'ship'))
+                go('dong-goi')
+              }}
+              onMissing={(list) => {
+                onSave(
+                  list.length ? `Đã báo thiếu hàng đơn ${order.code}` : 'Đã gỡ báo thiếu hàng',
+                  setMissing(book, order.id, list),
+                )
+                if (list.length) go('dong-goi')
+              }}
+            />
+          )}
+          {view === 'ton-kho' && <StaffStockView book={book} openId={openId} onOpen={setOpenId} />}
+          {view === 'ca-cua-toi' && (
+            <>
+              {mine && <MyShift shift={mine} book={book} onClose={() => leave(() => setClosing(true))} />}
+              <PastShifts me={me} book={book} />
+            </>
+          )}
+        </main>
+      </div>
+      {product && (
+        <StaffStockPanel
+          key={product.id}
+          product={product}
+          book={book}
+          canSell={!!mine}
+          onClose={() => setOpenId(null)}
+          onAdd={() => setAdding(product)}
+          onMove={() => setMoving(product.id)}
+        />
+      )}
+      {adding && (
+        <VariantDialog
+          book={book}
+          all={levels(book)}
+          product={adding}
+          lines={cart.lines}
+          onClose={() => setAdding(null)}
+          onPick={(p, v) => {
+            setCart({ ...cart, lines: addLine(cart.lines, p, v) })
+            setAdding(null)
+            go('quay')
+          }}
+        />
+      )}
+      {moving && (
+        <TransferDialog
+          book={book}
+          product={moving}
+          onClose={() => setMoving(null)}
+          onSave={(qty, out) => {
+            onSave(out ? 'Đã chuyển hàng ra cửa hàng' : 'Đã chuyển hàng về kho', transfer(book, qty, 'Chuyển hàng'))
+            setMoving(null)
+          }}
+        />
+      )}
+      {closing && mine && (
+        <CloseShift
+          shift={mine}
+          book={book}
+          onClose={() => setClosing(false)}
+          onFinish={(v) => {
+            onSave('Đã chốt ca', closeShift(book, mine.id, v), false)
+            setClosing(false)
+          }}
+        />
+      )}
+      {paid && !slip && (
+        <PaidDialog paid={paid} onPrint={() => setSlip({ kind: 'bill', ...paid })} onNext={() => setPaid(null)} />
+      )}
+      {slip && <SlipDialog book={book} task={slip} onClose={() => setSlip(null)} />}
+      {dropping && (
+        <DropDialog
+          cart={cart}
+          onStay={() => setDropping(null)}
+          onDrop={() => {
+            setCart(EMPTY_CART)
+            setDropping(null)
+            dropping.then?.()
+          }}
+        />
+      )}
+      <StaffFind
+        open={finding}
+        onOpenChange={setFinding}
+        book={book}
+        onProduct={(id) => {
+          go('ton-kho')
+          setTimeout(() => setOpenId(id))
+        }}
+        onPack={(c) => go(`dong-goi-${c}`)}
+        onSwap={(c) => {
+          setSwapping({ code: c, n: swapping.n + 1 })
+          go('doi-tra')
+        }}
+      />
+    </>
+  )
+}
+
+/** Tìm nhanh của nhân viên: chỉ sản phẩm, đơn đóng gói và đơn bán tại quầy gần đây. */
+function StaffFind({
+  open,
+  onOpenChange,
+  book,
+  onProduct,
+  onPack,
+  onSwap,
+}: {
+  open: boolean
+  onOpenChange: (o: boolean) => void
+  book: Book
+  onProduct: (id: string) => void
+  onPack: (code: string) => void
+  onSwap: (code: string) => void
+}) {
+  const [query, setQuery] = useState('')
+  const some = <T,>(list: T[]) => (query.trim() ? list : list.slice(0, 5)),
+    run = (fn: () => void) => () => {
+      onOpenChange(false)
+      setQuery('')
+      fn()
+    }
+  const online = book.orders.filter((o) => o.channel !== 'Cửa hàng' && (o.status === 'pack' || o.status === 'ship')),
+    store = book.orders.filter(
+      (o) => o.channel === 'Cửa hàng' && o.status === 'done' && o.pay !== 'later' && offsetOf(o.date) > -31,
+    )
+  return (
+    <CommandDialog
+      open={open}
+      onOpenChange={onOpenChange}
+      title="Tìm nhanh"
+      description="Tìm sản phẩm hoặc đơn hàng"
+      showCloseButton={false}
+      filter={rank}
+    >
+      <CommandInput
+        value={query}
+        onValueChange={setQuery}
+        placeholder="Tìm đơn, sản phẩm, khách"
+        className="text-base"
+      />
+      <CommandList className="max-h-[min(420px,60dvh)]">
+        <CommandEmpty>Không tìm thấy gì. Thử mã đơn, tên khách hoặc tên sản phẩm.</CommandEmpty>
+        <CommandGroup heading="Sản phẩm">
+          {some(book.products).map((p) => (
+            <CommandItem key={p.id} value={`${p.name} ${p.sku} ${p.id}`} onSelect={run(() => onProduct(p.id))}>
+              <span className="w-16 shrink-0 text-muted-foreground">{p.sku}</span>
+              {p.name}
+            </CommandItem>
+          ))}
+        </CommandGroup>
+        <CommandGroup heading="Đơn giao hàng">
+          {some(online).map((o) => (
+            <CommandItem key={o.id} value={`${o.code} ${o.customer} ${o.channel}`} onSelect={run(() => onPack(o.code))}>
+              <span className="w-16 shrink-0 text-muted-foreground">{o.code}</span>
+              {o.customer}
+              <CommandShortcut className="text-sm tracking-normal">{STATUS[o.status].label}</CommandShortcut>
+            </CommandItem>
+          ))}
+        </CommandGroup>
+        <CommandGroup heading="Đơn bán tại quầy, mở để đổi trả">
+          {some(store).map((o) => (
+            <CommandItem key={o.id} value={`${o.code} ${o.customer}`} onSelect={run(() => onSwap(o.code))}>
+              <span className="w-16 shrink-0 text-muted-foreground">{o.code}</span>
+              {o.customer}
+              <CommandShortcut className="text-sm tracking-normal">{dong(totalOf(o.lines))}</CommandShortcut>
+            </CommandItem>
+          ))}
+        </CommandGroup>
+      </CommandList>
+    </CommandDialog>
+  )
+}

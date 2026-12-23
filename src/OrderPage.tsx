@@ -1,0 +1,287 @@
+import { useEffect, useRef } from 'react'
+import { Button } from '@/components/ui/button'
+import { CaretRightIcon, CheckIcon } from '@phosphor-icons/react'
+import { Thumb } from './Products'
+import { type Book, type Item, dong, shortDate } from './data'
+import {
+  NEXT,
+  type Order,
+  PAY,
+  STATUS,
+  type Status,
+  countOf,
+  findVariant,
+  isOut,
+  isSale,
+  levels,
+  netOf,
+  shortOrders,
+  timeline,
+  totalOf,
+} from './shop'
+
+/** Bốn mốc của một đơn giao hàng, theo thứ tự trạng thái. */
+const STEPS = [
+  { at: 'new', label: 'Đặt hàng' },
+  { at: 'pack', label: 'Xác nhận' },
+  { at: 'ship', label: 'Gửi hàng' },
+  { at: 'done', label: 'Khách nhận' },
+] as const
+
+/** Đơn mua tại cửa hàng, đơn huỷ và đơn hoàn không có thanh mốc. */
+export const isTracked = (o: Order) => o.channel !== 'Cửa hàng' && STEPS.some((s) => s.at === o.status)
+
+/** Dòng ngay dưới trạng thái: mốc gần nhất có lưu ngày, và kênh bán. */
+export function when(o: Order) {
+  if (o.channel === 'Cửa hàng') return `Mua ngày ${shortDate(o.date)} tại cửa hàng`
+  const via = `qua ${o.channel === 'Web riêng' ? 'web riêng' : o.channel}`
+  if (o.status === 'done' && o.received) return `Khách nhận ngày ${shortDate(o.received)} ${via}`
+  if (isOut(o.status) && o.shipped) return `Gửi ngày ${shortDate(o.shipped)} ${via}`
+  return `Đặt ngày ${shortDate(o.date)}${o.status === 'return' && o.shipped ? `, gửi ngày ${shortDate(o.shipped)}` : ''} ${via}`
+}
+
+/** Thanh bốn mốc của đơn, có ngày thật hoặc ngày dự kiến. */
+export function Track({ order: o, marks }: { order: Order; marks: ReturnType<typeof timeline> }) {
+  const at = STEPS.findIndex((s) => s.at === o.status)
+  return (
+    <ol className="track">
+      {STEPS.map((s, i) => {
+        const mark = marks[s.at],
+          past = i <= at
+        return (
+          <li key={s.at} data-done={past ? '' : undefined} aria-current={i === at ? 'step' : undefined}>
+            <i aria-hidden="true">{past && <CheckIcon size={14} weight="bold" />}</i>
+            <span>
+              {s.label}
+              <span className="sr-only">{past ? ', đã xong' : ', chưa tới'}</span>
+            </span>
+            {mark ? (
+              <small>
+                {!mark.sure && (past ? 'Khoảng ' : 'Dự kiến ')}
+                <b>{shortDate(mark.date)}</b>
+              </small>
+            ) : (
+              s.at === 'ship' && <small>Chờ nhập hàng</small>
+            )}
+          </li>
+        )
+      })}
+    </ol>
+  )
+}
+
+type Props = {
+  order: Order
+  book: Book
+  item?: Item
+  /** trang đã mở đơn này, để quay lại đúng chỗ */ from: { href: string; label: string }
+  onOpen: (id: string) => void
+  onStatus: (to: Status) => void
+  /** gỡ báo thiếu hàng của nhân viên */ onFound: () => void
+}
+
+export function OrderPage({ order: o, book, item, from, onOpen, onStatus, onFound }: Props) {
+  const title = useRef<HTMLHeadingElement>(null)
+  useEffect(() => title.current?.focus({ preventScroll: true }), [])
+  const all = levels(book),
+    next = NEXT[o.status],
+    short = shortOrders(book, all).get(o.id)
+  const taken =
+    short && Object.keys(short).every((id) => all[id].on >= countOf(o.lines.filter((l) => l.variant === id)))
+  const marks = timeline(book, o, short),
+    store = o.channel === 'Cửa hàng',
+    waiting = o.status === 'new' || o.status === 'pack',
+    phone = book.customers.find((c) => c.id === o.customerId)?.phone
+  const money =
+    isOut(o.status) && item
+      ? item.done
+        ? `Tiền đã về ngày ${shortDate(item.date)}`
+        : `Tiền dự kiến về ngày ${shortDate(item.date)}`
+      : waiting
+        ? 'Tiền được đưa vào dự báo khi giao cho vận chuyển.'
+        : ''
+  return (
+    <article className="order">
+      <nav className="crumbs" aria-label="Vị trí trang">
+        <a href={from.href}>{from.label}</a>
+        <CaretRightIcon size={12} aria-hidden="true" />
+        <span aria-current="page">Đơn {o.code}</span>
+      </nav>
+      <div className="cols">
+        <section className="journey" aria-label="Hành trình đơn">
+          <header>
+            <div>
+              <h1 ref={title} tabIndex={-1} className="text-display">
+                {STATUS[o.status].label}
+              </h1>
+              <p>{when(o)}</p>
+            </div>
+            {next && (
+              <Button
+                size="lg"
+                disabled={o.status === 'pack' && !!short}
+                aria-describedby={short ? 'order-short' : undefined}
+                onClick={() => onStatus(next.to)}
+              >
+                {next.label}
+              </Button>
+            )}
+          </header>
+          {o.missing && short ? (
+            <div id="order-short" className="lack flex flex-wrap items-center gap-x-4 gap-y-2">
+              <p>
+                Nhân viên đóng gói báo không tìm thấy{' '}
+                {o.missing
+                  .map((id) => {
+                    const f = findVariant(book, id)
+                    return `${f.product.name}, ${f.variant.name}`
+                  })
+                  .join('; ')}
+                .
+              </p>
+              <Button variant="secondary" size="sm" onClick={onFound}>
+                Đã tìm thấy hàng
+              </Button>
+            </div>
+          ) : (
+            short && (
+              <p id="order-short" className="lack">
+                {taken ? 'Hàng trong kho đang giữ cho đơn đặt trước.' : 'Kho không đủ hàng.'} Nhập thêm rồi mới gửi được
+                đơn này.
+              </p>
+            )
+          )}
+          {isTracked(o) && <Track order={o} marks={marks} />}
+          {!store && (
+            <div className="to">
+              <h2 className="text-label">Giao đến</h2>
+              <p>{o.place}</p>
+            </div>
+          )}
+          <h2 className="text-label">{countOf(o.lines)} sản phẩm</h2>
+          <ul className="lines">
+            {o.lines.map((l) => {
+              const { product, variant } = findVariant(book, l.variant),
+                have = short?.[l.variant]
+              return (
+                <li key={l.variant}>
+                  <Thumb p={product} color={variant.name} />
+                  <span>
+                    <Button variant="inline" size="inline" className="rowbtn" onClick={() => onOpen(product.id)}>
+                      {product.name}
+                    </Button>
+                    <small>
+                      {variant.name}
+                      {have !== undefined && (
+                        <em>
+                          , chỉ giữ được {have} trên {l.qty}
+                        </em>
+                      )}
+                    </small>
+                  </span>
+                  <b className="money">
+                    {dong(l.qty * l.price)}
+                    {l.qty > 1 && (
+                      <small>
+                        {l.qty} × {dong(l.price)}
+                      </small>
+                    )}
+                  </b>
+                </li>
+              )
+            })}
+          </ul>
+        </section>
+        <div className="side">
+          <section>
+            <h2 className="text-subhead">Khách hàng</h2>
+            <p>
+              {o.customerId ? (
+                <Button
+                  variant="inline"
+                  size="inline"
+                  className="rowbtn font-medium"
+                  onClick={() => onOpen(o.customerId!)}
+                >
+                  {o.customer}
+                </Button>
+              ) : (
+                o.customer
+              )}
+            </p>
+            {phone && <p className="soft num">{phone}</p>}
+            {store && o.customerId && o.place !== 'Mua tại cửa hàng' && <p className="soft">{o.place}</p>}
+          </section>
+          <section>
+            <h2 className="text-subhead">Tiền đơn hàng</h2>
+            <dl>
+              <div>
+                <dt>Tổng tiền</dt>
+                <dd className="money">{dong(totalOf(o.lines))}</dd>
+              </div>
+              {isSale(o) && (
+                <>
+                  <div>
+                    <dt>{o.fee ? 'Phí kênh ước tính' : 'Phí kênh'}</dt>
+                    <dd className="money">{o.fee ? `−${dong(o.fee)}` : 'Không có'}</dd>
+                  </div>
+                  <div className="net">
+                    <dt>Thực nhận</dt>
+                    <dd className="money">{dong(netOf(o))}</dd>
+                  </div>
+                </>
+              )}
+            </dl>
+            {o.partOf && <p className="soft">Khách trả một phần của đơn {o.partOf}.</p>}
+            {o.swapFor && <p className="soft">Đổi hàng từ đơn {o.swapFor}.</p>}
+            {o.reason && <p className="soft">Lý do: {o.reason.toLowerCase()}.</p>}
+            {!isSale(o) && (
+              <p className="soft">
+                {o.status === 'cancel'
+                  ? 'Đơn đã huỷ nên không thu tiền.'
+                  : 'Khách đã hoàn hàng, tiền được rút khỏi sổ.'}
+              </p>
+            )}
+          </section>
+          {(o.pay || money) && (
+            <section>
+              <h2 className="text-subhead">Thanh toán</h2>
+              {o.pay && (
+                <p>
+                  {PAY[o.pay]}
+                  {o.due && isSale(o) && !item?.done && `, hẹn trả ngày ${shortDate(item?.date ?? o.due)}`}
+                </p>
+              )}
+              {money && !(o.due && !item?.done) && <p className={o.pay ? 'soft' : ''}>{money}</p>}
+              {isOut(o.status) && item && (
+                <Button
+                  variant="link"
+                  size="inline"
+                  className="mt-1 text-left whitespace-normal"
+                  onClick={() => onOpen(item.id)}
+                >
+                  {item.name}
+                </Button>
+              )}
+            </section>
+          )}
+          {waiting && (
+            <section>
+              <Button variant="destructive" size="lg" onClick={() => onStatus('cancel')}>
+                Huỷ đơn
+              </Button>
+            </section>
+          )}
+          {isOut(o.status) && (
+            <section>
+              <Button variant="destructive" size="lg" onClick={() => onStatus('return')}>
+                Khách hoàn hàng
+              </Button>
+              <p className="soft mt-2">Hàng cộng lại vào kho, tiền được rút khỏi sổ.</p>
+            </section>
+          )}
+        </div>
+      </div>
+    </article>
+  )
+}

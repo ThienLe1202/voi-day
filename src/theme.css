@@ -1,0 +1,207 @@
+/* Bộ biến màu của cả web. Mỗi biến có một giá trị cho nền sáng (:root) và một cho nền tối (.dark).
+   Đổi màu thì đổi ở đây. Component và styles.css chỉ gọi tên biến, không viết mã màu.
+   Tên theo quy ước của shadcn/ui; các bậc màu lấy từ Radix Colors. */
+
+:root {
+  color-scheme: light;
+
+  /* Nền và bề mặt */
+  --background: #ffffff; /* nền trang */
+  --sidebar: #f9f9fb; /* thanh bên */
+  --card: #ffffff; /* thẻ, khung chi tiết */
+  --popover: #ffffff; /* hộp thoại, menu, chú thích biểu đồ */
+  --subtle: #00005506; /* dòng đang rê chuột, ô ghi chú */
+  --muted: #0000330f; /* rãnh tab, ô chọn, ảnh trống */
+  --muted-hover: #00002d17;
+  --selected: #ffffff; /* mục đang chọn nằm trên rãnh */
+  --field: #ffffff00; /* nền ô nhập, nút viền */
+  --field-hover: #0000330f;
+  --highlight: #fffab8; /* cách xử lý đang thử ở Dự báo */
+  --overlay: #00000080; /* lớp phủ sau hộp thoại */
+
+  /* Chữ */
+  --foreground: #1c2024;
+  --foreground-soft: #34383d; /* đối tượng trong tiêu đề dạng câu */
+  --muted-foreground: #60646c; /* chú thích, nhãn phụ */
+  --disabled-foreground: #00083046;
+  --card-foreground: #1c2024;
+  --popover-foreground: #1c2024;
+
+  /* Viền */
+  --border: #0009321f;
+  --border-subtle: #00002d17; /* đường kẻ trong thẻ, trong danh sách */
+  --border-strong: #00002f26;
+  --input: #00062e32; /* viền ô nhập */
+  --ring: #8da4ef; /* vòng sáng khi dùng bàn phím */
+
+  /* Màu chính */
+  --primary: #5266eb; /* nền nút chính, điểm nhấn */
+  --primary-foreground: #ffffff;
+  --primary-text: #5266eb; /* con số nhấn trong tiêu đề */
+  --brand: #3a5bc7; /* chữ liên kết, nút phụ */
+  --brand-soft: #0047f112;
+  --brand-soft-hover: #0044ff1e;
+  --secondary: #0000330f; /* nút xám */
+  --secondary-foreground: #1c2024;
+  --accent: #0000330f; /* mục đang rê hoặc đang chọn trong menu */
+  --accent-foreground: #1c2024;
+
+  /* Trạng thái */
+  --danger: #cb1d63; /* chữ lỗi, số quá hạn */
+  --danger-soft: #ff005216;
+  --danger-soft-hover: #f8005123;
+  --destructive: #e93d82; /* dấu cảnh báo, viền ô sai */
+  --invalid-ring: #e93d8233;
+  --warning: #925500;
+  --positive: #188554; /* mũi tên tiền vào */
+  --negative: #d03275; /* mũi tên tiền ra */
+
+  /* Nhãn trạng thái */
+  --badge-neutral: #0000330f;
+  --badge-neutral-text: #0007149f;
+  --badge-info: #0047f112;
+  --badge-info-text: #002bb7c5;
+  --badge-moving: #00c2d121;
+  --badge-moving-text: #0d6980;
+  --badge-success: #00a43319;
+  --badge-success-text: #1a6f4a;
+  --badge-warning: #ffde003d;
+  --badge-warning-text: #925500;
+  --badge-danger: #ff005216;
+  --badge-danger-text: #b41957;
+
+  /* Biểu đồ */
+  --chart-in: #5266eb; /* tiền vào, đường quỹ, cột đang xem */
+  --chart-shade: #5266eb33; /* vệt màu dưới đường quỹ, nhạt dần về 0 */
+  --chart-shade-end: #5266eb00;
+  --chart-out: #b9bbc6; /* tiền ra */
+  --chart-bar: #c1d0ff; /* cột doanh thu chưa chọn */
+  --chart-compare: #8b8d98; /* dự báo cũ khi đang thử */
+  --chart-limit: #e93d82; /* mức an toàn */
+  --chart-below: #e5004f31; /* phần quỹ dưới mức an toàn */
+  --chart-grid: #00002d17;
+  --chart-axis: #b9bbc6;
+  --chart-cursor: #60646c;
+  --chart-hover: #0000330f;
+
+  /* Tuổi nợ, càng trễ càng nổi */
+  --age-0: #d9d9e0;
+  --age-1: #f3bed1;
+  --age-2: #e93d82;
+  --age-3: #621639;
+
+  /* Bóng */
+  --shadow-weak: #0000000d;
+  --shadow-strong: #0000001f;
+
+  /* Nhận diện */
+  --receipt-yellow: #ffe173; /* liên giấy than dưới thẻ dự báo */
+  --receipt-pink: #f9b9c8;
+  --logo-yellow: #ffe173;
+  --logo-pink: #f79ab0;
+  --avatar: #cde9ea;
+  --avatar-foreground: #1b3e47;
+  --swatch-ring: #88888866; /* viền chấm chọn màu sản phẩm */
+}
+
+.dark {
+  color-scheme: dark;
+
+  /* Nền và bề mặt */
+  --background: #111113;
+  --sidebar: #18191b;
+  --card: #18191b;
+  --popover: #18191b;
+  --subtle: #d8f4f609;
+  --muted: #ddeaf814;
+  --muted-hover: #d3edf81d;
+  --selected: #2e3135;
+  --field: #d9edff13;
+  --field-hover: #d9edff20;
+  --highlight: #2d2305;
+  --overlay: #00000099;
+
+  /* Chữ */
+  --foreground: #edeef0;
+  --foreground-soft: #d8dadd;
+  --muted-foreground: #b0b4ba;
+  --disabled-foreground: #d9edff5d;
+  --card-foreground: #edeef0;
+  --popover-foreground: #edeef0;
+
+  /* Viền */
+  --border: #d9edfe25;
+  --border-subtle: #d3edf81d;
+  --border-strong: #d6ebfd30;
+  --input: #d9edff40;
+  --ring: #435db1;
+
+  /* Màu chính */
+  --primary: #3e63dd;
+  --primary-foreground: #ffffff;
+  --primary-text: #9eb1ff;
+  --brand: #9eb1ff;
+  --brand-soft: #2f62ff3c;
+  --brand-soft-hover: #3566ff57;
+  --secondary: #ddeaf814;
+  --secondary-foreground: #edeef0;
+  --accent: #ddeaf814;
+  --accent-foreground: #edeef0;
+
+  /* Trạng thái */
+  --danger: #ff92ad;
+  --danger-soft: #fe2a8b2a;
+  --danger-soft-hover: #fd158741;
+  --destructive: #e93d82;
+  --invalid-ring: #e93d8266;
+  --warning: #ffca16;
+  --positive: #3dd68c;
+  --negative: #ff92ad;
+
+  /* Nhãn trạng thái */
+  --badge-neutral: #ddeaf814;
+  --badge-neutral-text: #f1f7feb5;
+  --badge-info: #2f62ff3c;
+  --badge-info-text: #9eb1ff;
+  --badge-moving: #00befd28;
+  --badge-moving-text: #52e1fee5;
+  --badge-success: #22ff991e;
+  --badge-success-text: #46fea5d4;
+  --badge-warning: #fa820022;
+  --badge-warning-text: #ffca16;
+  --badge-danger: #fe2a8b2a;
+  --badge-danger-text: #ff92ad;
+
+  /* Biểu đồ */
+  --chart-in: #3e63dd;
+  --chart-shade: #3e63dd33;
+  --chart-shade-end: #3e63dd00;
+  --chart-out: #5a6169;
+  --chart-bar: #304384;
+  --chart-compare: #696e77;
+  --chart-limit: #e93d82;
+  --chart-below: #fd278f51;
+  --chart-grid: #d3edf81d;
+  --chart-axis: #5a6169;
+  --chart-cursor: #b0b4ba;
+  --chart-hover: #ddeaf814;
+
+  /* Tuổi nợ */
+  --age-0: #363a3f;
+  --age-1: #6d2545;
+  --age-2: #e93d82;
+  --age-3: #ff92ad;
+
+  /* Bóng */
+  --shadow-weak: #00000040;
+  --shadow-strong: #00000066;
+
+  /* Nhận diện */
+  --receipt-yellow: #8a6d1c;
+  --receipt-pink: #7a3348;
+  --logo-yellow: #ffe173;
+  --logo-pink: #f79ab0;
+  --avatar: #1b3e47;
+  --avatar-foreground: #cde9ea;
+  --swatch-ring: #88888866;
+}

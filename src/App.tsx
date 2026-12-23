@@ -1,0 +1,867 @@
+import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu'
+import {
+  ArrowsLeftRightIcon,
+  BellIcon,
+  BookmarkSimpleIcon,
+  ChartBarIcon,
+  CashRegisterIcon,
+  GearSixIcon,
+  GlobeSimpleIcon,
+  HouseIcon,
+  MagnifyingGlassIcon,
+  PackageIcon,
+  PlusIcon,
+  PresentationChartIcon,
+  ReceiptIcon,
+  StorefrontIcon,
+  SneakerIcon,
+  TruckIcon,
+  UsersIcon,
+  WalletIcon,
+  WarehouseIcon,
+} from '@phosphor-icons/react'
+import { toast } from 'sonner'
+import { Toaster } from '@/components/ui/sonner'
+import { QuickFind } from './QuickFind'
+import { AddDialog, ItemPanel } from './ItemDialog'
+import { HomeView } from './Home'
+import { type OrderTab, OrderDialog, OrdersView, doneText } from './Orders'
+import { OrderPage } from './OrderPage'
+import { ProductDialog, ProductPanel, ProductsView, StockDialog, type StockTask } from './Products'
+import { CustomerDialog, CustomerPanel, CustomersView } from './Customers'
+import { PurchasePanel, SupplierDialog, SupplierPanel, SuppliersView, type SupplyTab } from './Suppliers'
+import { ReportsView } from './Reports'
+import { ChannelPanel, type ChannelTab, ChannelsView, MarketPanel } from './Channels'
+import { ONLINE, type Online, autoSync, push, setSync } from './channels'
+import { ListingDialog } from './Listing'
+import { ShiftDialog, StoreView, type StoreTask, TransferDialog } from './Store'
+import { closeShift, openShift, startShift } from './store'
+import { sampleBook } from './sample'
+import {
+  type Customer,
+  type Status,
+  type Supplier,
+  TEAM,
+  cancelPurchase,
+  countOf,
+  createOrder,
+  levels,
+  purchase,
+  receivePurchase,
+  recount,
+  setMissing,
+  setStatus,
+  shortOrders,
+  transfer,
+  variantHealth,
+} from './shop'
+import { DebtView, ForecastView, LedgerView } from './views'
+import { THEMES, type Theme, useTheme } from './theme'
+import { undoChange } from './undo'
+import { type Role, RoleMenu, firstRole, keepRole, onDuty, staffViewFromHash } from './role'
+import { StaffApp } from './StaffApp'
+import {
+  type Book,
+  type Item,
+  type Kind,
+  type Move,
+  byDate,
+  dayAt,
+  millions,
+  moveItem,
+  offsetOf,
+  planProgress,
+  planStart,
+  setPlans,
+  shortDate,
+  withActual,
+} from './data'
+import { Button } from '@/components/ui/button'
+
+const KEY = 'voi-day-v8'
+const VIEWS = [
+  { id: 'trang-chu', label: 'Trang chủ', Icon: HouseIcon },
+  { id: 'bao-cao', label: 'Báo cáo', Icon: PresentationChartIcon },
+  { id: 'don-hang', label: 'Đơn hàng', Icon: PackageIcon },
+  { id: 'kenh-ban', label: 'Kênh bán', Icon: GlobeSimpleIcon },
+  { id: 'cua-hang', label: 'Cửa hàng', Icon: CashRegisterIcon },
+  { id: 'khach-hang', label: 'Khách hàng', Icon: UsersIcon },
+  { id: 'san-pham', label: 'Sản phẩm', Icon: SneakerIcon },
+  { id: 'nha-cung-cap', label: 'Nhà cung cấp', Icon: TruckIcon },
+  { id: 'tong-quan', label: 'Dự báo', Icon: ChartBarIcon },
+  { id: 'giao-dich', label: 'Giao dịch', Icon: ReceiptIcon },
+  { id: 'cong-no', label: 'Công nợ', Icon: ArrowsLeftRightIcon },
+]
+/** Các nhóm ở thanh bên. Trên điện thoại mỗi nhóm thành một mục, các màn trong nhóm thành thẻ ở đầu trang. */
+const SECTIONS = [
+  { label: 'Bán hàng', Icon: StorefrontIcon, ids: ['don-hang', 'kenh-ban', 'cua-hang', 'khach-hang'] },
+  { label: 'Kho hàng', Icon: WarehouseIcon, ids: ['san-pham', 'nha-cung-cap'] },
+  { label: 'Tài chính', Icon: WalletIcon, ids: ['tong-quan', 'giao-dich', 'cong-no'] },
+]
+
+function loadBook(): Book {
+  try {
+    const saved = JSON.parse(localStorage.getItem(KEY) ?? 'null')
+    if (
+      [
+        'items',
+        'products',
+        'orders',
+        'moves',
+        'customers',
+        'suppliers',
+        'purchases',
+        'transfers',
+        'shifts',
+        'listings',
+        'market',
+      ].every((k) => Array.isArray(saved?.[k])) &&
+      saved.sync
+    )
+      return setPlans(saved)
+  } catch {
+    /* trình duyệt chặn lưu trữ hoặc dữ liệu hỏng: dùng dữ liệu mẫu */
+  }
+  return sampleBook()
+}
+/** Trang chi tiết đơn có địa chỉ riêng, ví dụ #don-hang-VD1042, để nút lùi của trình duyệt và link chép ra dùng được. */
+const ORDER_HASH = /^#don-hang-(VD\d+)$/
+const orderFromHash = () => ORDER_HASH.exec(location.hash)?.[1] ?? null
+const viewFromHash = () =>
+  orderFromHash() ? 'don-hang' : (VIEWS.find((v) => v.id === location.hash.slice(1))?.id ?? VIEWS[0].id)
+/** Chỗ đang xem trước khi mở trang đơn: màn, khung chi tiết, vị trí cuộn và nút vừa bấm. */
+type Place = { view: string; openId: string | null; y: number; focus: Element | null }
+
+export function App() {
+  const { theme, mode, choose } = useTheme()
+  const [book, setRaw] = useState(loadBook)
+  /** Mọi thay đổi đi qua đây, để kênh đang bật tự đồng bộ luôn khớp tồn. */
+  const setBook = (next: Book | ((b: Book) => Book)) =>
+    setRaw((b) => autoSync(typeof next === 'function' ? next(b) : next))
+  const [role, setRole] = useState(() => firstRole(book))
+  const [view, setView] = useState(viewFromHash)
+  const [preview, setPreview] = useState<Move | null>(null)
+  const [adding, setAdding] = useState<Kind | null>(null)
+  const [debt, setDebt] = useState<Kind>('in')
+  const [openId, setOpenId] = useState<string | null>(null)
+  const [orderCode, setOrderCode] = useState(orderFromHash)
+  const origin = useRef<Place | null>(null),
+    back = useRef<Place | null>(null)
+  const [finding, setFinding] = useState(false)
+  const [tab, setTab] = useState<OrderTab>('all')
+  const [ordering, setOrdering] = useState<Customer | boolean>(false)
+  const [supply, setSupply] = useState<SupplyTab>('orders')
+  const [person, setPerson] = useState<{ customer?: Customer } | null>(null)
+  const [vendor, setVendor] = useState<{ supplier?: Supplier } | null>(null)
+  const [channel, setChannel] = useState('all')
+  const [channelTab, setChannelTab] = useState<ChannelTab>('all')
+  const [listing, setListing] = useState<{ product?: string } | null>(null)
+  const [store, setStore] = useState<StoreTask | null>(null)
+  const [task, setTask] = useState<StockTask | null>(null)
+
+  /** Sổ mới nhất cho các hàm chỉ gắn một lần lúc mở trang. */
+  const bookNow = useRef(book)
+  useEffect(() => {
+    bookNow.current = book
+  }, [book])
+  useEffect(() => keepRole(role), [role])
+  useEffect(() => {
+    try {
+      localStorage.setItem(KEY, JSON.stringify(book))
+    } catch {
+      toast('Trình duyệt hết chỗ lưu. Ảnh mới sẽ mất khi tải lại trang.', { id: 'full' })
+    }
+  }, [book])
+  useEffect(() => {
+    const go = () => {
+      const view = viewFromHash(),
+        code = orderFromHash()
+      // Từ trang đơn về lại đúng màn đã mở nó thì trả lại chỗ đang xem.
+      back.current = !code && origin.current?.view === view ? origin.current : null
+      if (!code) origin.current = null
+      if (staffViewFromHash()) setRole((r) => (r === 'owner' ? onDuty(bookNow.current) : r))
+      setView(view)
+      setOrderCode(code)
+      setPreview(null)
+      setOpenId(back.current?.openId ?? null)
+    }
+    history.scrollRestoration = 'manual'
+    addEventListener('hashchange', go)
+    return () => removeEventListener('hashchange', go)
+  }, [])
+  useLayoutEffect(() => {
+    scrollTo(0, back.current?.y ?? 0)
+    if (back.current?.focus?.isConnected) (back.current.focus as HTMLElement).focus({ preventScroll: true })
+  }, [view, orderCode])
+
+  /** `next` là sổ ngay sau thao tác, có nó thì thông báo có nút Hoàn tác cho riêng thao tác đó. */
+  const notify = (text: string, next?: Book) =>
+    toast(text, {
+      id: 'status',
+      duration: 7000,
+      action: next &&
+        next !== book && {
+          label: 'Hoàn tác',
+          onClick: () => {
+            setBook((b) => undoChange(b, book, next))
+            setPreview(null)
+          },
+        },
+    })
+  const change = (text: string, next: Book) => {
+    notify(text, next)
+    setBook(next)
+    setPreview(null)
+    setAdding(null)
+    setOpenId(null)
+  }
+  /** Lưu mà vẫn giữ khung chi tiết đang mở. */
+  const save = (text: string, next: Book) => {
+    notify(text, next)
+    setBook(next)
+    setOrdering(false)
+    setTask(null)
+    setPerson(null)
+    setVendor(null)
+    setListing(null)
+    setStore(null)
+  }
+  const update = (id: string, patch: Partial<Item>): Book => ({
+    ...book,
+    items: book.items.map((t) => (t.id === id ? { ...t, ...patch } : t)),
+  })
+
+  /** Các màn đọc `shown`, mọi thay đổi vẫn ghi trên `book`. */
+  const shown = useMemo(() => withActual(book), [book]),
+    plan = planProgress(book.items).get(openId ?? '')
+  const opened = book.items.find((t) => t.id === openId)
+  const order = book.orders.find((o) => o.code === orderCode),
+    product = book.products.find((p) => p.id === openId)
+  const customer = book.customers.find((c) => c.id === openId),
+    supplier = book.suppliers.find((x) => x.id === openId),
+    bought = book.purchases.find((o) => o.id === openId)
+  const showOrder = (code: string) => {
+    if (!order) origin.current = { view, openId, y: scrollY, focus: document.activeElement }
+    setOpenId(null)
+    location.hash = `don-hang-${code}`
+  }
+  /** Đơn hàng mở thành trang riêng, mọi thứ khác mở trong khung chi tiết bên phải. */
+  const open = (id: string) => {
+    const o = book.orders.find((x) => x.id === id)
+    if (o) showOrder(o.code)
+    else setOpenId(id)
+  }
+  const source = VIEWS.find((v) => v.id === (origin.current?.view ?? 'don-hang'))!
+  const online = ONLINE.find((c) => c === openId),
+    tin = book.market.find((m) => m.id === openId)
+  const syncNow = (c: Online) => save(`Đã đồng bộ ${c}`, push(book, c))
+  const add = (kind: Kind = 'out') => {
+    setOpenId(null)
+    setAdding(kind)
+  }
+  const showDebt = (kind: Kind) => {
+    setDebt(kind)
+    location.hash = 'cong-no'
+  }
+  const late = shown.items.filter((t) => !t.done && t.kind === 'in' && offsetOf(t.date) < 0),
+    pinned = shown.items.filter((t) => t.pinned && !t.done).sort(byDate)
+  const all = levels(book),
+    fresh = book.orders.filter((o) => o.status === 'new'),
+    todo = book.orders.filter((o) => o.status === 'new' || o.status === 'pack')
+  const empty = book.products.flatMap((p) =>
+    p.variants.filter((v) => variantHealth(p, all[v.id]) === 'out').map((v) => ({ p, v })),
+  )
+  const section = SECTIONS.find((x) => x.ids.includes(view)),
+    finance = section?.label === 'Tài chính'
+  const buy = (from?: string) => setTask({ mode: 'in', product: (empty[0]?.p ?? book.products[0]).id, supplier: from })
+  const showOrders = (t: OrderTab) => {
+    setTab(t)
+    setChannel('all')
+    location.hash = 'don-hang'
+  }
+  const [addLabel, onAddClick]: [string, () => void] = finance
+    ? ['Thêm khoản', () => add()]
+    : view === 'san-pham'
+      ? ['Thêm sản phẩm', () => setTask({ mode: 'new' })]
+      : view === 'nha-cung-cap'
+        ? ['Nhập hàng', () => buy()]
+        : view === 'kenh-ban'
+          ? [
+              'Đăng lên web',
+              () => {
+                setOpenId(null)
+                setListing({})
+              },
+            ]
+          : view === 'cua-hang'
+            ? ['Bán tại quầy', () => newOrder()]
+            : view === 'khach-hang'
+              ? ['Thêm khách', () => setPerson({})]
+              : ['Tạo đơn', () => newOrder()]
+  const newOrder = () => {
+    setOpenId(null)
+    setOrdering(true)
+  }
+  const advance = (ids: string[], to: Status) => {
+    let next = book
+    // Gửi lần lượt từng đơn: đơn trước có thể lấy hết hàng của đơn sau.
+    const moved = ids.filter((id) => {
+      if (to === 'ship' && shortOrders(next).has(id)) return false
+      next = setStatus(next, id, to)
+      return true
+    })
+    const codes = moved.map((id) => book.orders.find((o) => o.id === id)!.code),
+      left = ids.length - moved.length
+    save(
+      moved.length ? doneText(to, codes) + (left ? `, ${left} đơn thiếu hàng ở lại` : '') : 'Kho không đủ hàng để gửi',
+      next,
+    )
+  }
+  const link = (id: string) => {
+    const { label, Icon } = VIEWS.find((v) => v.id === id)!
+    return (
+      <a href={`#${id}`} aria-current={view === id ? 'page' : undefined}>
+        <Icon width="16" height="16" />
+        {label}
+        {id === 'cong-no' && late.length > 0 && (
+          <small aria-label={`${late.length} khoản quá hạn`}>{late.length}</small>
+        )}
+        {id === 'don-hang' && todo.length > 0 && (
+          <small aria-label={`${todo.length} đơn cần xử lý`}>{todo.length}</small>
+        )}
+      </a>
+    )
+  }
+  const move = (m: Move) => change(`Đã dời sang ${shortDate(dayAt(m.offset))}`, moveItem(book, m))
+  const remind = (id: string, text: string) =>
+    navigator.clipboard.writeText(text).then(
+      () => {
+        setBook((b) => ({ ...b, items: b.items.map((t) => (t.id === id ? { ...t, reminded: dayAt(0) } : t)) }))
+        notify('Đã chép lời nhắc')
+      },
+      () => notify('Trình duyệt không cho chép'),
+    )
+
+  const pickRole = (r: Role) => {
+    setOpenId(null)
+    setFinding(false)
+    setRole(r)
+    location.hash = r === 'owner' ? 'trang-chu' : 'quay'
+  }
+  if (role !== 'owner')
+    return (
+      <>
+        <StaffApp
+          key={role}
+          me={role}
+          book={book}
+          theme={theme}
+          onTheme={choose}
+          onRole={pickRole}
+          onSave={(text, next, undo = true) => {
+            if (text) notify(text, undo ? next : undefined)
+            setBook(next)
+          }}
+        />
+        <Toaster theme={mode} position="bottom-center" mobileOffset={{ bottom: 84 }} />
+      </>
+    )
+
+  return (
+    <>
+      <div
+        className="app"
+        data-panel={opened || product || customer || supplier || bought || online || tin ? '' : undefined}
+      >
+        <header className="rail">
+          <a className="brand" href="#trang-chu">
+            <svg width="24" height="24" viewBox="0 0 30 30" aria-hidden="true">
+              <path
+                d="M4 3h22v24l-3.700-2.400L18.700 27 15 24.600 11.300 27 7.700 24.600 4 27z"
+                fill="var(--logo-yellow)"
+              />
+              <path
+                d="M4 15c4-4 7-4 11 0s7 4 11 0v12l-3.700-2.400L18.700 27 15 24.600 11.300 27 7.700 24.600 4 27z"
+                fill="var(--logo-pink)"
+              />
+            </svg>
+            Vơi Đầy
+          </a>
+          <nav aria-label="Chính">
+            {link('trang-chu')}
+            {link('bao-cao')}
+            {SECTIONS.map(({ label, Icon, ids }) => (
+              <Fragment key={label}>
+                <hr />
+                <h2>{label}</h2>
+                <div className="group">
+                  {ids.map((id) => (
+                    <Fragment key={id}>{link(id)}</Fragment>
+                  ))}
+                </div>
+                <a className="narrow" href={`#${ids[0]}`} aria-current={ids.includes(view) ? 'page' : undefined}>
+                  <Icon width="16" height="16" />
+                  {label}
+                  {label === 'Bán hàng' && todo.length > 0 && <small>{todo.length}</small>}
+                </a>
+              </Fragment>
+            ))}
+          </nav>
+          <div className="pins">
+            <h2>
+              Đã ghim
+              <BookmarkSimpleIcon size={14} />
+            </h2>
+            {pinned.map((t) => (
+              <button key={t.id} onClick={() => setOpenId(t.id)}>
+                <BookmarkSimpleIcon size={16} />
+                <span>{t.name}</span>
+                <small className="money">{millions(t.amount)}</small>
+              </button>
+            ))}
+            {!pinned.length && <p>Mở một khoản rồi bấm dấu trang để ghim.</p>}
+          </div>
+        </header>
+        <main>
+          <div className="topbar">
+            <Button
+              variant="ghost"
+              className="search mr-auto -ml-3 text-sm font-medium max-[860px]:h-11"
+              aria-label="Tìm đơn, sản phẩm, khoản thu chi"
+              onClick={() => setFinding(true)}
+            >
+              <MagnifyingGlassIcon size={15} />
+              <span className="max-[560px]:hidden">Tìm đơn, sản phẩm, khoản thu chi</span>
+            </Button>
+            <Button variant="ghost" className="add text-sm font-medium max-[860px]:h-11" onClick={onAddClick}>
+              <PlusIcon size={15} />
+              {addLabel}
+            </Button>
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button
+                  variant="ghost"
+                  size="icon-sm"
+                  className="tool max-[860px]:h-11 max-[860px]:w-9"
+                  aria-label="Cài đặt"
+                >
+                  <GearSixIcon size={17} />
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end">
+                <DropdownMenuLabel>Giao diện</DropdownMenuLabel>
+                <DropdownMenuRadioGroup value={theme} onValueChange={(v) => choose(v as Theme)}>
+                  {Object.entries(THEMES).map(([k, label]) => (
+                    <DropdownMenuRadioItem key={k} value={k}>
+                      {label}
+                    </DropdownMenuRadioItem>
+                  ))}
+                </DropdownMenuRadioGroup>
+                <DropdownMenuSeparator />
+                <DropdownMenuLabel>Dữ liệu mẫu, chỉ lưu trên trình duyệt này</DropdownMenuLabel>
+                <DropdownMenuItem onSelect={() => change('Đã khôi phục dữ liệu mẫu', sampleBook())}>
+                  Khôi phục dữ liệu mẫu
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button
+                  variant="ghost"
+                  size="icon-sm"
+                  className="tool max-[860px]:h-11 max-[860px]:w-9"
+                  aria-label={`Thông báo, ${fresh.length + empty.length + late.length} việc`}
+                >
+                  <BellIcon size={17} />
+                  {fresh.length + empty.length + late.length > 0 && <i />}
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end">
+                {fresh.length > 0 && (
+                  <DropdownMenuItem onSelect={() => showOrders('new')}>
+                    {fresh.length} đơn chờ xác nhận
+                  </DropdownMenuItem>
+                )}
+                {empty.length > 0 && (
+                  <>
+                    <DropdownMenuLabel>Hết hàng để bán</DropdownMenuLabel>
+                    {empty.slice(0, 5).map(({ p, v }) => (
+                      <DropdownMenuItem key={v.id} onSelect={() => setOpenId(p.id)}>
+                        {p.name}, {v.name}
+                      </DropdownMenuItem>
+                    ))}
+                  </>
+                )}
+                {late.length > 0 && (
+                  <>
+                    <DropdownMenuLabel>Quá hạn thu</DropdownMenuLabel>
+                    {late.map((t) => (
+                      <DropdownMenuItem key={t.id} onSelect={() => setOpenId(t.id)}>
+                        {t.name}, {millions(t.amount)}
+                      </DropdownMenuItem>
+                    ))}
+                  </>
+                )}
+                {!fresh.length && !empty.length && !late.length && (
+                  <DropdownMenuLabel>Không có việc nào cần chú ý</DropdownMenuLabel>
+                )}
+              </DropdownMenuContent>
+            </DropdownMenu>
+            <RoleMenu role={role} book={book} onRole={pickRole} />
+          </div>
+          {section && (
+            <nav className="fintabs" aria-label={section.label}>
+              {section.ids.map((id) => (
+                <a key={id} href={`#${id}`} aria-current={view === id ? 'page' : undefined}>
+                  {VIEWS.find((v) => v.id === id)!.label}
+                </a>
+              ))}
+            </nav>
+          )}
+          {view === 'trang-chu' && (
+            <HomeView
+              book={shown}
+              onOpen={open}
+              onAdd={add}
+              onDebt={showDebt}
+              onOrders={showOrders}
+              onNewOrder={newOrder}
+              onSell={newOrder}
+              onMove={(product) => setStore({ kind: 'move', product })}
+              onReceive={(product) => setTask({ mode: 'in', product })}
+            />
+          )}
+          {/* Danh sách chỉ được ẩn đi khi xem một đơn, để từ khoá, bộ lọc và số dòng đã mở còn nguyên lúc quay lại. */}
+          {view === 'don-hang' && (
+            <div hidden={!!order}>
+              <OrdersView
+                book={book}
+                tab={tab}
+                setTab={setTab}
+                channel={channel}
+                setChannel={setChannel}
+                openId={openId}
+                onOpen={open}
+                onAdvance={advance}
+              />
+            </div>
+          )}
+          {order && (
+            <OrderPage
+              key={order.id}
+              order={order}
+              book={book}
+              item={book.items.find((t) => t.id === order.itemId)}
+              from={{ href: `#${source.id}`, label: source.label }}
+              onOpen={open}
+              onStatus={(to) => advance([order.id], to)}
+              onFound={() => save('Đã gỡ báo thiếu hàng', setMissing(book, order.id))}
+            />
+          )}
+          {view === 'kenh-ban' && (
+            <ChannelsView
+              book={book}
+              tab={channelTab}
+              setTab={setChannelTab}
+              openId={openId}
+              onOpen={open}
+              onEdit={(product) => setListing({ product })}
+              onSync={syncNow}
+            />
+          )}
+          {view === 'cua-hang' && (
+            <StoreView book={book} openId={openId} onOpen={open} onSell={newOrder} onTask={setStore} />
+          )}
+          {view === 'san-pham' && <ProductsView book={book} openId={openId} onOpen={open} />}
+          {view === 'khach-hang' && <CustomersView book={book} openId={openId} onOpen={open} />}
+          {view === 'nha-cung-cap' && (
+            <SuppliersView
+              book={book}
+              tab={supply}
+              setTab={setSupply}
+              openId={openId}
+              onOpen={open}
+              onNew={() => setVendor({})}
+            />
+          )}
+          {view === 'bao-cao' && <ReportsView book={shown} openId={openId} onOpen={open} />}
+          {view === 'tong-quan' && (
+            <ForecastView
+              book={shown}
+              preview={preview}
+              setPreview={setPreview}
+              onMove={move}
+              openId={openId}
+              onOpen={open}
+            />
+          )}
+          {view === 'giao-dich' && <LedgerView book={shown} openId={openId} onOpen={open} />}
+          {view === 'cong-no' && <DebtView kind={debt} setKind={setDebt} book={shown} openId={openId} onOpen={open} />}
+        </main>
+      </div>
+      {adding && (
+        <AddDialog
+          kind={adding}
+          onClose={() => setAdding(null)}
+          onSave={(v, isPlan) =>
+            change('Đã thêm khoản', {
+              ...book,
+              items: [
+                ...book.items,
+                {
+                  ...v,
+                  ...(isPlan && { from: planStart(book.items, v) }),
+                  id: `u${Date.now()}`,
+                  done: offsetOf(v.date) <= 0,
+                },
+              ],
+            })
+          }
+        />
+      )}
+      {opened && (
+        <ItemPanel
+          key={`khoan-${opened.id}`}
+          item={opened}
+          onClose={() => setOpenId(null)}
+          onSave={(v) => change('Đã lưu thay đổi', update(opened.id, v))}
+          onDelete={() => change('Đã xoá khoản', { ...book, items: book.items.filter((t) => t.id !== opened.id) })}
+          onDone={() =>
+            change(
+              opened.kind === 'in' ? 'Đã ghi nhận tiền vào' : 'Đã ghi nhận tiền ra',
+              update(opened.id, { done: true, date: dayAt(0), ...(plan && { amount: plan.left, from: undefined }) }),
+            )
+          }
+          onPin={() => setBook(update(opened.id, { pinned: !opened.pinned }))}
+          orders={book.orders.filter((o) => o.itemId === opened.id)}
+          plan={plan}
+          purchase={book.purchases.find((o) => o.itemId === opened.id || o.owedId === opened.id)}
+          onOpen={open}
+          onRemind={(text) => remind(opened.id, text)}
+        />
+      )}
+      {product && (
+        <ProductPanel
+          key={`hang-${product.id}`}
+          product={product}
+          book={book}
+          onClose={() => setOpenId(null)}
+          onOpen={open}
+          onTask={setTask}
+          onMove={() => setStore({ kind: 'move', product: product.id })}
+          onList={() => setListing({ product: product.id })}
+        />
+      )}
+      {online && (
+        <ChannelPanel
+          key={`kenh-${online}`}
+          channel={online}
+          book={book}
+          onClose={() => setOpenId(null)}
+          onOpen={open}
+          onSync={() => syncNow(online)}
+          onSet={(patch) => setBook(setSync(book, online, patch))}
+          onOrders={() => {
+            setTab('all')
+            setChannel(online)
+            location.hash = 'don-hang'
+          }}
+        />
+      )}
+      {tin && (
+        <MarketPanel
+          key={`tin-${tin.id}`}
+          listing={tin}
+          book={book}
+          onClose={() => setOpenId(null)}
+          onOpen={open}
+          onLink={(productId) =>
+            save(productId ? 'Đã nối tin với kho' : 'Đã bỏ nối', {
+              ...book,
+              market: book.market.map((m) => (m.id === tin.id ? { ...m, productId } : m)),
+            })
+          }
+        />
+      )}
+      {listing && (
+        <ListingDialog
+          book={book}
+          product={listing.product}
+          onClose={() => setListing(null)}
+          onSave={(l) =>
+            save({ live: 'Đã đăng lên web của shop', draft: 'Đã lưu nháp', hidden: 'Đã ẩn khỏi web' }[l.state], {
+              ...book,
+              listings: [l, ...book.listings.filter((x) => x.id !== l.id)],
+            })
+          }
+        />
+      )}
+      {store && store.kind !== 'move' && (
+        <ShiftDialog
+          book={book}
+          closing={store.kind === 'close' ? openShift(book) : undefined}
+          onClose={() => setStore(null)}
+          onStart={(v) => save(`Đã mở ${v.name.toLowerCase()}`, startShift(book, v))}
+          onFinish={(v) => save('Đã chốt ca', closeShift(book, openShift(book)!.id, v))}
+        />
+      )}
+      {store?.kind === 'move' && (
+        <TransferDialog
+          book={book}
+          product={store.product}
+          onClose={() => setStore(null)}
+          onSave={(qty, out) =>
+            save(out ? 'Đã chuyển hàng ra cửa hàng' : 'Đã chuyển hàng về kho', transfer(book, qty, 'Chuyển hàng'))
+          }
+        />
+      )}
+      {ordering && (
+        <OrderDialog
+          book={book}
+          customer={ordering === true ? undefined : ordering}
+          onClose={() => setOrdering(false)}
+          onSave={(v) => {
+            const r = createOrder(book, v)
+            save(v.pay && v.pay !== 'later' ? `Đã thu tiền đơn ${r.order.code}` : `Đã tạo đơn ${r.order.code}`, r.book)
+            showOrder(r.order.code)
+          }}
+        />
+      )}
+      {task && (task.mode === 'in' || task.mode === 'count') && (
+        <StockDialog
+          book={book}
+          mode={task.mode}
+          product={task.product}
+          supplier={task.mode === 'in' ? task.supplier : undefined}
+          onClose={() => setTask(null)}
+          onReceive={(r) => {
+            const made = purchase(book, r)
+            save(
+              r.arrived ? `Đã nhập ${countOf(r.lines)} món vào kho` : `Đã đặt đơn nhập ${made.purchase.code}`,
+              made.book,
+            )
+            if (!r.arrived) setOpenId(made.purchase.id)
+          }}
+          onCount={(a) => save('Đã lưu kiểm kho', recount(book, a))}
+        />
+      )}
+      {task && (task.mode === 'new' || task.mode === 'edit') && (
+        <ProductDialog
+          product={task.mode === 'edit' ? book.products.find((p) => p.id === task.product) : undefined}
+          products={book.products}
+          onClose={() => setTask(null)}
+          onSave={(p) => {
+            save(task.mode === 'new' ? 'Đã thêm sản phẩm' : 'Đã lưu sản phẩm', {
+              ...book,
+              products: task.mode === 'new' ? [p, ...book.products] : book.products.map((x) => (x.id === p.id ? p : x)),
+            })
+            setOpenId(p.id)
+          }}
+        />
+      )}
+      {customer && (
+        <CustomerPanel
+          key={`khach-${customer.id}${customer.note}`}
+          customer={customer}
+          book={book}
+          onClose={() => setOpenId(null)}
+          onOpen={open}
+          onEdit={() => setPerson({ customer })}
+          onOrder={() => setOrdering(customer)}
+          onNote={(note) =>
+            save('Đã lưu ghi chú', {
+              ...book,
+              customers: book.customers.map((c) => (c.id === customer.id ? { ...c, note } : c)),
+            })
+          }
+          onCopy={(text) =>
+            navigator.clipboard.writeText(text).then(
+              () => notify('Đã chép số điện thoại'),
+              () => notify('Trình duyệt không cho chép'),
+            )
+          }
+        />
+      )}
+      {supplier && (
+        <SupplierPanel
+          key={`ncc-${supplier.id}`}
+          supplier={supplier}
+          book={book}
+          onClose={() => setOpenId(null)}
+          onOpen={open}
+          onEdit={() => setVendor({ supplier })}
+          onBuy={() => buy(supplier.id)}
+        />
+      )}
+      {bought && (
+        <PurchasePanel
+          key={`nhap-${bought.id}`}
+          purchase={bought}
+          book={book}
+          onClose={() => setOpenId(null)}
+          onOpen={open}
+          onReceive={(actual) => save(`Đã nhận hàng đơn ${bought.code}`, receivePurchase(book, bought.id, actual))}
+          onCancel={() => save(`Đã huỷ đơn nhập ${bought.code}`, cancelPurchase(book, bought.id))}
+        />
+      )}
+      {person && (
+        <CustomerDialog
+          customer={person.customer}
+          names={book.customers.filter((c) => c.id !== person.customer?.id).map((c) => c.name)}
+          onClose={() => setPerson(null)}
+          onSave={(c) => {
+            const old = person.customer
+            // Đổi tên khách thì đổi cả trên đơn và khoản nợ để vẫn nối đúng.
+            save(
+              old ? 'Đã lưu khách hàng' : 'Đã thêm khách',
+              old
+                ? {
+                    ...book,
+                    customers: book.customers.map((x) => (x.id === c.id ? c : x)),
+                    orders: book.orders.map((o) => (o.customerId === c.id ? { ...o, customer: c.name } : o)),
+                    items: book.items.map((t) =>
+                      t.category === TEAM && t.name === old.name ? { ...t, name: c.name } : t,
+                    ),
+                  }
+                : { ...book, customers: [c, ...book.customers] },
+            )
+            setOpenId(c.id)
+          }}
+        />
+      )}
+      {vendor && (
+        <SupplierDialog
+          supplier={vendor.supplier}
+          onClose={() => setVendor(null)}
+          onSave={(x) => {
+            save(vendor.supplier ? 'Đã lưu nhà cung cấp' : 'Đã thêm nhà cung cấp', {
+              ...book,
+              suppliers: vendor.supplier ? book.suppliers.map((y) => (y.id === x.id ? x : y)) : [...book.suppliers, x],
+            })
+            setOpenId(x.id)
+          }}
+        />
+      )}
+      <QuickFind
+        open={finding}
+        onOpenChange={setFinding}
+        book={shown}
+        views={VIEWS}
+        onPick={open}
+        onAdd={() => add()}
+        onOrder={newOrder}
+      />
+      <Toaster theme={mode} position="bottom-center" mobileOffset={{ bottom: 84 }} />
+    </>
+  )
+}

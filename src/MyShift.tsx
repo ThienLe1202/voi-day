@@ -1,0 +1,357 @@
+import { useState } from 'react'
+import { Badge } from '@/components/ui/badge'
+import { Button } from '@/components/ui/button'
+import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog'
+import { Input } from '@/components/ui/input'
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
+import { Textarea } from '@/components/ui/textarea'
+import { LockKeyIcon } from '@phosphor-icons/react'
+import { summary } from './Orders'
+import { MoneyField } from './Products'
+import { type Book, dayLabel, dong, offsetOf, shortDate } from './data'
+import { PAY, countOf, isSale, totalOf } from './shop'
+import { type Shift, gapOf, shiftName, shiftStats } from './store'
+import { PageHead, Stats } from './views'
+
+const GapBadge = ({ gap }: { gap: number }) =>
+  gap ? (
+    <Badge variant={gap < 0 ? 'danger' : 'warning'}>
+      {gap < 0 ? 'Thiếu' : 'Dư'} {dong(Math.abs(gap))}
+    </Badge>
+  ) : (
+    <Badge variant="success">Khớp</Badge>
+  )
+
+/** Mở ca: nhập tiền lẻ đang có trong két. */
+export function OpenShift({
+  me,
+  book,
+  onStart,
+}: {
+  me: string
+  book: Book
+  onStart: (v: Pick<Shift, 'name' | 'staff' | 'float'>) => void
+}) {
+  const kept = book.shifts.find((s) => s.to)?.kept ?? 0
+  const [money, setMoney] = useState(kept)
+  const gap = money - kept
+  return (
+    <div className="opening">
+      <PageHead title={`Chào ${me}, mở ca để bắt đầu bán`} note="Đếm tiền lẻ có sẵn trong két rồi nhập vào đây." />
+      <form
+        className="flex flex-col gap-4"
+        onSubmit={(e) => {
+          e.preventDefault()
+          onStart({ name: shiftName(), staff: me, float: money })
+        }}
+      >
+        <MoneyField id="c-float" label="Tiền lẻ đầu ca" value={money} onChange={setMoney} />
+        <p className={gap ? 'text-meta text-danger' : 'text-meta text-muted-foreground'}>
+          Ca trước để lại {dong(kept)},{' '}
+          {gap
+            ? `${gap < 0 ? 'thiếu' : 'dư'} ${dong(Math.abs(gap))}. Đếm lại trước khi mở ca.`
+            : 'khớp với số bạn nhập.'}
+        </p>
+        <Button size="lg" type="submit">
+          Mở {shiftName().toLowerCase()}
+        </Button>
+      </form>
+    </div>
+  )
+}
+
+/** Mỗi lúc chỉ có một ca mở, nên người khác phải chờ chốt ca. */
+export const OthersShift = ({ shift }: { shift: Shift }) => (
+  <PageHead
+    title={[
+      [1, shift.staff],
+      [2, 'đang đứng ca'],
+      [4, 'từ'],
+      [3, shift.from],
+    ]}
+    note={`Khi ${shift.staff} chốt ca, bạn mở ca của mình rồi bán tại quầy.`}
+  />
+)
+
+export function MyShift({ shift, book, onClose }: { shift: Shift; book: Book; onClose: () => void }) {
+  const orders = book.orders.filter((o) => o.shiftId === shift.id && isSale(o))
+  return (
+    <>
+      <div className="reporthead">
+        <PageHead
+          title={[
+            [3, shift.name],
+            [2, 'đang mở'],
+            [4, 'từ'],
+            [1, shift.from],
+          ]}
+          note={`${shift.staff} đứng ca, ${offsetOf(shift.date) ? `ngày ${shortDate(shift.date)}` : `hôm nay, ${shortDate(shift.date)}`}.`}
+        />
+        <Button size="lg" className="mb-6" onClick={onClose}>
+          <LockKeyIcon size={16} />
+          Chốt ca
+        </Button>
+      </div>
+      <Stats
+        items={[
+          ['Đơn đã bán', String(orders.length)],
+          ['Món đã bán', String(orders.reduce((n, o) => n + countOf(o.lines), 0))],
+          ['Tiền lẻ đầu ca', dong(shift.float)],
+        ]}
+      />
+      <h2 className="mb-2 text-heading">Đơn trong ca này</h2>
+      {orders.length ? (
+        <Table>
+          <TableHeader>
+            <TableRow>
+              <TableHead>Đơn</TableHead>
+              <TableHead className="wide">Hàng</TableHead>
+              <TableHead>Khách trả bằng</TableHead>
+              <TableHead className="text-right">Tiền</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {orders.map((o) => {
+              const s = summary(book, o)
+              return (
+                <TableRow key={o.id}>
+                  <TableHead scope="row" className="h-auto py-3 whitespace-normal">
+                    {o.code}
+                    <div className="text-meta text-muted-foreground">
+                      {o.customer}
+                      {o.swapFor && `, đổi từ ${o.swapFor}`}
+                    </div>
+                  </TableHead>
+                  <TableCell className="wide">
+                    {s.text}
+                    {s.more && <div className="text-meta text-muted-foreground">{s.more}</div>}
+                  </TableCell>
+                  <TableCell>
+                    <span className="text-muted-foreground">{o.pay && PAY[o.pay]}</span>
+                  </TableCell>
+                  <TableCell className="money text-right font-semibold">{dong(totalOf(o.lines))}</TableCell>
+                </TableRow>
+              )
+            })}
+          </TableBody>
+        </Table>
+      ) : (
+        <p className="text-muted-foreground">Chưa bán đơn nào trong ca này.</p>
+      )}
+    </>
+  )
+}
+
+export function PastShifts({ me, book }: { me: string; book: Book }) {
+  const [shown, setShown] = useState(5)
+  const mine = book.shifts.filter((s) => s.to && s.staff === me)
+  return (
+    <section className="mt-10">
+      <h2 className="mb-2 text-heading">Ca trước của tôi</h2>
+      {mine.length ? (
+        <Table>
+          <TableHeader>
+            <TableRow>
+              <TableHead>Ca</TableHead>
+              <TableHead className="text-right">Đơn</TableHead>
+              <TableHead className="text-right">Kiểm két</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {mine.slice(0, shown).map((s) => (
+              <TableRow key={s.id}>
+                <TableHead scope="row" className="h-auto py-3 whitespace-normal">
+                  {s.name}
+                  <div className="text-meta text-muted-foreground">
+                    {dayLabel(s.date)}, {s.from} đến {s.to}
+                  </div>
+                  {s.note && <div className="text-meta text-muted-foreground">{s.note}</div>}
+                </TableHead>
+                <TableCell className="num text-right">{shiftStats(book, s).count}</TableCell>
+                <TableCell className="text-right">
+                  <GapBadge gap={gapOf(book, s)} />
+                </TableCell>
+              </TableRow>
+            ))}
+          </TableBody>
+        </Table>
+      ) : (
+        <p className="text-muted-foreground">Bạn chưa có ca nào đã chốt.</p>
+      )}
+      {mine.length > shown && (
+        <Button variant="link" size="sm" className="mt-2 px-0" onClick={() => setShown(shown + 10)}>
+          Xem ca cũ hơn
+        </Button>
+      )}
+    </section>
+  )
+}
+
+const NOTES = [5e5, 2e5, 1e5, 5e4, 2e4, 1e4]
+/** Chốt ca hai bước: đếm tiền trước, đếm xong mới thấy số trên sổ, để người đếm không bị số trên sổ dẫn. */
+export function CloseShift({
+  shift,
+  book,
+  onClose,
+  onFinish,
+}: {
+  shift: Shift
+  book: Book
+  onClose: () => void
+  onFinish: (v: { counted: number; kept: number; note: string }) => void
+}) {
+  const [count, setCount] = useState<Record<number, string>>({})
+  const [small, setSmall] = useState(0)
+  const [done, setDone] = useState(false)
+  const [note, setNote] = useState('')
+  const [tried, setTried] = useState(false)
+  const counted = NOTES.reduce((s, n) => s + n * Number(count[n] ?? 0), small),
+    right = shiftStats(book, shift).expected,
+    gap = counted - right
+  const [kept, setKept] = useState(1e6)
+  const tooMuch = kept > counted,
+    noReason = !!gap && !note.trim()
+  return (
+    <Dialog open onOpenChange={(o) => !o && onClose()}>
+      <DialogContent
+        className="max-h-[calc(100dvh-24px)] overflow-y-auto sm:max-w-[480px]"
+        aria-describedby={undefined}
+      >
+        <DialogTitle className="text-heading">
+          {done ? 'Chốt ca, so với sổ' : 'Chốt ca, đếm tiền trong két'}
+        </DialogTitle>
+        {done ? (
+          <form
+            key="book"
+            noValidate
+            className="flex flex-col gap-4"
+            onSubmit={(e) => {
+              e.preventDefault()
+              setTried(true)
+              if (!tooMuch && !noReason) onFinish({ counted, kept, note: note.trim() })
+            }}
+          >
+            <dl className="result mt-0">
+              <dt>Bạn đếm được</dt>
+              <dd className="money">{dong(counted)}</dd>
+              <dt>Trên sổ</dt>
+              <dd className="money">{dong(right)}</dd>
+              <dt className="total">Chênh lệch</dt>
+              <dd>
+                <GapBadge gap={gap} />
+              </dd>
+            </dl>
+            {gap !== 0 && (
+              <div className="field">
+                <label className="text-sm font-medium" htmlFor="c-note">
+                  Lý do {gap < 0 ? 'thiếu' : 'dư'}
+                </label>
+                <Textarea
+                  id="c-note"
+                  rows={2}
+                  maxLength={200}
+                  aria-invalid={tried && noReason}
+                  value={note}
+                  onChange={(e) => setNote(e.target.value)}
+                />
+                {tried && noReason && <span className="text-meta text-danger">Ghi lý do để chủ shop biết</span>}
+              </div>
+            )}
+            <MoneyField
+              id="c-kept"
+              label="Để lại cho ca sau"
+              value={kept}
+              onChange={setKept}
+              error={tried && tooMuch && 'Nhiều hơn số tiền đếm được'}
+            />
+            <p className="text-meta text-muted-foreground">
+              {!tooMuch && `Mang nộp ${dong(counted - kept)}. `}
+              {gap ? 'Chủ shop sẽ thấy phần chênh lệch và lý do.' : ''}
+            </p>
+            <div className="flex justify-end gap-3">
+              <Button variant="secondary" size="lg" type="button" onClick={() => setDone(false)}>
+                Đếm lại
+              </Button>
+              <Button size="lg" type="submit">
+                Chốt ca
+              </Button>
+            </div>
+          </form>
+        ) : (
+          <form
+            key="count"
+            noValidate
+            className="flex flex-col gap-4"
+            onSubmit={(e) => {
+              e.preventDefault()
+              if (!counted) return setTried(true)
+              setKept(Math.min(1e6, counted))
+              setTried(false)
+              setDone(true)
+            }}
+          >
+            <table className="mini counting">
+              <thead>
+                <tr>
+                  <th>Mệnh giá</th>
+                  <th>Số tờ</th>
+                  <th>Thành tiền</th>
+                </tr>
+              </thead>
+              <tbody>
+                {NOTES.map((n) => (
+                  <tr key={n}>
+                    <th scope="row" className="money">
+                      {dong(n)}
+                    </th>
+                    <td>
+                      <Input
+                        className="qty mx-auto h-8 w-14 px-1 text-center"
+                        inputMode="numeric"
+                        placeholder="0"
+                        aria-label={`Số tờ ${dong(n)}`}
+                        value={count[n] ?? ''}
+                        onChange={(e) => setCount({ ...count, [n]: e.target.value.replace(/\D/g, '').slice(0, 4) })}
+                      />
+                    </td>
+                    <td className="money">{dong(n * Number(count[n] ?? 0))}</td>
+                  </tr>
+                ))}
+                <tr>
+                  <th scope="row">Tờ nhỏ hơn</th>
+                  <td colSpan={2}>
+                    <Input
+                      className="qty ml-auto h-8 w-28 px-2 text-right"
+                      inputMode="numeric"
+                      placeholder="0 ₫"
+                      aria-label="Tổng tiền các tờ dưới 10.000 ₫"
+                      value={small ? small.toLocaleString('vi-VN') : ''}
+                      onChange={(e) => setSmall(Number(e.target.value.replace(/\D/g, '').slice(0, 7)))}
+                    />
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+            <div className="flex items-baseline justify-between">
+              <span className="text-meta text-muted-foreground">Bạn đếm được</span>
+              <span className="money text-figure" aria-live="polite">
+                {dong(counted)}
+              </span>
+            </div>
+            <p className={tried ? 'text-meta text-danger' : 'text-meta text-muted-foreground'}>
+              {tried ? 'Nhập số tờ đếm được trong két.' : 'Số tiền trên sổ hiện ra sau khi bạn đếm xong.'}
+            </p>
+            <div className="flex justify-end gap-3">
+              <Button variant="secondary" size="lg" type="button" onClick={onClose}>
+                Huỷ
+              </Button>
+              <Button size="lg" type="submit">
+                Đếm xong
+              </Button>
+            </div>
+          </form>
+        )}
+      </DialogContent>
+    </Dialog>
+  )
+}

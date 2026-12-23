@@ -1,0 +1,163 @@
+@layer theme, base, components, utilities;
+@import 'tailwindcss/theme.css' layer(theme);
+@import 'tailwindcss/preflight.css' layer(base);
+@import 'tailwindcss/utilities.css' layer(utilities);
+@import 'tw-animate-css';
+@import './theme.css';
+
+/* Bo góc và cỡ chữ. Màu nằm ở theme.css. */
+:root {
+  --radius: 8px;
+
+  /* Thang chữ của cả web. Mỗi vai trò khác nhau ở cả cỡ, độ đậm và màu. Chữ thường: text-sm (14px, 400).
+     display: số tiền chính | title: tên trang | figure: số trong dãy chỉ số | heading: tên mục
+     subhead: tên thẻ, tên khung | label: mục nhỏ trong khung | meta: chú thích, luôn đi với màu xám */
+  --type-display: 36px;
+  --type-display-line: 44px;
+  --type-title: 28px;
+  --type-title-line: 36px;
+  --type-figure: 22px;
+  --type-figure-line: 28px;
+  --type-heading: 20px;
+  --type-heading-line: 28px;
+  --type-subhead: 16px;
+  --type-subhead-line: 24px;
+  --type-meta: 13px;
+  --type-meta-line: 18px;
+  --type-tight: -0.035em;
+}
+@media (max-width: 560px) {
+  :root {
+    --type-display: 32px;
+    --type-display-line: 40px;
+    --type-title: 24px;
+    --type-title-line: 32px;
+    --type-figure: 20px;
+    --type-heading: 18px;
+    --type-heading-line: 26px;
+  }
+}
+
+@theme inline {
+  --font-sans: 'Inter', system-ui, sans-serif;
+  --tracking-tight: -0.045em;
+  --tracking-normal: -0.02em;
+  --text-display: var(--type-display);
+  --text-display--line-height: var(--type-display-line);
+  --text-display--font-weight: 600;
+  --text-display--letter-spacing: var(--type-tight);
+  --text-title: var(--type-title);
+  --text-title--line-height: var(--type-title-line);
+  --text-title--font-weight: 700;
+  --text-title--letter-spacing: var(--type-tight);
+  --text-figure: var(--type-figure);
+  --text-figure--line-height: var(--type-figure-line);
+  --text-figure--font-weight: 600;
+  --text-figure--letter-spacing: var(--type-tight);
+  --text-heading: var(--type-heading);
+  --text-heading--line-height: var(--type-heading-line);
+  --text-heading--font-weight: 600;
+  --text-heading--letter-spacing: -0.025em;
+  --text-subhead: var(--type-subhead);
+  --text-subhead--line-height: var(--type-subhead-line);
+  --text-subhead--font-weight: 600;
+  --text-label: 14px;
+  --text-label--line-height: 20px;
+  --text-label--font-weight: 600;
+  --text-meta: var(--type-meta);
+  --text-meta--line-height: var(--type-meta-line);
+  --text-meta--font-weight: 400;
+  --color-background: var(--background);
+  --color-sidebar: var(--sidebar);
+  --color-card: var(--card);
+  --color-popover: var(--popover);
+  --color-subtle: var(--subtle);
+  --color-muted: var(--muted);
+  --color-muted-hover: var(--muted-hover);
+  --color-selected: var(--selected);
+  --color-field: var(--field);
+  --color-field-hover: var(--field-hover);
+  --color-highlight: var(--highlight);
+  --color-overlay: var(--overlay);
+  --color-foreground: var(--foreground);
+  --color-foreground-soft: var(--foreground-soft);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-disabled-foreground: var(--disabled-foreground);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-border: var(--border);
+  --color-border-subtle: var(--border-subtle);
+  --color-border-strong: var(--border-strong);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-primary-text: var(--primary-text);
+  --color-brand: var(--brand);
+  --color-brand-soft: var(--brand-soft);
+  --color-brand-soft-hover: var(--brand-soft-hover);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-danger: var(--danger);
+  --color-danger-soft: var(--danger-soft);
+  --color-danger-soft-hover: var(--danger-soft-hover);
+  --color-destructive: var(--destructive);
+  --color-invalid-ring: var(--invalid-ring);
+  --color-warning: var(--warning);
+  --color-positive: var(--positive);
+  --color-negative: var(--negative);
+  --color-badge-neutral: var(--badge-neutral);
+  --color-badge-neutral-text: var(--badge-neutral-text);
+  --color-badge-info: var(--badge-info);
+  --color-badge-info-text: var(--badge-info-text);
+  --color-badge-moving: var(--badge-moving);
+  --color-badge-moving-text: var(--badge-moving-text);
+  --color-badge-success: var(--badge-success);
+  --color-badge-success-text: var(--badge-success-text);
+  --color-badge-warning: var(--badge-warning);
+  --color-badge-warning-text: var(--badge-warning-text);
+  --color-badge-danger: var(--badge-danger);
+  --color-badge-danger-text: var(--badge-danger-text);
+  --shadow-xs: 0 1px 2px var(--shadow-weak);
+  --shadow-sm: 0 1px 3px var(--shadow-strong), 0 1px 2px -1px var(--shadow-strong);
+  --shadow-md: 0 4px 6px -1px var(--shadow-strong), 0 2px 4px -2px var(--shadow-strong);
+  --shadow-lg: 0 10px 15px -3px var(--shadow-strong), 0 4px 6px -4px var(--shadow-strong);
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+}
+
+@layer base {
+  /* Inter rộng hơn một chút nên chữ được kéo sát lại 2%, giống text style trong Figma. */
+  * {
+    @apply border-border outline-ring/50;
+    letter-spacing: -0.02em;
+  }
+  body {
+    @apply bg-background text-foreground;
+    overflow-x: clip;
+  }
+  /* Máy bật giảm chuyển động thì hộp thoại, bảng bên và danh sách thả xuống hiện ngay, không chạy hiệu ứng. */
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    ::before,
+    ::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+      scroll-behavior: auto !important;
+    }
+  }
+  button {
+    text-align: start;
+  }
+  button:not(:disabled),
+  [role='button'],
+  [cmdk-item],
+  label {
+    cursor: pointer;
+  }
+}
