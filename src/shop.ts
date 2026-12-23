@@ -540,6 +540,13 @@ export function receivePurchase(b: Book, id: string, actual: Record<string, numb
       })),
       ...b.moves,
     ],
+    // Hàng vừa về thì gỡ báo không tìm thấy của đúng các món đó.
+    orders: b.orders.map((x) => {
+      const missing = x.missing?.filter((v) => !lines.some((l) => l.variant === v))
+      return x.missing && missing?.length !== x.missing.length
+        ? { ...x, missing: missing?.length ? missing : undefined }
+        : x
+    }),
     items: b.items.map((t) => (t.id === o.itemId && !t.done ? { ...t, amount: Math.max(0, t.amount - less) } : t)),
     // Giá vốn bình quân giữa hàng đang có và lô mới.
     products: b.products.map((p) => {

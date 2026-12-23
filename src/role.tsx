@@ -6,6 +6,7 @@ import {
   DropdownMenuRadioItem,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
+import { CaretDownIcon } from '@phosphor-icons/react'
 import type { Book } from './data'
 import { STAFF, openShift } from './store'
 
@@ -47,24 +48,29 @@ export const keepRole = (role: Role) => {
 /** Ảnh đại diện ở góc phải, bấm vào để đổi vai trò. */
 export function RoleMenu({ role, book, onRole }: { role: Role; book: Book; onRole: (r: Role) => void }) {
   const shift = openShift(book),
-    owner = role === 'owner'
+    owner = role === 'owner',
+    /** người đang đứng ca lên đầu, vì chỉ người đó bán tại quầy được */ staff = [...STAFF].sort(
+      (a, b) => Number(b === shift?.staff) - Number(a === shift?.staff),
+    )
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
         <button
           type="button"
-          className="avatar"
+          className="rolepick"
           title="Đổi vai trò"
           aria-label={`Đang xem với vai trò ${owner ? 'chủ shop' : `nhân viên ${role}`}. Đổi vai trò`}
         >
-          {owner ? 'SN' : role[0]}
+          <span className="avatar">{owner ? 'SN' : role[0]}</span>
+          <span className="who">{owner ? 'Chủ shop' : `Nhân viên ${role}`}</span>
+          <CaretDownIcon size={12} />
         </button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end">
         <DropdownMenuRadioGroup value={role} onValueChange={(r) => r !== role && onRole(r)}>
           <DropdownMenuLabel>Xem với vai trò</DropdownMenuLabel>
           <DropdownMenuRadioItem value="owner">Chủ shop</DropdownMenuRadioItem>
-          {STAFF.map((name) => (
+          {staff.map((name) => (
             <DropdownMenuRadioItem key={name} value={name}>
               Nhân viên {name}
               {shift?.staff === name && (

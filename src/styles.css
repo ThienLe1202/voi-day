@@ -565,6 +565,15 @@
     justify-content: flex-end;
     align-items: center;
   }
+  /* Vùng cột tách khỏi nhãn ngày, để chiều cao phần trăm của cột tính đúng trên phần còn lại. */
+  .sales > div > div {
+    flex: 1;
+    min-height: 0;
+    width: 100%;
+    display: flex;
+    justify-content: center;
+    align-items: flex-end;
+  }
   .sales i {
     width: calc(100% - 6px);
     max-width: 24px;
@@ -575,6 +584,7 @@
     background: var(--chart-in);
   }
   .sales span {
+    flex: none;
     height: 26px;
     padding-top: 6px;
     box-sizing: border-box;
@@ -1734,13 +1744,76 @@
 
 /* Giao diện nhân viên */
 @layer components {
-  button.avatar {
-    padding: 0;
+  .rolepick {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    height: 44px;
+    padding: 0 10px 0 6px;
     border: 0;
+    border-radius: 10px;
+    background: transparent;
+    color: inherit;
+    font-size: 14px;
+    font-weight: 500;
+    white-space: nowrap;
     cursor: pointer;
   }
-  button.avatar:hover {
-    box-shadow: 0 0 0 2px var(--border-strong);
+  .rolepick:hover {
+    background: var(--muted);
+  }
+  .rolepick:focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+  }
+  .rolepick .avatar {
+    margin: 0;
+    flex: none;
+  }
+  .roletip {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-top: 24px;
+    padding: 10px 10px 10px 16px;
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    font-size: 14px;
+    line-height: 20px;
+  }
+  .roletip p {
+    flex: 1;
+  }
+  .roletip b {
+    font-weight: 600;
+  }
+  @media (max-width: 359px) {
+    .rolepick > svg {
+      display: none;
+    }
+  }
+  @media (max-width: 560px) {
+    .rolepick .who {
+      display: none;
+    }
+    .rolepick {
+      gap: 4px;
+      padding: 0 4px;
+    }
+    .roletip {
+      position: relative;
+      flex-wrap: wrap;
+      padding: 14px 16px;
+    }
+    .roletip p {
+      flex-basis: 100%;
+      padding-right: 32px;
+    }
+    .roletip > :last-child {
+      position: absolute;
+      top: 6px;
+      right: 6px;
+    }
   }
   .sell,
   .swap {

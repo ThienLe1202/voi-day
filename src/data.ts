@@ -19,6 +19,7 @@ export type Item = {
   /** khoản hoàn tiền cho khách: danh mục của khoản thu ban đầu */ refund?: string
 }
 export type Book = {
+  /** ngày mà mọi ngày trong sổ đang tính theo, xem `toToday` */ day: string
   items: Item[]
   opening: number
   products: Product[]
@@ -55,6 +56,24 @@ export const offsetOf = (date: string) => {
   const [y, m, d] = date.split('-').map(Number)
   const t = new Date()
   return Math.round((Date.UTC(y, m - 1, d) - Date.UTC(t.getFullYear(), t.getMonth(), t.getDate())) / 864e5)
+}
+/** Dời mọi ngày trong sổ theo hôm nay, để mở lại web sau vài ngày dữ liệu mẫu vẫn như vừa tạo. Việc người xem đã làm được giữ nguyên.
+    Sổ lưu từ bản cũ chưa có `day` thì lấy ngày của đơn mới nhất. */
+export function toToday(b: Book): Book {
+  const day = b.day ?? b.orders.reduce((d, o) => (o.date > d ? o.date : d), ''),
+    gap = day ? -offsetOf(day) : 0
+  if (!gap) return b.day ? b : { ...b, day: dayAt(0) }
+  const next: Book = JSON.parse(JSON.stringify({ ...b, day }), (_, v) =>
+    typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v) ? dayAt(offsetOf(v) + gap) : v,
+  )
+  const now = new Date().toTimeString().slice(0, 5),
+    later = (iso: string) => new Date(Date.parse(iso) + gap * 864e5).toISOString()
+  return {
+    ...next,
+    // Ca đang mở không thể bắt đầu ở giờ chưa tới.
+    shifts: next.shifts.map((s) => (!s.to && s.from > now ? { ...s, from: now } : s)),
+    sync: Object.fromEntries(Object.entries(next.sync).map(([c, s]) => [c, { ...s, at: later(s.at) }])) as Book['sync'],
+  }
 }
 export const shortDate = (date: string) => `${date.slice(8)}/${date.slice(5, 7)}`
 export const millions = (n: number) => `${(n / 1e6).toLocaleString('vi-VN', { maximumFractionDigits: 1 })} tr`

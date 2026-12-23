@@ -45,7 +45,7 @@ import { ChannelPanel, type ChannelTab, ChannelsView, MarketPanel } from './Chan
 import { ONLINE, type Online, autoSync, push, setSync } from './channels'
 import { ListingDialog } from './Listing'
 import { ShiftDialog, StoreView, type StoreTask, TransferDialog } from './Store'
-import { closeShift, openShift, startShift } from './store'
+import { closeShift, gapOf, newGaps, openShift, seeGap, startShift } from './store'
 import { sampleBook } from './sample'
 import {
   type Customer,
@@ -77,6 +77,7 @@ import {
   type Move,
   byDate,
   dayAt,
+  dong,
   millions,
   moveItem,
   offsetOf,
@@ -84,6 +85,7 @@ import {
   planStart,
   setPlans,
   shortDate,
+  toToday,
   withActual,
 } from './data'
 import { Button } from '@/components/ui/button'
@@ -128,7 +130,7 @@ function loadBook(): Book {
       ].every((k) => Array.isArray(saved?.[k])) &&
       saved.sync
     )
-      return setPlans(saved)
+      return setPlans(toToday(saved))
   } catch {
     /* trình duyệt chặn lưu trữ hoặc dữ liệu hỏng: dùng dữ liệu mẫu */
   }
@@ -170,11 +172,19 @@ export function App() {
   const [task, setTask] = useState<StockTask | null>(null)
 
   /** Sổ mới nhất cho các hàm chỉ gắn một lần lúc mở trang. */
+  /** hàng ca bán cần cuộn tới khi menu chuông đóng xong */
+  const gapRow = useRef('')
   const bookNow = useRef(book)
   useEffect(() => {
     bookNow.current = book
   }, [book])
   useEffect(() => keepRole(role), [role])
+  // Trang để mở qua đêm thì dời ngày khi người xem quay lại.
+  useEffect(() => {
+    const wake = () => document.visibilityState === 'visible' && setRaw(toToday)
+    document.addEventListener('visibilitychange', wake)
+    return () => document.removeEventListener('visibilitychange', wake)
+  }, [])
   useEffect(() => {
     try {
       localStorage.setItem(KEY, JSON.stringify(book))
@@ -277,10 +287,22 @@ export function App() {
     pinned = shown.items.filter((t) => t.pinned && !t.done).sort(byDate)
   const all = levels(book),
     fresh = book.orders.filter((o) => o.status === 'new'),
-    todo = book.orders.filter((o) => o.status === 'new' || o.status === 'pack')
+    todo = book.orders.filter((o) => o.status === 'new' || o.status === 'pack'),
+    lacking = shortOrders(book, all),
+    lost = book.orders.filter((o) => o.missing && lacking.has(o.id)),
+    waiting = lacking.size - lost.length,
+    gaps = newGaps(book)
   const empty = book.products.flatMap((p) =>
     p.variants.filter((v) => variantHealth(p, all[v.id]) === 'out').map((v) => ({ p, v })),
   )
+  const alerts = fresh.length + empty.length + late.length + lost.length + (waiting ? 1 : 0) + gaps.length
+  /** Mở trang Cửa hàng, cuộn tới ca bị lệch và ghi là đã xem. */
+  const showGap = (id: string) => {
+    setBook((b) => seeGap(b, id))
+    setOpenId(null)
+    location.hash = 'cua-hang'
+    gapRow.current = `ca-${id}`
+  }
   const section = SECTIONS.find((x) => x.ids.includes(view)),
     finance = section?.label === 'Tài chính'
   const buy = (from?: string) => setTask({ mode: 'in', product: (empty[0]?.p ?? book.products[0]).id, supplier: from })
@@ -468,7 +490,7 @@ export function App() {
                   ))}
                 </DropdownMenuRadioGroup>
                 <DropdownMenuSeparator />
-                <DropdownMenuLabel>Dữ liệu mẫu, chỉ lưu trên trình duyệt này</DropdownMenuLabel>
+                <DropdownMenuLabel>Dữ liệu mẫu, lưu trên trình duyệt này, ngày tự dời theo hôm nay</DropdownMenuLabel>
                 <DropdownMenuItem onSelect={() => change('Đã khôi phục dữ liệu mẫu', sampleBook())}>
                   Khôi phục dữ liệu mẫu
                 </DropdownMenuItem>
@@ -480,17 +502,52 @@ export function App() {
                   variant="ghost"
                   size="icon-sm"
                   className="tool max-[860px]:h-11 max-[860px]:w-9"
-                  aria-label={`Thông báo, ${fresh.length + empty.length + late.length} việc`}
+                  aria-label={`Thông báo, ${alerts} việc`}
                 >
                   <BellIcon size={17} />
-                  {fresh.length + empty.length + late.length > 0 && <i />}
+                  {alerts > 0 && <i />}
                 </Button>
               </DropdownMenuTrigger>
-              <DropdownMenuContent align="end">
+              <DropdownMenuContent
+                align="end"
+                onCloseAutoFocus={(e) => {
+                  const row = gapRow.current && document.getElementById(gapRow.current)
+                  gapRow.current = ''
+                  if (!row) return
+                  // Mặc định menu trả tiêu điểm về nút chuông, kéo trang lên đầu.
+                  e.preventDefault()
+                  row.focus({ preventScroll: true })
+                  row.scrollIntoView({ block: 'center' })
+                }}
+              >
                 {fresh.length > 0 && (
                   <DropdownMenuItem onSelect={() => showOrders('new')}>
                     {fresh.length} đơn chờ xác nhận
                   </DropdownMenuItem>
+                )}
+                {waiting > 0 && (
+                  <DropdownMenuItem onSelect={() => showOrders('short')}>{waiting} đơn thiếu hàng</DropdownMenuItem>
+                )}
+                {lost.length > 0 && (
+                  <>
+                    <DropdownMenuLabel>Nhân viên báo không tìm thấy hàng</DropdownMenuLabel>
+                    {lost.map((o) => (
+                      <DropdownMenuItem key={o.id} onSelect={() => open(o.id)}>
+                        Đơn {o.code}, {o.customer}
+                      </DropdownMenuItem>
+                    ))}
+                  </>
+                )}
+                {gaps.length > 0 && (
+                  <>
+                    <DropdownMenuLabel>Lệch két</DropdownMenuLabel>
+                    {gaps.map((s) => (
+                      <DropdownMenuItem key={s.id} onSelect={() => showGap(s.id)}>
+                        {s.name} {shortDate(s.date)}, {s.staff} {gapOf(book, s) < 0 ? 'thiếu' : 'dư'}{' '}
+                        {dong(Math.abs(gapOf(book, s)))}
+                      </DropdownMenuItem>
+                    ))}
+                  </>
                 )}
                 {empty.length > 0 && (
                   <>
@@ -512,9 +569,7 @@ export function App() {
                     ))}
                   </>
                 )}
-                {!fresh.length && !empty.length && !late.length && (
-                  <DropdownMenuLabel>Không có việc nào cần chú ý</DropdownMenuLabel>
-                )}
+                {!alerts && <DropdownMenuLabel>Không có việc nào cần chú ý</DropdownMenuLabel>}
               </DropdownMenuContent>
             </DropdownMenu>
             <RoleMenu role={role} book={book} onRole={pickRole} />
@@ -538,6 +593,7 @@ export function App() {
               onNewOrder={newOrder}
               onSell={newOrder}
               onMove={(product) => setStore({ kind: 'move', product })}
+              onStaff={() => pickRole(onDuty(book))}
               onReceive={(product) => setTask({ mode: 'in', product })}
             />
           )}
@@ -566,6 +622,7 @@ export function App() {
               onOpen={open}
               onStatus={(to) => advance([order.id], to)}
               onFound={() => save('Đã gỡ báo thiếu hàng', setMissing(book, order.id))}
+              onBuy={(product) => setTask({ mode: 'in', product })}
             />
           )}
           {view === 'kenh-ban' && (

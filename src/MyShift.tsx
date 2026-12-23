@@ -5,7 +5,7 @@ import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { Textarea } from '@/components/ui/textarea'
-import { LockKeyIcon } from '@phosphor-icons/react'
+import { LockKeyIcon, PackageIcon, SneakerIcon } from '@phosphor-icons/react'
 import { summary } from './Orders'
 import { MoneyField } from './Products'
 import { type Book, dayLabel, dong, offsetOf, shortDate } from './data'
@@ -61,16 +61,35 @@ export function OpenShift({
 }
 
 /** Mỗi lúc chỉ có một ca mở, nên người khác phải chờ chốt ca. */
-export const OthersShift = ({ shift }: { shift: Shift }) => (
-  <PageHead
-    title={[
-      [1, shift.staff],
-      [2, 'đang đứng ca'],
-      [4, 'từ'],
-      [3, shift.from],
-    ]}
-    note={`Khi ${shift.staff} chốt ca, bạn mở ca của mình rồi bán tại quầy.`}
-  />
+export const OthersShift = ({ shift, packing, onSwitch }: { shift: Shift; packing: number; onSwitch: () => void }) => (
+  <>
+    <PageHead
+      title={[
+        [1, shift.staff],
+        [2, 'đang đứng ca'],
+        [4, 'từ'],
+        [3, shift.from],
+      ]}
+      note={`Khi ${shift.staff} chốt ca, bạn mở ca của mình rồi bán tại quầy. Trong lúc chờ, bạn vẫn đóng gói và tra tồn kho được.`}
+    />
+    <div className="flex flex-wrap gap-2">
+      <Button size="lg" asChild>
+        <a href="#dong-goi">
+          <PackageIcon size={16} />
+          {packing ? `Đóng gói ${packing} đơn đủ hàng` : 'Mở Đóng gói'}
+        </a>
+      </Button>
+      <Button variant="secondary" size="lg" asChild>
+        <a href="#ton-kho">
+          <SneakerIcon size={16} />
+          Tra tồn kho
+        </a>
+      </Button>
+      <Button variant="ghost" size="lg" onClick={onSwitch}>
+        Xem với vai trò {shift.staff}
+      </Button>
+    </div>
+  </>
 )
 
 export function MyShift({ shift, book, onClose }: { shift: Shift; book: Book; onClose: () => void }) {

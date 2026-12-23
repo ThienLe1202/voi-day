@@ -60,7 +60,9 @@ export function DayBars({
     >
       {days.map((d, i) => (
         <div key={d.date} onPointerEnter={() => setAt(i)} data-on={(at ?? last) === i ? '' : undefined}>
-          <i style={{ height: `${Math.max(d.total ? 2 : 0, (d.total / max) * 100)}%` }} />
+          <div>
+            <i style={{ height: `${Math.max(d.total ? 2 : 0, (d.total / max) * 100)}%` }} />
+          </div>
           <span>{(last - i) % gap === 0 ? shortDate(d.date) : ''}</span>
         </div>
       ))}

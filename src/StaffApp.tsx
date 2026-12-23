@@ -252,7 +252,12 @@ export function StaffApp({ me, book, theme, onTheme, onRole, onSave }: Props) {
             </DropdownMenu>
             <RoleMenu role={me} book={book} onRole={(r) => leave(() => onRole(r))} />
           </div>
-          {!counter && (open ? <OthersShift shift={open} /> : start)}
+          {!counter &&
+            (open ? (
+              <OthersShift shift={open} packing={ready.length} onSwitch={() => leave(() => onRole(open.staff))} />
+            ) : (
+              start
+            ))}
           {view === 'quay' && mine && (
             <SellView
               book={book}

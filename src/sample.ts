@@ -847,6 +847,7 @@ export function sampleBook(): Book {
 
   const none = { at: '', auto: true, buffer: 0, fee: 0, pushed: {} }
   const empty: Book = {
+      day: dayAt(0),
       items,
       opening: 0,
       products,
@@ -889,7 +890,7 @@ export function sampleBook(): Book {
       }
     }),
   }))
-  let book: Book = setPlans({ ...empty, products: stocked })
+  let book: Book = setPlans({ ...empty, day: dayAt(0), products: stocked })
   book = autoSync({ ...book, opening: 118.4e6 - balance(book) })
   // TikTok Shop đang tắt tự đồng bộ nên hiện số tồn của hôm qua, vài phân loại hiện nhiều hơn số thật.
   book = push(book, 'TikTok Shop')

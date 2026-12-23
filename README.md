@@ -29,7 +29,7 @@ Shop bán nhiều kênh thường phải mở từng nơi để xem đơn, đế
 
 1. Mở **Kênh bán**: TikTok Shop đang lệch tồn, bấm Đồng bộ để sửa.
 2. Mở **Dự báo**, kéo một khoản chi sang ngày khác và xem quỹ thay đổi.
-3. Bấm avatar ở góc trên bên phải, chọn một nhân viên, rồi bán một đơn tại quầy.
+3. Bấm avatar ở góc trên bên phải, chọn nhân viên đang đứng ca, rồi bán một đơn tại quầy.
 
 Đổi vai không cần đăng nhập. Mọi thay đổi chỉ lưu trong trình duyệt của người xem.
 

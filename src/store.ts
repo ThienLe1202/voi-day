@@ -1,4 +1,4 @@
-import { type Book, dayAt, shortDate } from './data'
+import { type Book, dayAt, offsetOf } from './data'
 import { type Order, addItem, isSale, totalOf, uid } from './shop'
 
 /** Ca bán tại cửa hàng. Ca chưa có `to` là ca đang mở. `float` là tiền lẻ đầu ca, `kept` là tiền để lại cho ca sau. */
@@ -13,6 +13,7 @@ export type Shift = {
   counted?: number
   kept?: number
   note?: string
+  /** chủ shop đã xem phần lệch két của ca này */ seen?: boolean
   /** số bán chụp lại lúc chốt ca, khách hoàn hàng sau đó không làm đổi */ sold?: ShiftTotals
 }
 export type ShiftTotals = {
@@ -46,6 +47,12 @@ export function shiftStats(b: Book, s: Shift) {
 }
 /** Tiền đếm được trừ tiền trên sổ của một ca đã chốt. */
 export const gapOf = (b: Book, s: Shift) => (s.counted ?? 0) - shiftStats(b, s).expected
+/** Các ca lệch két trong 7 ngày qua mà chủ shop chưa xem. */
+export const newGaps = (b: Book) => b.shifts.filter((s) => s.to && !s.seen && offsetOf(s.date) > -7 && gapOf(b, s))
+export const seeGap = (b: Book, id: string): Book => ({
+  ...b,
+  shifts: b.shifts.map((s) => (s.id === id ? { ...s, seen: true } : s)),
+})
 const clock = () => new Date().toTimeString().slice(0, 5)
 export const shiftName = () => (new Date().getHours() < 15 ? 'Ca sáng' : 'Ca chiều')
 export const startShift = (b: Book, v: Pick<Shift, 'name' | 'staff' | 'float'>): Book => ({
@@ -63,7 +70,7 @@ export function closeShift(b: Book, id: string, v: { counted: number; kept: numb
   return diff
     ? addItem(next, {
         kind: diff > 0 ? 'in' : 'out',
-        name: `Lệch két ${s.name.toLowerCase()} ${shortDate(s.date)}`,
+        name: `Lệch két ${s.name.toLowerCase()}`,
         category: diff > 0 ? 'Thu khác' : 'Chi khác',
         amount: Math.abs(diff),
         date: dayAt(0),

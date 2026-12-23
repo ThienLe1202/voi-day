@@ -78,9 +78,10 @@ type Props = {
   onOpen: (id: string) => void
   onStatus: (to: Status) => void
   /** gỡ báo thiếu hàng của nhân viên */ onFound: () => void
+  onBuy: (product: string) => void
 }
 
-export function OrderPage({ order: o, book, item, from, onOpen, onStatus, onFound }: Props) {
+export function OrderPage({ order: o, book, item, from, onOpen, onStatus, onFound, onBuy }: Props) {
   const title = useRef<HTMLHeadingElement>(null)
   useEffect(() => title.current?.focus({ preventScroll: true }), [])
   const all = levels(book),
@@ -88,6 +89,22 @@ export function OrderPage({ order: o, book, item, from, onOpen, onStatus, onFoun
     short = shortOrders(book, all).get(o.id)
   const taken =
     short && Object.keys(short).every((id) => all[id].on >= countOf(o.lines.filter((l) => l.variant === id)))
+  // Món thiếu nào chưa đặt thì mở Nhập hàng cho món đó, đã đặt hết thì mở đơn nhập đang về.
+  const lacking = Object.keys(short ?? {}),
+    coming = (id: string) => book.purchases.find((p) => p.status === 'wait' && p.lines.some((l) => l.variant === id)),
+    unbought = lacking.find((id) => !coming(id)),
+    arriving = lacking.length > 0 && !unbought ? coming(lacking[0]) : undefined
+  const supply = unbought ? (
+    <Button size="sm" onClick={() => onBuy(findVariant(book, unbought).product.id)}>
+      Nhập hàng
+    </Button>
+  ) : (
+    arriving && (
+      <Button variant="secondary" size="sm" onClick={() => onOpen(arriving.id)}>
+        Xem đơn nhập {arriving.code}
+      </Button>
+    )
+  )
   const marks = timeline(book, o, short),
     store = o.channel === 'Cửa hàng',
     waiting = o.status === 'new' || o.status === 'pack',
@@ -139,16 +156,24 @@ export function OrderPage({ order: o, book, item, from, onOpen, onStatus, onFoun
                   .join('; ')}
                 .
               </p>
-              <Button variant="secondary" size="sm" onClick={onFound}>
-                Đã tìm thấy hàng
-              </Button>
+              <div className="flex flex-wrap gap-2">
+                <Button variant="secondary" size="sm" onClick={onFound}>
+                  Đã tìm thấy hàng
+                </Button>
+                {supply}
+              </div>
             </div>
           ) : (
             short && (
-              <p id="order-short" className="lack">
-                {taken ? 'Hàng trong kho đang giữ cho đơn đặt trước.' : 'Kho không đủ hàng.'} Nhập thêm rồi mới gửi được
-                đơn này.
-              </p>
+              <div id="order-short" className="lack flex flex-wrap items-center gap-x-4 gap-y-2">
+                <p>
+                  {taken ? 'Hàng trong kho đang giữ cho đơn đặt trước.' : 'Kho không đủ hàng.'}{' '}
+                  {arriving
+                    ? `Hàng đang về, hẹn giao ${shortDate(arriving.expected)}.`
+                    : 'Nhập thêm rồi mới gửi được đơn này.'}
+                </p>
+                {supply}
+              </div>
             )
           )}
           {isTracked(o) && <Track order={o} marks={marks} />}

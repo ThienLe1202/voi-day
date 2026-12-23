@@ -170,7 +170,7 @@ export function StoreView({ book, openId, onOpen, onSell, onTask }: Props) {
             const t = shiftStats(book, s),
               diff = (s.counted ?? 0) - t.expected
             return (
-              <TableRow key={s.id}>
+              <TableRow key={s.id} id={`ca-${s.id}`} tabIndex={-1} className="outline-none focus-visible:bg-muted">
                 <TableHead scope="row" className="h-auto py-3 whitespace-normal">
                   {s.name}
                   <div className="text-meta text-muted-foreground">{dayLabel(s.date)}</div>
@@ -180,8 +180,8 @@ export function StoreView({ book, openId, onOpen, onSell, onTask }: Props) {
                 </TableCell>
                 <TableCell className="wide num text-right">{t.count}</TableCell>
                 <TableCell className="wide money text-right">{millions(t.cash)}</TableCell>
-                <TableCell>
-                  <span title={s.note}>
+                <TableCell className="whitespace-normal">
+                  <span>
                     {diff ? (
                       <Badge variant={diff < 0 ? 'danger' : 'warning'}>
                         {diff < 0 ? 'Thiếu' : 'Dư'} {dong(Math.abs(diff))}
@@ -190,6 +190,11 @@ export function StoreView({ book, openId, onOpen, onSell, onTask }: Props) {
                       <Badge variant="success">Khớp</Badge>
                     )}
                   </span>
+                  {(diff !== 0 || s.note) && (
+                    <div className="mt-1 text-meta text-muted-foreground">
+                      {s.staff}: {s.note || 'chưa ghi lý do'}
+                    </div>
+                  )}
                 </TableCell>
                 <TableCell className="text-right">
                   <span className="money font-semibold">{millions(t.revenue)}</span>
