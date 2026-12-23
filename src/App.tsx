@@ -714,7 +714,6 @@ export function App() {
               onNewOrder={newOrder}
               onSell={sellNow}
               onMove={(product, variant) => setStore({ kind: 'move', product, variant })}
-              onStaff={() => pickRole(onDuty(book))}
               onReceive={(product) => setTask({ mode: 'in', product })}
             />
           )}

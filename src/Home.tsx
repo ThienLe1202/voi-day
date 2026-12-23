@@ -40,8 +40,6 @@ import {
   ShieldCheckIcon,
   ShieldWarningIcon,
   TableIcon,
-  UserSwitchIcon,
-  XIcon,
 } from '@phosphor-icons/react'
 import {
   type Book,
@@ -92,8 +90,6 @@ const CARDS = {
 }
 type CardId = keyof typeof CARDS
 const KEY = 'voi-day-home-3'
-/** Đã ẩn gợi ý xem bản nhân viên. */
-const TIP = 'voi-day-goi-y-vai-tro'
 const EXTRA: CardId[] = ['channels', 'out', 'in', 'months']
 const loadHidden = (): CardId[] => {
   try {
@@ -114,38 +110,11 @@ type Props = {
   onReceive: (product: string) => void
   onSell: () => void
   onMove: (product: string, variant: string) => void
-  /** đổi sang giao diện nhân viên */ onStaff: () => void
 }
 
-export function HomeView({
-  onStaff,
-  onSell,
-  onMove,
-  book,
-  onOpen,
-  onAdd,
-  onDebt,
-  onOrders,
-  onNewOrder,
-  onReceive,
-}: Props) {
+export function HomeView({ onSell, onMove, book, onOpen, onAdd, onDebt, onOrders, onNewOrder, onReceive }: Props) {
   const [hidden, setHidden] = useState(loadHidden)
   const [expanded, setExpanded] = useState(false)
-  const [tip, setTip] = useState(() => {
-    try {
-      return !localStorage.getItem(TIP)
-    } catch {
-      return true
-    }
-  })
-  useEffect(() => {
-    if (tip) return
-    try {
-      localStorage.setItem(TIP, '1')
-    } catch {
-      /* không lưu được thì lần sau gợi ý hiện lại */
-    }
-  }, [tip])
   useEffect(() => {
     try {
       localStorage.setItem(KEY, JSON.stringify(hidden))
@@ -245,26 +214,6 @@ export function HomeView({
           </ul>
         )}
       </section>
-      {tip && (
-        <div className="roletip">
-          <p>
-            <b>Vơi Đầy có hai giao diện.</b> Bạn đang xem bản của chủ shop.
-          </p>
-          <Button variant="soft" size="sm" onClick={onStaff}>
-            <UserSwitchIcon size={16} />
-            Xem bản nhân viên
-          </Button>
-          <Button
-            variant="ghost"
-            size="icon-sm"
-            className="text-muted-foreground"
-            aria-label="Ẩn gợi ý"
-            onClick={() => setTip(false)}
-          >
-            <XIcon size={14} />
-          </Button>
-        </div>
-      )}
       <h1>Chào Sân Nhà Sport</h1>
       <div className="quick">
         <Button size="pill" className="rounded-full" onClick={onNewOrder}>

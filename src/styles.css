@@ -1821,23 +1821,6 @@
     flex: none;
     gap: 4px;
   }
-  .roletip {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    margin-top: 24px;
-    padding: 10px 10px 10px 16px;
-    border: 1px solid var(--border);
-    border-radius: 12px;
-    font-size: 14px;
-    line-height: 20px;
-  }
-  .roletip p {
-    flex: 1;
-  }
-  .roletip b {
-    font-weight: 600;
-  }
   @media (max-width: 359px) {
     .topbar {
       gap: 0;
@@ -1869,20 +1852,6 @@
     }
     .lost .acts {
       flex-basis: 100%;
-    }
-    .roletip {
-      position: relative;
-      flex-wrap: wrap;
-      padding: 14px 16px;
-    }
-    .roletip p {
-      flex-basis: 100%;
-      padding-right: 32px;
-    }
-    .roletip > :last-child {
-      position: absolute;
-      top: 6px;
-      right: 6px;
     }
   }
   .sell,
