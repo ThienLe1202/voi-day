@@ -9,7 +9,7 @@ import { LockKeyIcon, PackageIcon, SneakerIcon } from '@phosphor-icons/react'
 import { summary } from './Orders'
 import { MoneyField } from './Products'
 import { type Book, dayLabel, dong, offsetOf, shortDate } from './data'
-import { PAY, countOf, isSale, totalOf } from './shop'
+import { countOf, isSale, payName, totalOf } from './shop'
 import { type Shift, gapOf, shiftName, shiftStats } from './store'
 import { PageHead, Stats } from './views'
 
@@ -146,7 +146,7 @@ export function MyShift({ shift, book, onClose }: { shift: Shift; book: Book; on
                     {s.more && <div className="text-meta text-muted-foreground">{s.more}</div>}
                   </TableCell>
                   <TableCell>
-                    <span className="text-muted-foreground">{o.pay && PAY[o.pay]}</span>
+                    <span className="text-muted-foreground">{payName(o)}</span>
                   </TableCell>
                   <TableCell className="money text-right font-semibold">{dong(totalOf(o.lines))}</TableCell>
                 </TableRow>

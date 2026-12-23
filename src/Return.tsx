@@ -4,7 +4,7 @@ import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog'
 import { Segmented, SegmentedItem } from '@/components/ui/segmented'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { type Book, dong } from './data'
-import { type Order, countOf, netOf, receiveBack, sendBack, setStatus, takeBack, totalOf } from './shop'
+import { type Order, cashIn, countOf, netOf, receiveBack, sendBack, setStatus, takeBack } from './shop'
 import { openShift, shiftStats } from './store'
 
 /** Việc cần hỏi lại: huỷ đơn, khách báo hoàn, shop nhận lại hàng hoàn, hoặc khách mang hàng tới cửa hàng trả. */
@@ -39,11 +39,11 @@ export function ReturnDialog({
   const reasons = ask === 'store' || o.status === 'done' ? REASONS.slice(1) : REASONS,
     [reason, setReason] = useState(reasons[0]),
     [broken, setBroken] = useState(o.reason === 'Hàng lỗi' ? 'yes' : 'no')
-  const total = totalOf(o.lines),
+  const total = cashIn(o),
     count = countOf(o.lines),
     paid = !!book.items.find((t) => t.id === o.itemId)?.done
   const shift = openShift(book),
-    cashPaid = ask === 'store' && o.pay === 'cash',
+    cashPaid = ask === 'store' && total > 0,
     till = shift ? shiftStats(book, shift).expected : 0,
     canCash = !!shift && till >= total
   const [by, setBy] = useState(canCash ? 'cash' : 'bank')
@@ -65,11 +65,15 @@ export function ReturnDialog({
         ),
       )
   }
+  const rest = o.deposit ? netOf(o) - o.deposit.amount : 0,
+    teamNote =
+      (o.deposit?.by === 'bank' ? ` Hoàn lại tiền cọc ${dong(o.deposit.amount)} bằng chuyển khoản.` : '') +
+      (rest ? (paid ? ` Hoàn phần đã thu sau ${dong(rest)}.` : ` Bỏ khoản còn phải thu ${dong(rest)}.`) : '')
   const note = {
     cancel: `${count} món đang giữ cho đơn này được trả lại để bán. Bấm nhầm thì mở lại đơn được.`,
     back: `Tồn kho chỉ tăng khi bạn nhận lại hàng. ${paid ? 'Tiền đã nhận được hoàn cho khách lúc đó.' : 'Khoản tiền chưa về được rút khỏi dự báo ngay.'}`,
     got: `${broken === 'yes' ? 'Hàng lỗi để riêng, không cộng lại vào kho.' : `${count} món được cộng lại vào kho.`}${paid ? ` Ghi khoản hoàn tiền ${dong(netOf(o))}.` : ''}`,
-    store: `${broken === 'yes' ? 'Hàng lỗi để riêng, không cộng lại vào cửa hàng.' : `${count} món được cộng lại vào cửa hàng.`}`,
+    store: `${broken === 'yes' ? 'Hàng lỗi để riêng, không cộng lại vào cửa hàng.' : `${count} món được cộng lại vào cửa hàng.`}${o.deposit ? teamNote : ''}`,
   }[ask]
   return (
     <Dialog open onOpenChange={(open) => !open && onClose()}>
@@ -115,7 +119,9 @@ export function ReturnDialog({
           )}
           {cashPaid && (
             <div className="field">
-              <span className="text-sm font-medium">Hoàn {dong(total)} bằng</span>
+              <span className="text-sm font-medium">
+                {o.deposit ? 'Hoàn tiền cọc' : 'Hoàn'} {dong(total)} bằng
+              </span>
               <Segmented value={by} onValueChange={setBy}>
                 <SegmentedItem value="cash" disabled={!canCash}>
                   Tiền mặt

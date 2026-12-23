@@ -23,6 +23,7 @@ import {
   type StockMove,
   type Supplier,
   TEAM,
+  minDeposit,
   WALK_IN,
   isOut,
   levels,
@@ -698,7 +699,9 @@ export function sampleBook(): Book {
         variant: variantOf(sku, name),
         qty,
         price: Math.round(PRODUCTS.find((p) => p.sku === sku)!.price * 0.9) * 1000,
-      }))
+      })),
+      total = totalOf(bought),
+      deposit = minDeposit(total)
     drafts.push({
       channel: 'Cửa hàng',
       customer,
@@ -711,16 +714,26 @@ export function sampleBook(): Book {
       status: 'done',
       lines: bought,
       pay: 'later',
+      deposit: { amount: deposit, by: 'bank', itemId: `${id}c` },
     })
     items.push({
       id,
       kind: 'in',
       name: customer,
       category: TEAM,
-      amount: totalOf(bought),
+      amount: total - deposit,
       date: dayAt(due),
       done: paid,
       pinned: customer === 'CLB chạy bộ Sông Hàn' && !paid,
+    })
+    items.push({
+      id: `${id}c`,
+      kind: 'in',
+      name: `Đặt cọc của ${customer}`,
+      category: TEAM,
+      amount: deposit,
+      date: dayAt(offset),
+      done: true,
     })
   }
   team(

@@ -12,13 +12,14 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { MagnifyingGlassIcon, MinusIcon, PlusIcon, XIcon } from '@phosphor-icons/react'
 import { DatePicker } from './DatePicker'
-import { Thumb } from './Products'
+import { MoneyField, Thumb } from './Products'
 import { ChannelIcon } from './Channels'
 import { depot, priceOn } from './channels'
 import { openShift } from './store'
 import { type Book, dayAt, dong, offsetOf, shortDate } from './data'
 import {
   CHANNELS,
+  DEPOSIT,
   NEXT,
   STATUS,
   type Channel,
@@ -29,6 +30,7 @@ import {
   findVariant,
   shortOrders,
   levels,
+  minDeposit,
   needs,
   PAY,
   type Pay,
@@ -333,7 +335,7 @@ export function OrdersView({ book, tab, setTab, channel, setChannel, openId, onO
 /** Đưa nút vừa hiện vào tầm nhìn và cho nhận phím ngay. */
 const stay = (button: HTMLButtonElement | null) => button?.focus()
 
-type Draft = Pick<Order, 'channel' | 'customer' | 'place' | 'lines' | 'due' | 'customerId' | 'pay'>
+type Draft = Pick<Order, 'channel' | 'customer' | 'place' | 'lines' | 'due' | 'customerId' | 'pay' | 'deposit'>
 
 export function OrderDialog({
   book,
@@ -353,6 +355,9 @@ export function OrderDialog({
   const [place, setPlace] = useState(who?.place ?? '')
   const [lines, setLines] = useState<Line[]>([])
   const [due, setDue] = useState(dayAt(14))
+  /** Để trống thì cọc đúng mức tối thiểu và tự đổi theo tổng đơn. */
+  const [typedDeposit, setTypedDeposit] = useState<number | null>(null)
+  const [depositBy, setDepositBy] = useState<'cash' | 'bank'>('bank')
   const [query, setQuery] = useState('')
   const [tried, setTried] = useState(false)
   /** Đang hỏi lại trước khi bỏ đơn nhập dở. */
@@ -396,6 +401,15 @@ export function OrderDialog({
           ? `Cửa hàng ${l.shop}, kho ${depot(l)}`
           : `Chỉ có ở kho, ${depot(l)}`
   }
+  const total = totalOf(lines),
+    least = minDeposit(total),
+    deposit = typedDeposit ?? least,
+    badDeposit =
+      bulk && deposit < least
+        ? `Cọc tối thiểu ${DEPOSIT}% là ${dong(least)}`
+        : bulk && deposit > total
+          ? `Cọc không quá tổng đơn ${dong(total)}`
+          : false
   const noName = (!shop || bulk) && !customer.trim()
   const started = lines.length > 0 || !!query.trim() || customer !== (who?.name ?? '') || place !== (who?.place ?? '')
   /** Bấm ra ngoài, Esc, nút đóng và Huỷ đều đi qua đây. Đơn đã nhập dở thì hỏi lại, còn trống thì đóng luôn. */
@@ -409,7 +423,7 @@ export function OrderDialog({
           onSubmit={(e) => {
             e.preventDefault()
             setTried(true)
-            if (lines.length && !over && !noName && !closed)
+            if (lines.length && !over && !noName && !closed && !badDeposit)
               onSave({
                 channel,
                 pay: shop ? pay : undefined,
@@ -417,7 +431,8 @@ export function OrderDialog({
                 customer: customer.trim() || WALK_IN,
                 place: shop ? 'Mua tại cửa hàng' : place.trim() || 'Chưa có địa chỉ',
                 lines,
-                due: bulk ? due : undefined,
+                due: bulk && deposit < total ? due : undefined,
+                deposit: bulk ? { amount: deposit, by: depositBy } : undefined,
               })
           }}
         >
@@ -491,18 +506,10 @@ export function OrderDialog({
                   >
                     {(Object.keys(PAY) as Pay[]).map((k) => (
                       <SegmentedItem key={k} value={k}>
-                        {PAY[k]}
+                        {k === 'later' ? 'Đặt cọc' : PAY[k]}
                       </SegmentedItem>
                     ))}
                   </Segmented>
-                </div>
-              )}
-              {bulk && (
-                <div className="field">
-                  <label className="text-sm font-medium" htmlFor="o-due">
-                    Hẹn trả tiền
-                  </label>
-                  <DatePicker id="o-due" value={due} onChange={setDue} />
                 </div>
               )}
             </div>
@@ -627,15 +634,48 @@ export function OrderDialog({
                 })}
               </ul>
             )}
-            <div className="flex items-baseline justify-between">
+            {bulk && lines.length > 0 && (
+              <div className="two">
+                <div className="field">
+                  <MoneyField
+                    id="o-deposit"
+                    label="Tiền đặt cọc"
+                    value={deposit}
+                    onChange={setTypedDeposit}
+                    error={tried && badDeposit}
+                  />
+                  {!(tried && badDeposit) && (
+                    <span className="text-meta text-muted-foreground">
+                      Tối thiểu {DEPOSIT}% là {dong(least)}
+                    </span>
+                  )}
+                </div>
+                {deposit < total && (
+                  <div className="field">
+                    <label className="text-sm font-medium" htmlFor="o-due">
+                      Hẹn trả phần còn lại
+                    </label>
+                    <DatePicker id="o-due" value={due} onChange={setDue} />
+                  </div>
+                )}
+                <div className="field" style={{ gridColumn: '1 / -1' }}>
+                  <span className="text-sm font-medium">Nhận cọc bằng</span>
+                  <Segmented value={depositBy} onValueChange={(v) => setDepositBy(v as 'cash' | 'bank')}>
+                    <SegmentedItem value="cash">Tiền mặt</SegmentedItem>
+                    <SegmentedItem value="bank">Chuyển khoản</SegmentedItem>
+                  </Segmented>
+                </div>
+              </div>
+            )}
+            <div className="flex items-baseline justify-between gap-3">
               <span className="text-meta text-muted-foreground">
                 {bulk
-                  ? 'Đội nhóm giảm 10%. Tiền vào Công nợ.'
+                  ? `Đội nhóm giảm 10%.${total > deposit ? ` Còn phải thu ${dong(total - deposit)}.` : ''}`
                   : shop
                     ? `Thu tiền và trừ kho ngay${shift ? `, ghi vào ${shift.name.toLowerCase()}` : ''}.`
                     : 'Giữ hàng ngay, trừ kho khi giao cho vận chuyển.'}
               </span>
-              <span className="money text-figure">{dong(totalOf(lines))}</span>
+              <span className="money text-figure">{dong(total)}</span>
             </div>
             {closed && (
               <p className="text-meta text-danger">Chưa mở ca. Mở ca ở trang Cửa hàng rồi mới bán tại quầy được.</p>
@@ -658,7 +698,7 @@ export function OrderDialog({
                   Huỷ
                 </Button>
                 <Button size="lg" type="submit" disabled={closed}>
-                  {shop && !bulk ? 'Thu tiền' : 'Tạo đơn'}
+                  {bulk ? 'Nhận cọc và tạo đơn' : shop ? 'Thu tiền' : 'Tạo đơn'}
                 </Button>
               </div>
             )}

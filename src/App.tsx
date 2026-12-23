@@ -738,7 +738,7 @@ export function App() {
             )
           }
           onPin={() => setBook(update(opened.id, { pinned: !opened.pinned }))}
-          orders={book.orders.filter((o) => o.itemId === opened.id)}
+          orders={book.orders.filter((o) => o.itemId === opened.id || o.deposit?.itemId === opened.id)}
           plan={plan}
           purchase={book.purchases.find((o) => o.itemId === opened.id || o.owedId === opened.id)}
           onOpen={open}
@@ -827,7 +827,14 @@ export function App() {
           onClose={() => setOrdering(false)}
           onSave={(v) => {
             const r = createOrder(book, v)
-            save(v.pay && v.pay !== 'later' ? `Đã thu tiền đơn ${r.order.code}` : `Đã tạo đơn ${r.order.code}`, r.book)
+            save(
+              v.deposit
+                ? `Đã nhận cọc đơn ${r.order.code}`
+                : v.pay
+                  ? `Đã thu tiền đơn ${r.order.code}`
+                  : `Đã tạo đơn ${r.order.code}`,
+              r.book,
+            )
             showOrder(r.order.code)
           }}
         />

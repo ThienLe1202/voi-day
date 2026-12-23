@@ -59,7 +59,7 @@ export function SwapView({
         : blocked.channel !== 'Cửa hàng'
           ? `bán qua ${blocked.channel}, chủ shop xử lý hoàn hàng`
           : blocked.pay === 'later'
-            ? 'là đơn đội nhóm trả sau, chủ shop xử lý'
+            ? 'là đơn đội nhóm đặt cọc, chủ shop xử lý'
             : 'đã quá 30 ngày')
   const choose = (o: Order) => {
     setId(o.id)

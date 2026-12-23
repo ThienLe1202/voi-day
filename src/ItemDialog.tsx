@@ -165,8 +165,8 @@ export function AddDialog({ kind, onClose, onSave }: { kind: Kind; onClose: () =
   )
 }
 
-const reminder = (t: Item) =>
-  `Chào ${t.name}, Sân Nhà Sport xin nhắc khoản ${dong(t.amount)} hẹn ngày ${shortDate(t.date)}. Mình cho shop xin ngày chuyển khoản dự kiến nhé. Cảm ơn bạn!`
+const reminder = (t: Item, deposit?: number) =>
+  `Chào ${t.name}, Sân Nhà Sport xin nhắc ${deposit ? `phần còn lại ${dong(t.amount)} (đã đặt cọc ${dong(deposit)})` : `khoản ${dong(t.amount)}`} hẹn ngày ${shortDate(t.date)}. Mình cho shop xin ngày chuyển khoản dự kiến nhé. Cảm ơn bạn!`
 
 type PanelProps = Required<Omit<FormProps, 'item' | 'initialKind'>> & {
   item: Item
@@ -193,7 +193,8 @@ export function ItemPanel({
   onOpen,
   plan,
 }: PanelProps) {
-  const [text, setText] = useState(() => reminder(item))
+  const deposit = item.done ? undefined : orders.find((x) => x.itemId === item.id)?.deposit?.amount
+  const [text, setText] = useState(() => reminder(item, deposit))
   const o = offsetOf(item.date),
     late = !item.done && o < 0
   const status = item.done
@@ -223,6 +224,7 @@ export function ItemPanel({
       </div>
       <div className="mt-2 mb-6">
         <Badge variant={late ? 'danger' : 'default'}>{status}</Badge>
+        {deposit && <p className="mt-2 text-meta text-muted-foreground">Khách đã đặt cọc {dong(deposit)}.</p>}
       </div>
       {!item.done && (
         <Button size="lg" className="w-full" onClick={onDone}>

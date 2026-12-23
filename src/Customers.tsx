@@ -84,15 +84,15 @@ export function CustomersView({
         ]}
         note={
           late.length
-            ? `${late.length} đội nhóm đang nợ quá hạn ${millions(late.reduce((t, s) => t + s.late, 0))}.`
-            : 'Không có đội nhóm nào nợ quá hạn.'
+            ? `${late.length} đội nhóm quá hẹn trả ${millions(late.reduce((t, s) => t + s.late, 0))}.`
+            : 'Không có đội nhóm nào quá hẹn trả.'
         }
       />
       <Stats
         items={[
           ['Khách trong danh sách', String(all.length)],
           ['Mỗi khách lẻ đã mua', millions(retail.length ? spent / retail.length : 0)],
-          ['Đội nhóm đang nợ', millions(debt), late.length > 0],
+          ['Đội nhóm còn phải trả', millions(debt), late.length > 0],
         ]}
       />
       <div className="filters">
@@ -152,7 +152,7 @@ export function CustomersView({
               <TableHead>Nhóm</TableHead>
               <TableHead className="wide text-right">Số đơn</TableHead>
               <TableHead className="wide">Mua gần nhất</TableHead>
-              <TableHead className="wide text-right">Đang nợ</TableHead>
+              <TableHead className="wide text-right">Còn phải trả</TableHead>
               <TableHead className="text-right">Đã mua</TableHead>
             </TableRow>
           </TableHeader>
@@ -272,7 +272,7 @@ export function CustomerPanel({ customer: c, book, onClose, onOpen, onEdit, onOr
       </dl>
       {debts.length > 0 && (
         <>
-          <div className="mt-6 mb-1 text-label">Đang nợ</div>
+          <div className="mt-6 mb-1 text-label">Còn phải trả</div>
           <ul className="lines">
             {debts.map((t) => {
               const late = -offsetOf(t.date)

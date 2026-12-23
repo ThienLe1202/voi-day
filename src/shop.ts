@@ -47,7 +47,9 @@ export type Order = {
   /** trạng thái ngay trước khi hoàn, để mở lại đơn */ was?: 'ship' | 'done'
   /** đơn trả tiền mặt nhưng hoàn bằng chuyển khoản */ refundBy?: 'bank'
   /** khoản hoàn tiền đã ghi vào sổ */ refundItem?: string
+  /** tiền khách đội nhóm đặt cọc lúc lấy hàng, phần còn lại nằm ở khoản `itemId` */ deposit?: Deposit
 }
+export type Deposit = { amount: number; by: 'cash' | 'bank'; itemId?: string }
 /** Số không tìm thấy của một phân loại. `code` là đơn được báo lần gần nhất, `off` là các sàn chủ shop đã tắt phân loại này. */
 export type Lost = { qty: number; code: string; off: string[] }
 export type Pay = 'cash' | 'bank' | 'later'
@@ -89,6 +91,10 @@ export type Channel = (typeof CHANNELS)[number]
 export const PAY: Record<Pay, string> = { cash: 'Tiền mặt', bank: 'Chuyển khoản', later: 'Trả sau' }
 /** Khoản phải thu của câu lạc bộ, công ty mua số lượng. */
 export const TEAM = 'Đội nhóm'
+/** Đơn đội nhóm phải đặt cọc ít nhất chừng này phần trăm giá trị đơn. */
+export const DEPOSIT = 35
+export const minDeposit = (total: number) => Math.min(total, Math.ceil((total * DEPOSIT) / 100 / 1000) * 1000)
+export const payName = (o: Order) => (o.deposit ? 'Đặt cọc' : o.pay && PAY[o.pay])
 export const unitOf = (g: Group) => (g === 'Giày' ? 'đôi' : 'cái')
 export const STATUS: Record<
   Status,
@@ -307,6 +313,33 @@ function bookMoney(b: Book, o: Order): Book {
       { itemId: id },
     )
   }
+  if (o.deposit) {
+    const rest = amount - o.deposit.amount,
+      paid = uid('c')
+    const next = addItem(
+      b,
+      {
+        kind: 'in',
+        name: `Đặt cọc đơn ${o.code}, ${o.customer}`,
+        category: TEAM,
+        amount: o.deposit.amount,
+        date: dayAt(0),
+        done: true,
+      },
+      paid,
+    )
+    return patchOrder(
+      rest > 0
+        ? addItem(
+            next,
+            { kind: 'in', name: o.customer, category: TEAM, amount: rest, date: o.due ?? dayAt(14), done: false },
+            id,
+          )
+        : next,
+      o.id,
+      { itemId: rest > 0 ? id : paid, deposit: { ...o.deposit, itemId: paid } },
+    )
+  }
   const item =
     o.pay === 'later'
       ? { name: o.customer, category: TEAM, date: o.due ?? dayAt(14), done: false }
@@ -317,21 +350,33 @@ function bookMoney(b: Book, o: Order): Book {
 /** Rút tiền của đơn khỏi sổ: chưa nhận thì trừ khoản chờ, đã nhận rồi thì ghi một khoản hoàn tiền. */
 function unbookMoney(b: Book, o: Order): Book {
   const item = b.items.find((t) => t.id === o.itemId),
-    amount = netOf(o)
-  if (!item) return b
-  if (item.done) {
+    net = netOf(o),
+    deposit = o.deposit?.amount ?? 0
+  const amount = item?.done ? net : deposit,
+    left = item && !item.done ? item.amount - (net - deposit) : 0
+  const next =
+    item && !item.done
+      ? {
+          ...b,
+          items:
+            left > 0
+              ? b.items.map((t) => (t.id === item.id ? { ...t, amount: left } : t))
+              : b.items.filter((t) => t.id !== item.id),
+        }
+      : b
+  if (amount) {
     const refundItem = uid('u')
     return patchOrder(
       addItem(
-        b,
+        next,
         {
           kind: 'out',
-          name: `Hoàn tiền đơn ${o.code}`,
+          name: `${item?.done ? 'Hoàn tiền' : 'Hoàn cọc'} đơn ${o.code}`,
           category: 'Chi khác',
           amount,
           date: dayAt(0),
           done: true,
-          refund: item.category,
+          refund: item?.category ?? TEAM,
         },
         refundItem,
       ),
@@ -339,14 +384,7 @@ function unbookMoney(b: Book, o: Order): Book {
       { refundItem },
     )
   }
-  const left = item.amount - amount
-  return {
-    ...b,
-    items:
-      left > 0
-        ? b.items.map((t) => (t.id === item.id ? { ...t, amount: left } : t))
-        : b.items.filter((t) => t.id !== item.id),
-  }
+  return next
 }
 
 /** Chỗ xuất hàng thiếu thì lấy thêm từ chỗ còn lại: đơn online lấy ở cửa hàng, khách tại quầy lấy từ kho. */
@@ -372,10 +410,13 @@ export const transfer = (b: Book, qty: Record<string, number>, note: string): Bo
   ],
 })
 
+/** Tiền mặt của đơn đã vào két: cả đơn trả tiền mặt, hoặc chỉ phần cọc. */
+export const cashIn = (o: Order) =>
+  o.pay === 'cash' ? totalOf(o.lines) : o.deposit?.by === 'cash' ? o.deposit.amount : 0
 /** Đổi trạng thái đơn. Tồn kho tự đổi theo vì được tính từ đơn; tiền được ghi khi hàng rời kho. */
 export function setStatus(b: Book, id: string, to: Status): Book {
   const o = b.orders.find((x) => x.id === id)!
-  const shift = to === 'return' && o.pay === 'cash' && o.refundBy !== 'bank' ? openShift(b)?.id : undefined
+  const shift = to === 'return' && cashIn(o) && o.refundBy !== 'bank' ? openShift(b)?.id : undefined
   const next = patchOrder(!isOut(o.status) && isOut(to) ? bring(b, o) : b, id, {
     status: to,
     ...(to === 'pack' && { confirmed: dayAt(0) }),
@@ -391,7 +432,7 @@ export function setStatus(b: Book, id: string, to: Status): Book {
 const nextCode = (b: Book) => `VD${Math.max(1000, ...b.orders.map((o) => Number(o.code.slice(2)))) + 1}`
 export function createOrder(
   b: Book,
-  v: Pick<Order, 'channel' | 'customer' | 'place' | 'lines' | 'due' | 'customerId' | 'pay'>,
+  v: Pick<Order, 'channel' | 'customer' | 'place' | 'lines' | 'due' | 'customerId' | 'pay' | 'deposit'>,
 ): { book: Book; order: Order } {
   const code = nextCode(b)
   // Khách mới thì lưu luôn vào danh sách khách hàng.

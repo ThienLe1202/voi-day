@@ -1,5 +1,5 @@
 import { type Book, dayAt, offsetOf } from './data'
-import { type Order, addItem, isSale, totalOf, uid } from './shop'
+import { type Order, addItem, cashIn, isSale, totalOf, uid } from './shop'
 
 /** Ca bán tại cửa hàng. Ca chưa có `to` là ca đang mở. `float` là tiền lẻ đầu ca, `kept` là tiền để lại cho ca sau. */
 export type Shift = {
@@ -31,17 +31,18 @@ export const openShift = (b: Book) => b.shifts.find((s) => !s.to)
 export function shiftTotals(all: Order[], id: string): ShiftTotals {
   const orders = all.filter((o) => o.shiftId === id && isSale(o)),
     total = (list: Order[]) => list.reduce((n, o) => n + totalOf(o.lines), 0),
-    by = (pay: string) => orders.filter((o) => o.pay === pay)
+    cash = (list: Order[]) => list.reduce((n, o) => n + cashIn(o), 0),
+    by = (pay: string) => orders.filter((o) => o.pay === pay),
+    bankDeposit = orders.reduce((n, o) => n + (o.deposit?.by === 'bank' ? o.deposit.amount : 0), 0),
+    deposits = orders.reduce((n, o) => n + (o.deposit?.amount ?? 0), 0)
   return {
     count: orders.length,
-    cashCount: by('cash').length,
-    cash: total(by('cash')),
-    bank: total(by('bank')),
-    later: total(by('later')),
-    stay: total(
-      all.filter((o) => o.shiftId === id && o.pay === 'cash' && o.refundBy === 'bank' && o.status === 'return'),
-    ),
-    refund: total(all.filter((o) => o.refundShift === id && o.status === 'return')),
+    cashCount: orders.filter(cashIn).length,
+    cash: cash(orders),
+    bank: total(by('bank')) + bankDeposit,
+    later: total(by('later')) - deposits,
+    stay: cash(all.filter((o) => o.shiftId === id && o.refundBy === 'bank' && o.status === 'return')),
+    refund: cash(all.filter((o) => o.refundShift === id && o.status === 'return')),
   }
 }
 /** Tiền trong két đúng ra phải có, tính từ tiền lẻ đầu ca và các đơn trả tiền mặt. */

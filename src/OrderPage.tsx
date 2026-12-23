@@ -288,8 +288,17 @@ export function OrderPage({ order: o, book, item, from, onOpen, onStatus, onFoun
               <h2 className="text-subhead">Thanh toán</h2>
               {o.pay && (
                 <p>
-                  {PAY[o.pay]}
-                  {o.due && isSale(o) && !item?.done && `, hẹn trả ngày ${shortDate(item?.date ?? o.due)}`}
+                  {o.deposit ? `Đặt cọc ${dong(o.deposit.amount)} bằng ${PAY[o.deposit.by].toLowerCase()}` : PAY[o.pay]}
+                  {o.due &&
+                    !o.deposit &&
+                    isSale(o) &&
+                    !item?.done &&
+                    `, hẹn trả ngày ${shortDate(item?.date ?? o.due)}`}
+                </p>
+              )}
+              {o.deposit && isSale(o) && item && !item.done && (
+                <p className="soft">
+                  Còn phải thu {dong(item.amount)}, hẹn trả ngày {shortDate(item.date)}
                 </p>
               )}
               {money && !(o.due && !item?.done) && <p className={o.pay ? 'soft' : ''}>{money}</p>}

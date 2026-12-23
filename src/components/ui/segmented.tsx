@@ -28,7 +28,7 @@ function SegmentedItem({ className, ...props }: React.ComponentProps<typeof Togg
   return (
     <ToggleGroupItem
       className={cn(
-        'h-full flex-auto px-2 text-sm font-medium text-muted-foreground hover:bg-transparent hover:text-foreground data-[state=on]:bg-selected data-[state=on]:font-semibold data-[state=on]:text-foreground data-[state=on]:shadow-sm',
+        'h-full flex-auto px-2 max-[350px]:px-1 text-sm font-medium text-muted-foreground hover:bg-transparent hover:text-foreground data-[state=on]:bg-selected data-[state=on]:font-semibold data-[state=on]:text-foreground data-[state=on]:shadow-sm',
         className,
       )}
       {...props}
