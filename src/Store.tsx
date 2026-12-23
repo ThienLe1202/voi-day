@@ -7,9 +7,9 @@ import { Input } from '@/components/ui/input'
 import { Segmented, SegmentedItem } from '@/components/ui/segmented'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
-import { Textarea } from '@/components/ui/textarea'
-import { ArrowsLeftRightIcon, CashRegisterIcon, LockKeyIcon } from '@phosphor-icons/react'
+import { ArrowsLeftRightIcon, CashRegisterIcon, UserSwitchIcon } from '@phosphor-icons/react'
 import { Actions, MoneyField, Thumb } from './Products'
+import { useChanged, useLeave } from './Leave'
 import { depot, measure } from './channels'
 import { type Book, dayLabel, dong, millions, offsetOf, shortDate } from './data'
 import { levels, sumLevels, toBring } from './shop'
@@ -17,18 +17,17 @@ import { STAFF, type Shift, openShift, shiftName, shiftStats } from './store'
 import { PageHead, Row, Stats } from './views'
 
 export type StoreTask =
-  | { kind: 'open' }
-  | { kind: 'close' }
-  | { kind: 'move'; product: string; /** phân loại được gợi ý mang ra */ variant?: string }
+  { kind: 'open' } | { kind: 'move'; product: string; /** phân loại được gợi ý mang ra */ variant?: string }
 type Props = {
   book: Book
   openId: string | null
   onOpen: (id: string) => void
   onSell: () => void
+  /** mở màn Ca của tôi của người đang đứng ca */ onStaff: () => void
   onTask: (t: StoreTask) => void
 }
 
-export function StoreView({ book, openId, onOpen, onSell, onTask }: Props) {
+export function StoreView({ book, openId, onOpen, onSell, onStaff, onTask }: Props) {
   const [shown, setShown] = useState(6)
   const all = levels(book),
     shift = openShift(book),
@@ -141,9 +140,9 @@ export function StoreView({ book, openId, onOpen, onSell, onTask }: Props) {
                   <CashRegisterIcon size={16} />
                   Bán tại quầy
                 </Button>
-                <Button variant="secondary" size="lg" onClick={() => onTask({ kind: 'close' })}>
-                  <LockKeyIcon size={16} />
-                  Chốt ca
+                <Button variant="secondary" size="lg" onClick={onStaff}>
+                  <UserSwitchIcon size={16} />
+                  Xem ca của {shift.staff}
                 </Button>
               </>
             ) : (
@@ -152,6 +151,11 @@ export function StoreView({ book, openId, onOpen, onSell, onTask }: Props) {
               </Button>
             )}
           </div>
+          {shift && (
+            <p className="mt-3 text-meta text-muted-foreground">
+              {shift.staff} đếm tiền trong két rồi chốt ca ở bản nhân viên.
+            </p>
+          )}
         </section>
         <section>
           <h2 className="text-heading">Cần mang ra cửa hàng</h2>
@@ -302,108 +306,48 @@ export function StoreView({ book, openId, onOpen, onSell, onTask }: Props) {
 
 export function ShiftDialog({
   book,
-  closing,
   onClose,
   onStart,
-  onFinish,
 }: {
   book: Book
-  closing?: Shift
   onClose: () => void
   onStart: (v: Pick<Shift, 'name' | 'staff' | 'float'>) => void
-  onFinish: (v: { counted: number; kept: number; note: string }) => void
 }) {
-  const last = book.shifts.find((s) => s.to),
-    right = closing ? shiftStats(book, closing).expected : 0
+  const last = book.shifts.find((s) => s.to)
   const [staff, setStaff] = useState(STAFF[(STAFF.indexOf(last?.staff ?? '') + 1) % STAFF.length])
-  const [money, setMoney] = useState(closing ? 0 : (last?.kept ?? 1e6))
-  const [kept, setKept] = useState(Math.min(1e6, right))
-  const [note, setNote] = useState('')
-  const [tried, setTried] = useState(false)
-  const diff = money - right,
-    tooMuch = kept > money
+  const [money, setMoney] = useState(last?.kept ?? 1e6)
+  const guard = useLeave(useChanged(money), onClose)
   return (
-    <Dialog open onOpenChange={(o) => !o && onClose()}>
+    <Dialog open onOpenChange={(o) => !o && guard.leave()}>
       <DialogContent className="sm:max-w-[440px]" aria-describedby={undefined}>
-        <DialogTitle className="text-heading">
-          {closing ? `Chốt ${closing.name.toLowerCase()}` : `Mở ${shiftName().toLowerCase()}`}
-        </DialogTitle>
+        <DialogTitle className="text-heading">Mở {shiftName().toLowerCase()}</DialogTitle>
         <form
           noValidate
           onSubmit={(e) => {
             e.preventDefault()
-            setTried(true)
-            if (!closing) onStart({ name: shiftName(), staff, float: money })
-            else if (money && !tooMuch) onFinish({ counted: money, kept, note: note.trim() })
+            onStart({ name: shiftName(), staff, float: money })
           }}
         >
           <div className="flex flex-col gap-4">
-            {closing ? (
-              <>
-                <div className="flex items-baseline justify-between">
-                  <span className="text-meta text-muted-foreground">Két phải có</span>
-                  <span className="money text-figure">{dong(right)}</span>
-                </div>
-                <MoneyField
-                  id="q-count"
-                  label="Tiền đếm được trong két"
-                  value={money}
-                  onChange={setMoney}
-                  error={tried && !money && 'Đếm tiền trong két rồi nhập vào đây'}
-                />
-                {money > 0 && (
-                  <span className={cn('text-meta', diff ? 'text-danger' : 'text-muted-foreground')}>
-                    {diff
-                      ? `${diff < 0 ? 'Thiếu' : 'Dư'} ${dong(Math.abs(diff))} so với sổ. Khoản lệch được ghi vào Giao dịch.`
-                      : 'Khớp với sổ.'}
-                  </span>
-                )}
-                <MoneyField
-                  id="q-keep"
-                  label="Để lại cho ca sau"
-                  value={kept}
-                  onChange={setKept}
-                  error={tried && tooMuch && 'Nhiều hơn số tiền đếm được'}
-                />
-                <div className="field">
-                  <label className="text-sm font-medium" htmlFor="q-note">
-                    Ghi chú
-                  </label>
-                  <Textarea
-                    id="q-note"
-                    rows={2}
-                    maxLength={200}
-                    value={note}
-                    onChange={(e) => setNote(e.target.value)}
-                  />
-                </div>
-                {money > 0 && !tooMuch && (
-                  <span className="text-meta text-muted-foreground">Mang nộp {dong(money - kept)}.</span>
-                )}
-              </>
-            ) : (
-              <>
-                <div className="field">
-                  <label className="text-sm font-medium" htmlFor="q-staff">
-                    Người đứng ca
-                  </label>
-                  <Select value={staff} onValueChange={setStaff}>
-                    <SelectTrigger className="w-full" id="q-staff">
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {STAFF.map((x) => (
-                        <SelectItem key={x} value={x}>
-                          {x}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                </div>
-                <MoneyField id="q-float" label="Tiền lẻ đầu ca" value={money} onChange={setMoney} />
-              </>
-            )}
-            <Actions onClose={onClose} label={closing ? 'Chốt ca' : 'Mở ca'} />
+            <div className="field">
+              <label className="text-sm font-medium" htmlFor="q-staff">
+                Người đứng ca
+              </label>
+              <Select value={staff} onValueChange={setStaff}>
+                <SelectTrigger className="w-full" id="q-staff">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {STAFF.map((x) => (
+                    <SelectItem key={x} value={x}>
+                      {x}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+            <MoneyField id="q-float" label="Tiền lẻ đầu ca" value={money} onChange={setMoney} />
+            <Actions guard={guard} label="Mở ca" />
           </div>
         </form>
       </DialogContent>
@@ -411,7 +355,6 @@ export function ShiftDialog({
   )
 }
 
-/** Chuyển hàng giữa kho và cửa hàng. Tổng tồn không đổi. */
 export function TransferDialog({
   book,
   product,
@@ -441,8 +384,9 @@ export function TransferDialog({
       .filter(([, n]) => n),
     over = list.some(([v, n]) => n > room(v)),
     count = list.reduce((s, [, n]) => s + n, 0)
+  const guard = useLeave(useChanged(list), onClose)
   return (
-    <Dialog open onOpenChange={(o) => !o && onClose()}>
+    <Dialog open onOpenChange={(o) => !o && guard.leave()}>
       <DialogContent className="sm:max-w-[480px]" aria-describedby={undefined}>
         <DialogTitle className="text-heading">Chuyển hàng</DialogTitle>
         <form
@@ -527,7 +471,7 @@ export function TransferDialog({
                     ? 'Điền sẵn theo số bán tại quầy 7 ngày qua, ít nhất 1 món. Bạn sửa được.'
                     : 'Tổng tồn không đổi, chỉ đổi chỗ để hàng.'}
             </span>
-            <Actions onClose={onClose} label={count ? `Chuyển ${count} món` : 'Chuyển'} />
+            <Actions guard={guard} label={count ? `Chuyển ${count} món` : 'Chuyển'} />
           </div>
         </form>
       </DialogContent>

@@ -9,9 +9,10 @@ import { InputGroup, InputGroupAddon, InputGroupInput } from '@/components/ui/in
 import { Segmented, SegmentedItem } from '@/components/ui/segmented'
 import { Select, SelectContent, SelectItem, SelectSeparator, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
-import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { MagnifyingGlassIcon, MinusIcon, PlusIcon, XIcon } from '@phosphor-icons/react'
 import { DatePicker } from './DatePicker'
+import { LeaveBar, useLeave } from './Leave'
 import { MoneyField, Thumb } from './Products'
 import { ChannelIcon } from './Channels'
 import { depot, priceOn } from './channels'
@@ -139,6 +140,7 @@ export function OrdersView({ book, tab, setTab, channel, setChannel, openId, onO
         }
       />
       <Tabs
+        className="gap-0"
         value={tab}
         onValueChange={(v) => {
           setTab(v as OrderTab)
@@ -153,212 +155,218 @@ export function OrdersView({ book, tab, setTab, channel, setChannel, openId, onO
             </TabsTrigger>
           ))}
         </TabsList>
-      </Tabs>
-      <div className="filters">
-        <InputGroup>
-          <InputGroupInput
-            type="search"
-            placeholder="Tìm mã đơn, khách, sản phẩm"
-            aria-label="Tìm đơn hàng"
-            value={query}
-            onChange={(e) => {
-              setQuery(e.target.value)
-              reset()
-            }}
-          />
-          <InputGroupAddon>
-            <MagnifyingGlassIcon size={16} />
-          </InputGroupAddon>
-        </InputGroup>
-        <Select
-          value={period}
-          onValueChange={(v) => {
-            setPeriod(v)
-            reset()
-          }}
-        >
-          <SelectTrigger variant={period === 'all' ? 'default' : 'soft'} aria-label="Khoảng ngày">
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            {['all', '7', '14', '30'].map((k) => (
-              <SelectItem key={k} value={k}>
-                {PERIODS[k]}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-        <Select
-          value={channel}
-          onValueChange={(v) => {
-            setChannel(v)
-            reset()
-          }}
-        >
-          <SelectTrigger variant={channel === 'all' ? 'default' : 'soft'} aria-label="Kênh bán">
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="all">Mọi kênh</SelectItem>
-            <SelectSeparator />
-            {CHANNELS.map((c) => (
-              <SelectItem key={c} value={c}>
-                {c}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-        {filtered && (
-          <Button
-            variant="ghost"
-            size="lg"
-            className="mx-1 text-muted-foreground"
-            onClick={() => {
-              setQuery('')
-              setChannel('all')
-              setPeriod('all')
-              reset()
-            }}
-          >
-            <XIcon size={16} />
-            Xoá lọc
-          </Button>
-        )}
-      </div>
-      {next && free.length > 0 && (
-        <div className="bulk flex items-center gap-3 flex-wrap">
-          <label className="text-sm">
-            <div className="flex items-center gap-2">
-              <Checkbox
-                checked={chosen.length === free.length ? true : chosen.length ? 'indeterminate' : false}
-                onCheckedChange={(on) => setPicked(on ? free.map((o) => o.id) : [])}
+        <TabsContent value={tab} className="min-w-0">
+          <div className="filters">
+            <InputGroup>
+              <InputGroupInput
+                type="search"
+                placeholder="Tìm mã đơn, khách, sản phẩm"
+                aria-label="Tìm đơn hàng"
+                value={query}
+                onChange={(e) => {
+                  setQuery(e.target.value)
+                  reset()
+                }}
               />
-              {chosen.length ? `Đã chọn ${chosen.length} đơn` : 'Chọn tất cả'}
+              <InputGroupAddon>
+                <MagnifyingGlassIcon size={16} />
+              </InputGroupAddon>
+            </InputGroup>
+            <Select
+              value={period}
+              onValueChange={(v) => {
+                setPeriod(v)
+                reset()
+              }}
+            >
+              <SelectTrigger variant={period === 'all' ? 'default' : 'soft'} aria-label="Khoảng ngày">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {['all', '7', '14', '30'].map((k) => (
+                  <SelectItem key={k} value={k}>
+                    {PERIODS[k]}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            <Select
+              value={channel}
+              onValueChange={(v) => {
+                setChannel(v)
+                reset()
+              }}
+            >
+              <SelectTrigger variant={channel === 'all' ? 'default' : 'soft'} aria-label="Kênh bán">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">Mọi kênh</SelectItem>
+                <SelectSeparator />
+                {CHANNELS.map((c) => (
+                  <SelectItem key={c} value={c}>
+                    {c}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            {filtered && (
+              <Button
+                variant="ghost"
+                size="lg"
+                className="mx-1 text-muted-foreground"
+                onClick={() => {
+                  setQuery('')
+                  setChannel('all')
+                  setPeriod('all')
+                  reset()
+                }}
+              >
+                <XIcon size={16} />
+                Xoá lọc
+              </Button>
+            )}
+          </div>
+          {next && free.length > 0 && (
+            <div className="bulk flex items-center gap-3 flex-wrap">
+              <label className="text-sm">
+                <div className="flex items-center gap-2">
+                  <Checkbox
+                    checked={chosen.length === free.length ? true : chosen.length ? 'indeterminate' : false}
+                    onCheckedChange={(on) => setPicked(on ? free.map((o) => o.id) : [])}
+                  />
+                  {chosen.length ? `Đã chọn ${chosen.length} đơn` : 'Chọn tất cả'}
+                </div>
+              </label>
+              <Button
+                size="sm"
+                disabled={!chosen.length}
+                onClick={() => {
+                  onAdvance(chosen, next.to)
+                  setPicked([])
+                }}
+              >
+                {next.label}
+              </Button>
             </div>
-          </label>
-          <Button
-            size="sm"
-            disabled={!chosen.length}
-            onClick={() => {
-              onAdvance(chosen, next.to)
-              setPicked([])
-            }}
-          >
-            {next.label}
-          </Button>
-        </div>
-      )}
-      {rows.length ? (
-        <Table>
-          <TableHeader>
-            <TableRow>
-              {next && (
-                <TableHead className="w-9">
-                  <span className="sr-only">Chọn</span>
-                </TableHead>
-              )}
-              <TableHead>Đơn</TableHead>
-              <TableHead className="wide">Sản phẩm</TableHead>
-              <TableHead className="wide">Kênh</TableHead>
-              <TableHead className="wide">Ngày</TableHead>
-              <TableHead>Trạng thái</TableHead>
-              <TableHead className="text-right">Tổng tiền</TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {rows.map((o) => {
-              const s = summary(book, o)
-              return (
-                <Row key={o.id} t={o} openId={openId} onOpen={onOpen}>
+          )}
+          {rows.length ? (
+            <Table>
+              <TableHeader>
+                <TableRow>
                   {next && (
-                    <TableCell onClick={(e) => e.stopPropagation()}>
-                      <Checkbox
-                        aria-label={`Chọn đơn ${o.code}`}
-                        disabled={!usable(o)}
-                        checked={chosen.includes(o.id)}
-                        onCheckedChange={(on) => setPicked(on ? [...chosen, o.id] : chosen.filter((id) => id !== o.id))}
-                      />
-                    </TableCell>
+                    <TableHead className="w-9">
+                      <span className="sr-only">Chọn</span>
+                    </TableHead>
                   )}
-                  <TableHead scope="row" className="h-auto py-3 whitespace-normal">
-                    <Button variant="inline" size="inline" className="rowbtn">
-                      {o.code}
-                    </Button>
-                    <div
-                      className={cn('text-meta text-muted-foreground', o.pay === 'later' ? '' : 'whitespace-nowrap')}
-                    >
-                      {o.customer}
-                    </div>
-                  </TableHead>
-                  <TableCell className="wide">
-                    {s.text}
-                    {s.more && <div className="text-meta text-muted-foreground">{s.more}</div>}
-                  </TableCell>
-                  <TableCell className="wide">
-                    <span className="flex items-center gap-2 text-muted-foreground">
-                      <ChannelIcon c={o.channel} />
-                      {o.channel}
-                    </span>
-                  </TableCell>
-                  <TableCell className="wide">
-                    <span className="text-muted-foreground whitespace-nowrap">
-                      {offsetOf(o.date) ? shortDate(o.date) : 'Hôm nay'}
-                    </span>
-                  </TableCell>
-                  <TableCell>
-                    <div className="flex gap-1 flex-wrap">
-                      <StatusBadge status={o.status} />
-                      {late.has(o.id) && <Badge variant="danger">Trễ {late.get(o.id)} ngày</Badge>}
-                      {short.has(o.id) && <Badge variant="danger">Thiếu hàng</Badge>}
-                    </div>
-                  </TableCell>
-                  <TableCell className="text-right">
-                    <span className="money font-semibold">{dong(totalOf(o.lines))}</span>
-                  </TableCell>
-                </Row>
-              )
-            })}
-          </TableBody>
-        </Table>
-      ) : (
-        <p className="my-6 text-muted-foreground">
-          {filtered
-            ? 'Không tìm thấy đơn. Thử từ khoá hoặc bộ lọc khác.'
-            : tab === 'short'
-              ? 'Không có đơn nào thiếu hàng.'
-              : 'Chưa có đơn nào ở bước này.'}
-        </p>
-      )}
-      {list.length > shown && (
-        <div className="flex mt-4 justify-center">
-          <Button variant="secondary" size="lg" onClick={() => setShown(shown + PAGE)}>
-            Xem thêm {Math.min(PAGE, list.length - shown)} đơn
-          </Button>
-        </div>
-      )}
+                  <TableHead>Đơn</TableHead>
+                  <TableHead className="wide">Sản phẩm</TableHead>
+                  <TableHead className="wide">Kênh</TableHead>
+                  <TableHead className="wide">Ngày</TableHead>
+                  <TableHead>Trạng thái</TableHead>
+                  <TableHead className="text-right">Tổng tiền</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {rows.map((o) => {
+                  const s = summary(book, o)
+                  return (
+                    <Row key={o.id} t={o} openId={openId} onOpen={onOpen}>
+                      {next && (
+                        <TableCell onClick={(e) => e.stopPropagation()}>
+                          <Checkbox
+                            aria-label={`Chọn đơn ${o.code}`}
+                            disabled={!usable(o)}
+                            checked={chosen.includes(o.id)}
+                            onCheckedChange={(on) =>
+                              setPicked(on ? [...chosen, o.id] : chosen.filter((id) => id !== o.id))
+                            }
+                          />
+                        </TableCell>
+                      )}
+                      <TableHead scope="row" className="h-auto py-3 whitespace-normal">
+                        <Button variant="inline" size="inline" className="rowbtn">
+                          {o.code}
+                        </Button>
+                        <div
+                          className={cn(
+                            'text-meta text-muted-foreground',
+                            o.pay === 'later' ? '' : 'whitespace-nowrap',
+                          )}
+                        >
+                          {o.customer}
+                        </div>
+                      </TableHead>
+                      <TableCell className="wide">
+                        {s.text}
+                        {s.more && <div className="text-meta text-muted-foreground">{s.more}</div>}
+                      </TableCell>
+                      <TableCell className="wide">
+                        <span className="flex items-center gap-2 text-muted-foreground">
+                          <ChannelIcon c={o.channel} />
+                          {o.channel}
+                        </span>
+                      </TableCell>
+                      <TableCell className="wide">
+                        <span className="text-muted-foreground whitespace-nowrap">
+                          {offsetOf(o.date) ? shortDate(o.date) : 'Hôm nay'}
+                        </span>
+                      </TableCell>
+                      <TableCell>
+                        <div className="flex gap-1 flex-wrap">
+                          <StatusBadge status={o.status} />
+                          {late.has(o.id) && <Badge variant="danger">Trễ {late.get(o.id)} ngày</Badge>}
+                          {short.has(o.id) && <Badge variant="danger">Thiếu hàng</Badge>}
+                        </div>
+                      </TableCell>
+                      <TableCell className="text-right">
+                        <span className="money font-semibold">{dong(totalOf(o.lines))}</span>
+                      </TableCell>
+                    </Row>
+                  )
+                })}
+              </TableBody>
+            </Table>
+          ) : (
+            <p className="my-6 text-muted-foreground">
+              {filtered
+                ? 'Không tìm thấy đơn. Thử từ khoá hoặc bộ lọc khác.'
+                : tab === 'short'
+                  ? 'Không có đơn nào thiếu hàng.'
+                  : 'Chưa có đơn nào ở bước này.'}
+            </p>
+          )}
+          {list.length > shown && (
+            <div className="flex mt-4 justify-center">
+              <Button variant="secondary" size="lg" onClick={() => setShown(shown + PAGE)}>
+                Xem thêm {Math.min(PAGE, list.length - shown)} đơn
+              </Button>
+            </div>
+          )}
+        </TabsContent>
+      </Tabs>
     </>
   )
 }
-
-/** Đưa nút vừa hiện vào tầm nhìn và cho nhận phím ngay. */
-const stay = (button: HTMLButtonElement | null) => button?.focus()
 
 type Draft = Pick<Order, 'channel' | 'customer' | 'place' | 'lines' | 'due' | 'customerId' | 'pay' | 'deposit'>
 
 export function OrderDialog({
   book,
+  counter = false,
   customer: who,
   onClose,
   onShift,
   onSave,
 }: {
   book: Book
+  /** mở từ nút Bán tại quầy, còn lại là Tạo đơn */ counter?: boolean
   customer?: Customer
   onClose: () => void
   /** mở ca mà vẫn giữ đơn đang nhập */ onShift: () => void
   onSave: (v: Draft) => void
 }) {
-  const [channel, setChannel] = useState<Channel>('Cửa hàng')
+  const [channel, setChannel] = useState<Channel>(counter || who?.kind === 'bulk' ? 'Cửa hàng' : 'Web riêng')
   const [pay, setPay] = useState<Pay>(who?.kind === 'bulk' ? 'later' : 'cash')
   const [customer, setCustomer] = useState(who?.name ?? '')
   const [customerId, setCustomerId] = useState(who?.id)
@@ -370,8 +378,6 @@ export function OrderDialog({
   const [depositBy, setDepositBy] = useState<'cash' | 'bank'>('bank')
   const [query, setQuery] = useState('')
   const [tried, setTried] = useState(false)
-  /** Đang hỏi lại trước khi bỏ đơn nhập dở. */
-  const [leaving, setLeaving] = useState(false)
   const all = levels(book),
     shop = channel === 'Cửa hàng',
     bulk = shop && pay === 'later',
@@ -422,12 +428,11 @@ export function OrderDialog({
           : false
   const noName = (!shop || bulk) && !customer.trim()
   const started = lines.length > 0 || !!query.trim() || customer !== (who?.name ?? '') || place !== (who?.place ?? '')
-  /** Bấm ra ngoài, Esc, nút đóng và Huỷ đều đi qua đây. Đơn đã nhập dở thì hỏi lại, còn trống thì đóng luôn. */
-  const leave = () => (started ? setLeaving(true) : onClose())
+  const guard = useLeave(started, onClose)
   return (
-    <Dialog open onOpenChange={(o) => !o && leave()}>
+    <Dialog open onOpenChange={(o) => !o && guard.leave()}>
       <DialogContent className="sm:max-w-[560px]" aria-describedby={undefined}>
-        <DialogTitle className="text-heading">{shop ? 'Bán tại quầy' : 'Tạo đơn'}</DialogTitle>
+        <DialogTitle className="text-heading">{counter ? 'Bán tại quầy' : 'Tạo đơn'}</DialogTitle>
         <form
           noValidate
           onSubmit={(e) => {
@@ -695,21 +700,11 @@ export function OrderDialog({
                 </Button>
               </div>
             )}
-            {leaving ? (
-              <div role="alert" className="flex flex-wrap items-center justify-between gap-3 rounded-lg border p-3">
-                <span className="text-sm font-medium">Bỏ đơn đang nhập?</span>
-                <div className="flex gap-3">
-                  <Button variant="destructive" size="lg" type="button" onClick={onClose}>
-                    Bỏ đơn
-                  </Button>
-                  <Button size="lg" type="button" ref={stay} onClick={() => setLeaving(false)}>
-                    Nhập tiếp
-                  </Button>
-                </div>
-              </div>
+            {guard.asking ? (
+              <LeaveBar guard={guard} ask="Bỏ đơn đang nhập?" drop="Bỏ đơn" />
             ) : (
               <div className="flex justify-end gap-3">
-                <Button variant="secondary" size="lg" type="button" onClick={leave}>
+                <Button variant="secondary" size="lg" type="button" onClick={guard.leave}>
                   Huỷ
                 </Button>
                 <Button size="lg" type="submit" disabled={closed}>

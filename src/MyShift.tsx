@@ -6,10 +6,11 @@ import { Input } from '@/components/ui/input'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { Textarea } from '@/components/ui/textarea'
 import { LockKeyIcon, PackageIcon, SneakerIcon } from '@phosphor-icons/react'
+import { LeaveBar, useLeave } from './Leave'
 import { summary } from './Orders'
 import { MoneyField } from './Products'
 import { type Book, dayLabel, dong, offsetOf, shortDate } from './data'
-import { countOf, isSale, payName, totalOf } from './shop'
+import { type Order, cashIn, countOf, isSale, payName, totalOf } from './shop'
 import { type Shift, gapOf, shiftName, shiftStats } from './store'
 import { PageHead, Stats } from './views'
 
@@ -92,8 +93,15 @@ export const OthersShift = ({ shift, packing, onSwitch }: { shift: Shift; packin
   </>
 )
 
+/** Tiền đã trả lại khách: đơn đội nhóm chỉ tính phần cọc. */
+const paidOf = (o: Order) => o.deposit?.amount ?? totalOf(o.lines)
+
 export function MyShift({ shift, book, onClose }: { shift: Shift; book: Book; onClose: () => void }) {
   const orders = book.orders.filter((o) => o.shiftId === shift.id && isSale(o))
+  /** Đơn khách trả lại: đơn của ca trước lấy tiền từ két ca này, đơn của chính ca này thì không còn tính là đã bán. */
+  const returns = book.orders.filter(
+    (o) => o.status === 'return' && (o.refundShift === shift.id || o.shiftId === shift.id),
+  )
   return (
     <>
       <div className="reporthead">
@@ -157,6 +165,45 @@ export function MyShift({ shift, book, onClose }: { shift: Shift; book: Book; on
         </Table>
       ) : (
         <p className="text-muted-foreground">Chưa bán đơn nào trong ca này.</p>
+      )}
+      {returns.length > 0 && (
+        <>
+          <h2 className="mt-8 mb-2 text-heading">Khách trả hàng</h2>
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>Đơn</TableHead>
+                <TableHead>Tiền trong két</TableHead>
+                <TableHead className="text-right">Đã trả khách</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {returns.map((o) => (
+                <TableRow key={o.id}>
+                  <TableHead scope="row" className="h-auto py-3 whitespace-normal">
+                    {o.code}
+                    <div className="text-meta text-muted-foreground">
+                      {o.customer}
+                      {o.partOf && `, một phần đơn ${o.partOf}`}
+                    </div>
+                  </TableHead>
+                  <TableCell className="whitespace-normal">
+                    <span className="text-muted-foreground">
+                      {o.refundShift === shift.id
+                        ? `Bớt ${dong(cashIn(o))}, đơn bán ở ca trước`
+                        : !cashIn(o)
+                          ? 'Không đổi, hoàn bằng chuyển khoản'
+                          : o.refundBy === 'bank'
+                            ? `Vẫn giữ ${dong(cashIn(o))}, hoàn bằng chuyển khoản`
+                            : 'Không tính nữa, đơn bán trong ca này'}
+                    </span>
+                  </TableCell>
+                  <TableCell className="money text-right font-semibold">{dong(paidOf(o))}</TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        </>
       )}
     </>
   )
@@ -226,13 +273,15 @@ export function CloseShift({
   const [note, setNote] = useState('')
   const [tried, setTried] = useState(false)
   const counted = NOTES.reduce((s, n) => s + n * Number(count[n] ?? 0), small),
-    right = shiftStats(book, shift).expected,
+    { expected: right, refund } = shiftStats(book, shift),
     gap = counted - right
   const [kept, setKept] = useState(1e6)
+  const guard = useLeave(counted > 0 || !!note, onClose),
+    leaving = <LeaveBar guard={guard} ask="Bỏ số tiền đang đếm?" stay="Đếm tiếp" />
   const tooMuch = kept > counted,
     noReason = !!gap && !note.trim()
   return (
-    <Dialog open onOpenChange={(o) => !o && onClose()}>
+    <Dialog open onOpenChange={(o) => !o && guard.leave()}>
       <DialogContent
         className="max-h-[calc(100dvh-24px)] overflow-y-auto sm:max-w-[480px]"
         aria-describedby={undefined}
@@ -254,7 +303,10 @@ export function CloseShift({
             <dl className="result mt-0">
               <dt>Bạn đếm được</dt>
               <dd className="money">{dong(counted)}</dd>
-              <dt>Trên sổ</dt>
+              <dt>
+                Trên sổ
+                {refund > 0 && <small>Đã trừ {dong(refund)} trả lại khách</small>}
+              </dt>
               <dd className="money">{dong(right)}</dd>
               <dt className="total">Chênh lệch</dt>
               <dd>
@@ -288,14 +340,18 @@ export function CloseShift({
               {!tooMuch && `Mang nộp ${dong(counted - kept)}. `}
               {gap ? 'Chủ shop sẽ thấy phần chênh lệch và lý do.' : ''}
             </p>
-            <div className="flex justify-end gap-3">
-              <Button variant="secondary" size="lg" type="button" onClick={() => setDone(false)}>
-                Đếm lại
-              </Button>
-              <Button size="lg" type="submit">
-                Chốt ca
-              </Button>
-            </div>
+            {guard.asking ? (
+              leaving
+            ) : (
+              <div className="flex justify-end gap-3">
+                <Button variant="secondary" size="lg" type="button" onClick={() => setDone(false)}>
+                  Đếm lại
+                </Button>
+                <Button size="lg" type="submit">
+                  Chốt ca
+                </Button>
+              </div>
+            )}
           </form>
         ) : (
           <form
@@ -361,14 +417,18 @@ export function CloseShift({
             <p className={tried ? 'text-meta text-danger' : 'text-meta text-muted-foreground'}>
               {tried ? 'Nhập số tờ đếm được trong két.' : 'Số tiền trên sổ hiện ra sau khi bạn đếm xong.'}
             </p>
-            <div className="flex justify-end gap-3">
-              <Button variant="secondary" size="lg" type="button" onClick={onClose}>
-                Huỷ
-              </Button>
-              <Button size="lg" type="submit">
-                Đếm xong
-              </Button>
-            </div>
+            {guard.asking ? (
+              leaving
+            ) : (
+              <div className="flex justify-end gap-3">
+                <Button variant="secondary" size="lg" type="button" onClick={guard.leave}>
+                  Huỷ
+                </Button>
+                <Button size="lg" type="submit">
+                  Đếm xong
+                </Button>
+              </div>
+            )}
           </form>
         )}
       </DialogContent>

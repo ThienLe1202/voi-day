@@ -1,4 +1,4 @@
-import { type Book, type Item, type Kind, balance, dayAt, setPlans } from './data'
+import { type Book, type Item, type Kind, balance, dayAt, setPlans, startedBy } from './data'
 import {
   type Market,
   type MarketListing,
@@ -575,7 +575,7 @@ export function sampleBook(): Book {
         date: dayAt(d),
         name,
         staff: STAFF[(d + 35 + k) % 3],
-        from,
+        from: d === 0 && k === (morning ? 0 : 1) ? startedBy(from) : from,
         float: 1e6,
         ...(d < 0 || (k === 0 && !morning) ? { to, kept: 1e6 } : {}),
       })

@@ -44,7 +44,9 @@ export function SwapView({
 }) {
   const [query, setQuery] = useState(code ?? '')
   const [id, setId] = useState(() => book.orders.find((o) => o.code === code)?.id)
-  const [back, setBack] = useState<Record<string, number>>({})
+  /** Đơn chỉ có một loại thì đánh dấu sẵn loại đó. */
+  const only = (o?: Order): Record<string, number> => (o?.lines.length === 1 ? { [o.lines[0].variant]: 1 } : {})
+  const [back, setBack] = useState(() => only(book.orders.find((o) => o.code === code)))
   const [way, setWay] = useState('swap')
   const [lines, setLines] = useState<Line[]>([])
   const [reason, setReason] = useState(REASONS[0])
@@ -76,7 +78,7 @@ export function SwapView({
   const choose = (o: Order) => {
     setId(o.id)
     setQuery(o.code)
-    setBack(o.lines.length === 1 ? { [o.lines[0].variant]: 1 } : {})
+    setBack(only(o))
     setLines([])
   }
   const returned = order ? order.lines.filter((l) => back[l.variant]).map((l) => ({ ...l, qty: back[l.variant] })) : []
@@ -87,8 +89,9 @@ export function SwapView({
     broken = reason === 'Hàng lỗi',
     shift = openShift(book),
     canCash = more >= 0 || (!!shift && shiftStats(book, shift).expected >= -more),
-    picked = (swapping && typedBy) || (order?.pay === 'cash' ? 'cash' : 'bank'),
-    by = swapping && !canCash ? 'bank' : picked,
+    /** đơn trả chuyển khoản thì tiền hoàn cũng chuyển khoản */ choice = swapping || order?.pay === 'cash',
+    picked = (choice && typedBy) || (order?.pay === 'cash' ? 'cash' : 'bank'),
+    by = canCash ? picked : 'bank',
     cash = by === 'cash'
   const over = swapping && isOver(lines, all),
     ready = returned.length > 0 && (!swapping || lines.length > 0) && !over
@@ -101,7 +104,7 @@ export function SwapView({
     ? 'Két không đổi.'
     : cash
       ? `Két ${more > 0 ? 'thêm' : 'bớt'} ${dong(Math.abs(more))}.`
-      : 'Phần chênh chuyển khoản, két không đổi.'
+      : `${swapping ? 'Phần chênh' : 'Tiền trả khách'} chuyển khoản, két không đổi.`
   return (
     <>
       <PageHead title="Đổi, trả hàng" note="Tìm đơn đã bán, chọn món khách mang lại, rồi chọn đổi hay trả tiền." />
@@ -265,7 +268,7 @@ export function SwapView({
               <dt className="total">{more < 0 ? 'Trả lại khách' : 'Khách trả thêm'}</dt>
               <dd className="total money">{dong(Math.abs(more))}</dd>
             </dl>
-            {swapping && ready && more !== 0 && (
+            {choice && ready && more !== 0 && (
               <div className="field mt-4">
                 <span className="text-sm font-medium">{more > 0 ? 'Khách trả thêm bằng' : 'Trả lại khách bằng'}</span>
                 <Segmented value={by} onValueChange={(v) => setBy(v as 'cash' | 'bank')}>
@@ -275,7 +278,9 @@ export function SwapView({
                   <SegmentedItem value="bank">Chuyển khoản</SegmentedItem>
                 </Segmented>
                 {!canCash && (
-                  <span className="text-meta text-muted-foreground">Két không đủ tiền mặt để trả lại khách.</span>
+                  <span className="text-meta text-muted-foreground">
+                    Két chỉ có {dong(shift ? shiftStats(book, shift).expected : 0)}, không đủ để trả tiền mặt.
+                  </span>
                 )}
               </div>
             )}

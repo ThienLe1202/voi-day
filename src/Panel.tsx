@@ -59,6 +59,7 @@ export function Panel({
       <Dialog open onOpenChange={(v) => !v && onClose()}>
         <DialogContent
           showCloseButton={false}
+          data-full=""
           className="inset-0 block max-h-none max-w-none translate-x-0 translate-y-0 overflow-y-auto rounded-none border-0 sm:max-w-none"
           aria-describedby={undefined}
         >

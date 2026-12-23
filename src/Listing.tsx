@@ -9,6 +9,7 @@ import { Segmented, SegmentedItem } from '@/components/ui/segmented'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Textarea } from '@/components/ui/textarea'
 import { ImageIcon, PaletteIcon, StarIcon, UploadSimpleIcon, XIcon } from '@phosphor-icons/react'
+import { LeaveBar, useLeave } from './Leave'
 import { ICONS, MoneyField } from './Products'
 import { photoOf } from './photos'
 import { type WebListing, partsOf } from './channels'
@@ -127,8 +128,9 @@ export function ListingDialog({
   }
   const hint = (text: string | false) => tried && text && <span className="text-meta text-danger">{text}</span>
   const live = saved?.state === 'live'
+  const guard = useLeave(JSON.stringify(v) !== JSON.stringify(saved ?? blank(p)), onClose)
   return (
-    <Dialog open onOpenChange={(o) => !o && onClose()}>
+    <Dialog open onOpenChange={(o) => !o && guard.leave()}>
       <DialogContent className="sm:max-w-[1000px]" aria-describedby={undefined}>
         <div className="flex items-center gap-3 pr-8">
           <DialogTitle className="text-heading">
@@ -337,7 +339,8 @@ export function ListingDialog({
             </fieldset>
           </div>
           <Preview key={p.id} book={book} product={p} listing={v} />
-          <div className="actions">
+          {guard.asking && <LeaveBar guard={guard} ask="Bỏ phần đang soạn?" stay="Soạn tiếp" />}
+          <div className="actions" hidden={guard.asking}>
             {tried && missing.length > 0 && (
               <span className="mr-auto text-meta text-danger">Còn {missing.length} mục cần điền trước khi đăng</span>
             )}

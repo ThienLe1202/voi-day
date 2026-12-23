@@ -48,7 +48,7 @@ import { ListingDialog } from './Listing'
 import { ShiftDialog, StoreView, type StoreTask, TransferDialog } from './Store'
 import { type LostActions } from './Lost'
 import { ReturnDialog, type ReturnAsk } from './Return'
-import { closeShift, gapOf, newGaps, openShift, seeGap, startShift } from './store'
+import { gapOf, newGaps, seeGap, startShift } from './store'
 import { restartAt } from './back'
 import { sampleBook } from './sample'
 import {
@@ -77,6 +77,7 @@ import {
 } from './shop'
 import { DebtView, ForecastView, LedgerView } from './views'
 import { THEMES, type Theme, useTheme } from './theme'
+import { forget } from './kept'
 import { undoChange } from './undo'
 import { type Role, RoleMenu, firstRole, keepRole, onDuty, staffViewFromHash } from './role'
 import { StaffApp } from './StaffApp'
@@ -121,9 +122,10 @@ const SECTIONS = [
   { label: 'Tài chính', Icon: WalletIcon, ids: ['tong-quan', 'giao-dich', 'cong-no'] },
 ]
 
-function loadBook(): Book {
+/** Sổ đọc từ bộ nhớ trình duyệt, trống nếu hỏng hoặc thiếu phần nào. */
+function parseBook(text: string | null): Book | null {
   try {
-    const saved = JSON.parse(localStorage.getItem(KEY) ?? 'null')
+    const saved = JSON.parse(text ?? 'null')
     if (
       [
         'items',
@@ -140,11 +142,20 @@ function loadBook(): Book {
       ].every((k) => Array.isArray(saved?.[k])) &&
       saved.sync
     )
-      return setPlans(toToday(saved))
+      return saved
   } catch {
-    /* trình duyệt chặn lưu trữ hoặc dữ liệu hỏng: dùng dữ liệu mẫu */
+    /* dữ liệu hỏng thì coi như không có */
   }
-  return sampleBook()
+  return null
+}
+function loadBook(): Book {
+  let saved: Book | null = null
+  try {
+    saved = parseBook(localStorage.getItem(KEY))
+  } catch {
+    /* trình duyệt chặn lưu trữ: dùng dữ liệu mẫu */
+  }
+  return saved ? setPlans(toToday(saved)) : sampleBook()
 }
 /** Trang chi tiết đơn có địa chỉ riêng, ví dụ #don-hang-VD1042, để nút lùi của trình duyệt và link chép ra dùng được. */
 const ORDER_HASH = /^#don-hang-(VD\d+)$/
@@ -172,7 +183,7 @@ export function App() {
   const [finding, setFinding] = useState(false)
   const [tab, setTab] = useState<OrderTab>('all')
   /** tăng thì danh sách đơn bắt đầu lại với bộ lọc trống */ const [listKey, setListKey] = useState(0)
-  const [ordering, setOrdering] = useState<Customer | boolean>(false)
+  const [ordering, setOrdering] = useState<{ counter?: boolean; customer?: Customer } | null>(null)
   const [supply, setSupply] = useState<SupplyTab>('orders')
   const [person, setPerson] = useState<{ customer?: Customer } | null>(null)
   const [vendor, setVendor] = useState<{ supplier?: Supplier } | null>(null)
@@ -202,6 +213,15 @@ export function App() {
     const wake = () => document.visibilityState === 'visible' && setRaw(toToday)
     document.addEventListener('visibilitychange', wake)
     return () => document.removeEventListener('visibilitychange', wake)
+  }, [])
+  // Chủ shop và nhân viên mở ở hai tab thì tab này nhận ngay thay đổi của tab kia.
+  useEffect(() => {
+    const sync = (e: StorageEvent) => {
+      const next = e.key === KEY && parseBook(e.newValue)
+      if (next) setRaw(next)
+    }
+    addEventListener('storage', sync)
+    return () => removeEventListener('storage', sync)
   }, [])
   useEffect(() => {
     try {
@@ -258,7 +278,7 @@ export function App() {
   const save = (text: string, next: Book) => {
     notify(text, next)
     setBook(next)
-    setOrdering(false)
+    setOrdering(null)
     setTask(null)
     setPerson(null)
     setVendor(null)
@@ -364,13 +384,17 @@ export function App() {
               },
             ]
           : view === 'cua-hang'
-            ? ['Bán tại quầy', () => newOrder()]
+            ? ['Bán tại quầy', () => sellNow()]
             : view === 'khach-hang'
               ? ['Thêm khách', () => setPerson({})]
               : ['Tạo đơn', () => newOrder()]
   const newOrder = () => {
     setOpenId(null)
-    setOrdering(true)
+    setOrdering({})
+  }
+  const sellNow = () => {
+    setOpenId(null)
+    setOrdering({ counter: true })
   }
   const advance = (ids: string[], to: Status) => {
     let next = book
@@ -424,10 +448,15 @@ export function App() {
       () => notify('Trình duyệt không cho chép'),
     )
 
-  const pickRole = (r: Role) => {
+  const title = order ? `Đơn ${order.code}` : VIEWS.find((v) => v.id === view)!.label
+  useEffect(() => {
+    if (role === 'owner') document.title = `${title} | Vơi Đầy`
+  }, [role, title])
+
+  const pickRole = (r: Role, to = 'quay') => {
     setOpenId(null)
     setFinding(false)
-    restartAt(r === 'owner' ? 'trang-chu' : 'quay', () => flushSync(() => setRole(r)))
+    restartAt(r === 'owner' ? 'trang-chu' : to, () => flushSync(() => setRole(r)))
   }
   if (role !== 'owner')
     return (
@@ -438,7 +467,7 @@ export function App() {
           book={book}
           theme={theme}
           onTheme={choose}
-          onRole={pickRole}
+          onRole={(r) => pickRole(r)}
           onSave={(text, next, undo = true) => {
             if (text) notify(text, undo ? next : undefined)
             setBook(next)
@@ -545,7 +574,12 @@ export function App() {
                 </DropdownMenuRadioGroup>
                 <DropdownMenuSeparator />
                 <DropdownMenuLabel>Dữ liệu mẫu, lưu trên trình duyệt này, ngày tự dời theo hôm nay</DropdownMenuLabel>
-                <DropdownMenuItem onSelect={() => change('Đã khôi phục dữ liệu mẫu', sampleBook())}>
+                <DropdownMenuItem
+                  onSelect={() => {
+                    forget()
+                    change('Đã khôi phục dữ liệu mẫu', sampleBook())
+                  }}
+                >
                   Khôi phục dữ liệu mẫu
                 </DropdownMenuItem>
               </DropdownMenuContent>
@@ -659,7 +693,7 @@ export function App() {
                 {!alerts && <DropdownMenuLabel>Không có việc nào cần chú ý</DropdownMenuLabel>}
               </DropdownMenuContent>
             </DropdownMenu>
-            <RoleMenu role={role} book={book} onRole={pickRole} />
+            <RoleMenu role={role} book={book} onRole={(r) => pickRole(r)} />
           </div>
           {section && (
             <nav className="fintabs" aria-label={section.label}>
@@ -678,7 +712,7 @@ export function App() {
               onDebt={showDebt}
               onOrders={showOrders}
               onNewOrder={newOrder}
-              onSell={newOrder}
+              onSell={sellNow}
               onMove={(product, variant) => setStore({ kind: 'move', product, variant })}
               onStaff={() => pickRole(onDuty(book))}
               onReceive={(product) => setTask({ mode: 'in', product })}
@@ -729,7 +763,14 @@ export function App() {
             />
           )}
           {view === 'cua-hang' && (
-            <StoreView book={book} openId={openId} onOpen={open} onSell={newOrder} onTask={setStore} />
+            <StoreView
+              book={book}
+              openId={openId}
+              onOpen={open}
+              onSell={sellNow}
+              onTask={setStore}
+              onStaff={() => pickRole(onDuty(book), 'ca-cua-toi')}
+            />
           )}
           {view === 'san-pham' && <ProductsView book={book} openId={openId} onOpen={open} lost={lostActions} />}
           {view === 'khach-hang' && <CustomersView book={book} openId={openId} onOpen={open} />}
@@ -794,7 +835,9 @@ export function App() {
             )
           }
           onPin={() => setBook(update(opened.id, { pinned: !opened.pinned }))}
-          orders={book.orders.filter((o) => o.itemId === opened.id || o.deposit?.itemId === opened.id)}
+          orders={book.orders.filter(
+            (o) => o.itemId === opened.id || o.deposit?.itemId === opened.id || o.refundItem === opened.id,
+          )}
           plan={plan}
           purchase={book.purchases.find((o) => o.itemId === opened.id || o.owedId === opened.id)}
           onOpen={open}
@@ -857,10 +900,9 @@ export function App() {
           }
         />
       )}
-      {store && store.kind !== 'move' && (
+      {store?.kind === 'open' && (
         <ShiftDialog
           book={book}
-          closing={store.kind === 'close' ? openShift(book) : undefined}
           onClose={() => setStore(null)}
           onStart={(v) => {
             // Mở ca từ hộp Bán tại quầy thì hộp đó vẫn mở, đơn đang nhập còn nguyên.
@@ -869,7 +911,6 @@ export function App() {
             setBook(next)
             setStore(null)
           }}
-          onFinish={(v) => save('Đã chốt ca', closeShift(book, openShift(book)!.id, v))}
         />
       )}
       {store?.kind === 'move' && (
@@ -886,8 +927,9 @@ export function App() {
       {ordering && (
         <OrderDialog
           book={book}
-          customer={ordering === true ? undefined : ordering}
-          onClose={() => setOrdering(false)}
+          counter={ordering.counter}
+          customer={ordering.customer}
+          onClose={() => setOrdering(null)}
           onShift={() => setStore({ kind: 'open' })}
           onSave={(v) => {
             const r = createOrder(book, { ...v, byOwner: v.channel === 'Cửa hàng' || undefined })
@@ -947,7 +989,7 @@ export function App() {
           onClose={() => setOpenId(null)}
           onOpen={open}
           onEdit={() => setPerson({ customer })}
-          onOrder={() => setOrdering(customer)}
+          onOrder={() => setOrdering({ customer })}
           onNote={(note) =>
             save('Đã lưu ghi chú', {
               ...book,

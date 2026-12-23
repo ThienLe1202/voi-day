@@ -5,10 +5,11 @@ import { Checkbox } from '@/components/ui/checkbox'
 import { InputGroup, InputGroupAddon, InputGroupInput } from '@/components/ui/input-group'
 import { Select, SelectContent, SelectItem, SelectSeparator, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
-import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { CaretRightIcon, MagnifyingGlassIcon, TruckIcon } from '@phosphor-icons/react'
 import { ChannelIcon } from './Channels'
 import { Track, isTracked, when } from './OrderPage'
+import { keepGot, loadGot } from './kept'
 import { summary } from './Orders'
 import { Thumb } from './Products'
 import { ONLINE, depot } from './channels'
@@ -79,7 +80,7 @@ export function PackingView({ book, tab, setTab, onOpen }: ListProps) {
         }
         note={stuck.length ? `${stuck.length} đơn thiếu hàng, để lại chờ nhập thêm.` : 'Không có đơn nào thiếu hàng.'}
       />
-      <Tabs value={tab} onValueChange={(v) => setTab(v as PackTab)}>
+      <Tabs className="gap-0" value={tab} onValueChange={(v) => setTab(v as PackTab)}>
         <TabsList variant="line" className="scrolltabs mb-4">
           {TABS.map(([k, label]) => (
             <TabsTrigger key={k} value={k}>
@@ -88,93 +89,97 @@ export function PackingView({ book, tab, setTab, onOpen }: ListProps) {
             </TabsTrigger>
           ))}
         </TabsList>
+        <TabsContent value={tab} className="min-w-0">
+          <div className="filters flex-nowrap">
+            <InputGroup>
+              <InputGroupInput
+                type="search"
+                placeholder="Tìm mã đơn, khách hoặc sản phẩm"
+                aria-label="Tìm đơn cần đóng gói"
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' && query.trim() && rows.length === 1) onOpen(rows[0].code)
+                }}
+              />
+              <InputGroupAddon>
+                <MagnifyingGlassIcon size={16} />
+              </InputGroupAddon>
+            </InputGroup>
+            <Select value={channel} onValueChange={setChannel}>
+              <SelectTrigger variant={channel === 'all' ? 'default' : 'soft'} aria-label="Kênh bán">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">Mọi kênh</SelectItem>
+                <SelectSeparator />
+                {ONLINE.map((c) => (
+                  <SelectItem key={c} value={c}>
+                    {c}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+          {rows.length ? (
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Đơn</TableHead>
+                  <TableHead>Hàng cần lấy</TableHead>
+                  <TableHead className="wide">Kênh</TableHead>
+                  <TableHead className="wide">Ngày đặt</TableHead>
+                  <TableHead className="text-right">Số món</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {rows.map((o) => {
+                  const s = summary(book, o)
+                  return (
+                    <Row key={o.id} t={o} openId={null} onOpen={() => onOpen(o.code)}>
+                      <TableHead scope="row" className="h-auto py-3 whitespace-normal">
+                        <Button variant="inline" size="inline" className="rowbtn">
+                          {o.code}
+                        </Button>
+                        <div className="text-meta text-muted-foreground">{o.customer}</div>
+                      </TableHead>
+                      <TableCell className="whitespace-normal">
+                        {s.text}
+                        {o.lines.length > 1 && <div className="text-meta text-muted-foreground">{s.more}</div>}
+                        {noPlace(o) && <div className="text-meta text-danger">Chưa có địa chỉ giao</div>}
+                        {late.has(o.id) && <div className="text-meta text-danger">Trễ {late.get(o.id)} ngày</div>}
+                        {o.missing && <div className="text-meta text-danger">Đã báo không tìm thấy hàng</div>}
+                      </TableCell>
+                      <TableCell className="wide">
+                        <span className="flex items-center gap-2 text-muted-foreground">
+                          <ChannelIcon c={o.channel} />
+                          {o.channel}
+                        </span>
+                      </TableCell>
+                      <TableCell className="wide">
+                        <span className="text-muted-foreground">
+                          {offsetOf(o.date) ? shortDate(o.date) : 'Hôm nay'}
+                        </span>
+                      </TableCell>
+                      <TableCell className="num text-right">{countOf(o.lines)}</TableCell>
+                    </Row>
+                  )
+                })}
+              </TableBody>
+            </Table>
+          ) : (
+            <p className="my-6 text-muted-foreground">
+              {query.trim() || channel !== 'all'
+                ? 'Không tìm thấy đơn nào.'
+                : tab === 'ready'
+                  ? 'Đã đóng gói hết đơn đủ hàng.'
+                  : tab === 'stuck'
+                    ? 'Không có đơn nào thiếu hàng.'
+                    : 'Hôm nay chưa gửi đơn nào.'}
+            </p>
+          )}
+        </TabsContent>
       </Tabs>
-      <div className="filters flex-nowrap">
-        <InputGroup>
-          <InputGroupInput
-            type="search"
-            placeholder="Tìm mã đơn, khách hoặc sản phẩm"
-            aria-label="Tìm đơn cần đóng gói"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === 'Enter' && query.trim() && rows.length === 1) onOpen(rows[0].code)
-            }}
-          />
-          <InputGroupAddon>
-            <MagnifyingGlassIcon size={16} />
-          </InputGroupAddon>
-        </InputGroup>
-        <Select value={channel} onValueChange={setChannel}>
-          <SelectTrigger variant={channel === 'all' ? 'default' : 'soft'} aria-label="Kênh bán">
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="all">Mọi kênh</SelectItem>
-            <SelectSeparator />
-            {ONLINE.map((c) => (
-              <SelectItem key={c} value={c}>
-                {c}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-      </div>
-      {rows.length ? (
-        <Table>
-          <TableHeader>
-            <TableRow>
-              <TableHead>Đơn</TableHead>
-              <TableHead>Hàng cần lấy</TableHead>
-              <TableHead className="wide">Kênh</TableHead>
-              <TableHead className="wide">Ngày đặt</TableHead>
-              <TableHead className="text-right">Số món</TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {rows.map((o) => {
-              const s = summary(book, o)
-              return (
-                <Row key={o.id} t={o} openId={null} onOpen={() => onOpen(o.code)}>
-                  <TableHead scope="row" className="h-auto py-3 whitespace-normal">
-                    <Button variant="inline" size="inline" className="rowbtn">
-                      {o.code}
-                    </Button>
-                    <div className="text-meta text-muted-foreground">{o.customer}</div>
-                  </TableHead>
-                  <TableCell className="whitespace-normal">
-                    {s.text}
-                    {o.lines.length > 1 && <div className="text-meta text-muted-foreground">{s.more}</div>}
-                    {noPlace(o) && <div className="text-meta text-danger">Chưa có địa chỉ giao</div>}
-                    {late.has(o.id) && <div className="text-meta text-danger">Trễ {late.get(o.id)} ngày</div>}
-                    {o.missing && <div className="text-meta text-danger">Đã báo không tìm thấy hàng</div>}
-                  </TableCell>
-                  <TableCell className="wide">
-                    <span className="flex items-center gap-2 text-muted-foreground">
-                      <ChannelIcon c={o.channel} />
-                      {o.channel}
-                    </span>
-                  </TableCell>
-                  <TableCell className="wide">
-                    <span className="text-muted-foreground">{offsetOf(o.date) ? shortDate(o.date) : 'Hôm nay'}</span>
-                  </TableCell>
-                  <TableCell className="num text-right">{countOf(o.lines)}</TableCell>
-                </Row>
-              )
-            })}
-          </TableBody>
-        </Table>
-      ) : (
-        <p className="my-6 text-muted-foreground">
-          {query.trim() || channel !== 'all'
-            ? 'Không tìm thấy đơn nào.'
-            : tab === 'ready'
-              ? 'Đã đóng gói hết đơn đủ hàng.'
-              : tab === 'stuck'
-                ? 'Không có đơn nào thiếu hàng.'
-                : 'Hôm nay chưa gửi đơn nào.'}
-        </p>
-      )}
     </>
   )
 }
@@ -198,7 +203,11 @@ type PageProps = {
 export function PackPage({ order: o, book, from, onSwap, onSend, onMissing, onPrint }: PageProps) {
   const title = useRef<HTMLHeadingElement>(null)
   useEffect(() => title.current?.focus({ preventScroll: true }), [])
-  const [got, setGot] = useState<string[]>([])
+  const [got, setMarks] = useState(() => loadGot(o.id).filter((v) => o.lines.some((l) => l.variant === v)))
+  const setGot = (next: string[]) => {
+    setMarks(next)
+    keepGot(book, o.id, next)
+  }
   const all = levels(book),
     short = shortOrders(book, all).get(o.id),
     pack = o.status === 'pack',

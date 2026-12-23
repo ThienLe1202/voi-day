@@ -994,6 +994,7 @@
   /* Báo cáo */
   .report {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     gap: 40px;
   }
   .report .sales {
@@ -1024,7 +1025,7 @@
   .meter {
     display: block;
     width: 100%;
-    min-width: 80px;
+    min-width: 60px;
     height: 6px;
     border-radius: 3px;
     background: var(--muted);
@@ -1076,6 +1077,9 @@
     display: grid;
     gap: 40px;
     align-items: start;
+  }
+  .pair > * {
+    min-width: 0;
   }
   @container main (min-width: 860px) {
     .split {
@@ -2110,5 +2114,13 @@
   }
   .slip small {
     color: #000 !important;
+  }
+}
+
+/* Hộp đang mở trên điện thoại thì thông báo hiện ở trên, để không che hàng nút ở cuối hộp. */
+@media (max-width: 600px) {
+  body:has([data-slot='dialog-content'][data-state='open']:not([data-full])) [data-sonner-toaster] {
+    top: 76px !important;
+    bottom: auto !important;
   }
 }

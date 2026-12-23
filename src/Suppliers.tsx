@@ -6,10 +6,11 @@ import { Input } from '@/components/ui/input'
 import { InputGroup, InputGroupAddon, InputGroupInput } from '@/components/ui/input-group'
 import { Separator } from '@/components/ui/separator'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
-import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { DownloadSimpleIcon, PencilSimpleIcon, PlusIcon } from '@phosphor-icons/react'
 import { Panel } from './Panel'
-import { Thumb } from './Products'
+import { useChanged, useLeave } from './Leave'
+import { Actions, Thumb } from './Products'
 import { type Book, byDate, dong, millions, offsetOf, shortDate, sum } from './data'
 import { type Purchase, type Supplier, countOf, findVariant, receivedLines, totalOf } from './shop'
 import { Name, PageHead, Row, Stats } from './views'
@@ -85,7 +86,7 @@ export function SuppliersView({ book, tab, setTab, openId, onOpen, onNew }: Prop
           ...(credit ? [['Nhà cung cấp còn nợ', millions(credit)] as [string, string]] : []),
         ]}
       />
-      <Tabs value={tab} onValueChange={(v) => setTab(v as SupplyTab)}>
+      <Tabs className="gap-0" value={tab} onValueChange={(v) => setTab(v as SupplyTab)}>
         <div className="flex mb-2 items-end justify-between gap-3">
           <TabsList variant="line">
             <TabsTrigger value="orders">
@@ -102,77 +103,79 @@ export function SuppliersView({ book, tab, setTab, openId, onOpen, onNew }: Prop
             </Button>
           )}
         </div>
+        <TabsContent value={tab} className="min-w-0">
+          {tab === 'orders' ? (
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Đơn nhập</TableHead>
+                  <TableHead className="wide">Hàng</TableHead>
+                  <TableHead className="wide text-right">Số lượng</TableHead>
+                  <TableHead className="wide">Hẹn giao</TableHead>
+                  <TableHead>Trạng thái</TableHead>
+                  <TableHead className="text-right">Tổng tiền</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {book.purchases.map((o) => (
+                  <Row key={o.id} t={o} openId={openId} onOpen={onOpen}>
+                    <Name t={{ name: o.code }}>
+                      <div className="text-meta text-muted-foreground">{nameOf(o.supplierId)}</div>
+                    </Name>
+                    <TableCell className="wide">{contents(book, o)}</TableCell>
+                    <TableCell className="wide num text-right">{counted(o)}</TableCell>
+                    <TableCell className="wide">
+                      <span className="text-muted-foreground">{shortDate(o.expected)}</span>
+                    </TableCell>
+                    <TableCell>
+                      <PurchaseBadge o={o} />
+                    </TableCell>
+                    <TableCell className="text-right">
+                      <span className="money font-semibold">{dong(totalOf(o.lines))}</span>
+                    </TableCell>
+                  </Row>
+                ))}
+              </TableBody>
+            </Table>
+          ) : (
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Nhà cung cấp</TableHead>
+                  <TableHead className="wide">Điện thoại</TableHead>
+                  <TableHead className="wide">Thời hạn trả</TableHead>
+                  <TableHead className="wide">Trả gần nhất</TableHead>
+                  <TableHead className="text-right">Còn phải trả</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {book.suppliers.map((x) => {
+                  const list = owing(book, x.id)
+                  return (
+                    <Row key={x.id} t={x} openId={openId} onOpen={onOpen}>
+                      <Name t={x}>
+                        <div className="text-meta text-muted-foreground">{x.supplies || 'Chưa ghi mặt hàng'}</div>
+                      </Name>
+                      <TableCell className="wide num">
+                        <span className="text-muted-foreground">{x.phone || 'Chưa có'}</span>
+                      </TableCell>
+                      <TableCell className="wide">
+                        <span className="text-muted-foreground">{x.terms ? `${x.terms} ngày` : 'Trả ngay'}</span>
+                      </TableCell>
+                      <TableCell className="wide">
+                        <span className="text-muted-foreground">{list[0] ? shortDate(list[0].date) : 'Không nợ'}</span>
+                      </TableCell>
+                      <TableCell className="text-right">
+                        <span className="money font-semibold">{millions(sum(list))}</span>
+                      </TableCell>
+                    </Row>
+                  )
+                })}
+              </TableBody>
+            </Table>
+          )}
+        </TabsContent>
       </Tabs>
-      {tab === 'orders' ? (
-        <Table>
-          <TableHeader>
-            <TableRow>
-              <TableHead>Đơn nhập</TableHead>
-              <TableHead className="wide">Hàng</TableHead>
-              <TableHead className="wide text-right">Số lượng</TableHead>
-              <TableHead className="wide">Hẹn giao</TableHead>
-              <TableHead>Trạng thái</TableHead>
-              <TableHead className="text-right">Tổng tiền</TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {book.purchases.map((o) => (
-              <Row key={o.id} t={o} openId={openId} onOpen={onOpen}>
-                <Name t={{ name: o.code }}>
-                  <div className="text-meta text-muted-foreground">{nameOf(o.supplierId)}</div>
-                </Name>
-                <TableCell className="wide">{contents(book, o)}</TableCell>
-                <TableCell className="wide num text-right">{counted(o)}</TableCell>
-                <TableCell className="wide">
-                  <span className="text-muted-foreground">{shortDate(o.expected)}</span>
-                </TableCell>
-                <TableCell>
-                  <PurchaseBadge o={o} />
-                </TableCell>
-                <TableCell className="text-right">
-                  <span className="money font-semibold">{dong(totalOf(o.lines))}</span>
-                </TableCell>
-              </Row>
-            ))}
-          </TableBody>
-        </Table>
-      ) : (
-        <Table>
-          <TableHeader>
-            <TableRow>
-              <TableHead>Nhà cung cấp</TableHead>
-              <TableHead className="wide">Điện thoại</TableHead>
-              <TableHead className="wide">Thời hạn trả</TableHead>
-              <TableHead className="wide">Trả gần nhất</TableHead>
-              <TableHead className="text-right">Còn phải trả</TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {book.suppliers.map((x) => {
-              const list = owing(book, x.id)
-              return (
-                <Row key={x.id} t={x} openId={openId} onOpen={onOpen}>
-                  <Name t={x}>
-                    <div className="text-meta text-muted-foreground">{x.supplies || 'Chưa ghi mặt hàng'}</div>
-                  </Name>
-                  <TableCell className="wide num">
-                    <span className="text-muted-foreground">{x.phone || 'Chưa có'}</span>
-                  </TableCell>
-                  <TableCell className="wide">
-                    <span className="text-muted-foreground">{x.terms ? `${x.terms} ngày` : 'Trả ngay'}</span>
-                  </TableCell>
-                  <TableCell className="wide">
-                    <span className="text-muted-foreground">{list[0] ? shortDate(list[0].date) : 'Không nợ'}</span>
-                  </TableCell>
-                  <TableCell className="text-right">
-                    <span className="money font-semibold">{millions(sum(list))}</span>
-                  </TableCell>
-                </Row>
-              )
-            })}
-          </TableBody>
-        </Table>
-      )}
     </>
   )
 }
@@ -438,6 +441,7 @@ export function SupplierDialog({
     supplier ?? { id: `n${Date.now()}`, name: '', phone: '', supplies: '', terms: 14 },
   )
   const [tried, setTried] = useState(false)
+  const guard = useLeave(useChanged(v), onClose)
   const field = (id: 'name' | 'phone' | 'supplies', label: string, hint = '') => (
     <div className="field">
       <label className="text-sm font-medium" htmlFor={`n-${id}`}>
@@ -455,7 +459,7 @@ export function SupplierDialog({
     </div>
   )
   return (
-    <Dialog open onOpenChange={(o) => !o && onClose()}>
+    <Dialog open onOpenChange={(o) => !o && guard.leave()}>
       <DialogContent className="sm:max-w-[480px]" aria-describedby={undefined}>
         <DialogTitle className="text-heading">{supplier ? 'Sửa nhà cung cấp' : 'Thêm nhà cung cấp'}</DialogTitle>
         <form
@@ -486,14 +490,7 @@ export function SupplierDialog({
                 </InputGroup>
               </div>
             </div>
-            <div className="flex mt-2 justify-end gap-3">
-              <Button variant="secondary" size="lg" type="button" onClick={onClose}>
-                Huỷ
-              </Button>
-              <Button size="lg" type="submit">
-                Lưu
-              </Button>
-            </div>
+            <Actions guard={guard} label="Lưu" />
           </div>
         </form>
       </DialogContent>

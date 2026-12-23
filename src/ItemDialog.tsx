@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { type RefObject, useEffect, useRef, useState } from 'react'
 import { cn } from '@/lib/utils'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -12,6 +12,7 @@ import { Separator } from '@/components/ui/separator'
 import { Textarea } from '@/components/ui/textarea'
 import { BookmarkSimpleIcon, CopyIcon } from '@phosphor-icons/react'
 import { DatePicker } from './DatePicker'
+import { LeaveBar, useChanged, useLeave } from './Leave'
 import { Panel } from './Panel'
 import { type Order, type Purchase, TEAM, countOf, totalOf } from './shop'
 import { type Item, type Kind, CATEGORIES, SALES, dayAt, dong, offsetOf, shortDate } from './data'
@@ -24,9 +25,20 @@ type FormProps = {
   onClose: () => void
   onSave: Save
   onDelete?: () => void
+  /** nơi để hộp bên ngoài lấy cách đóng có hỏi lại */ bind?: RefObject<() => void>
+  /** số tiền tính từ đơn nên chỉ đổi được ngày hẹn */ locked?: boolean
 }
 
-function ItemForm({ item, initialKind = 'out', owed = false, onClose, onSave, onDelete }: FormProps) {
+function ItemForm({
+  item,
+  initialKind = 'out',
+  owed = false,
+  onClose,
+  onSave,
+  onDelete,
+  bind,
+  locked = false,
+}: FormProps) {
   /** Tiền khách còn phải trả thường là của đội nhóm. */
   const firstOf = (k: Kind) => (owed && k === 'in' ? TEAM : CATEGORIES[k][0])
   const [kind, setKind] = useState<Kind>(item?.kind ?? initialKind)
@@ -61,6 +73,11 @@ function ItemForm({ item, initialKind = 'out', owed = false, onClose, onSave, on
     setDate(v)
     if (!item && offsetOf(v) > 0) setDone(false)
   }
+  const guard = useLeave(useChanged([kind, name, amount, date, done, category]), onClose)
+  // Hộp Thêm khoản nằm ngoài form này nên cần biết cách đóng có hỏi lại.
+  useEffect(() => {
+    if (bind) bind.current = guard.leave
+  })
   const err = (m: string | false | undefined, id: string) =>
     tried && m ? (
       <span className="text-meta text-danger" id={id}>
@@ -79,57 +96,63 @@ function ItemForm({ item, initialKind = 'out', owed = false, onClose, onSave, on
       }}
     >
       <div className="flex flex-col gap-4">
-        <Segmented
-          value={kind}
-          onValueChange={(v) => {
-            setKind(v as Kind)
-            setCategory(firstOf(v as Kind))
-          }}
-        >
-          <SegmentedItem value="in">Tiền vào</SegmentedItem>
-          <SegmentedItem value="out">Tiền ra</SegmentedItem>
-        </Segmented>
-        {!item && (
-          <div className="flex flex-col gap-1">
-            <span className="text-sm font-medium">Trạng thái</span>
-            <Segmented value={done ? 'yes' : 'no'} onValueChange={(v) => setState(v === 'yes')}>
-              <SegmentedItem value="no">Chưa {verb}</SegmentedItem>
-              <SegmentedItem value="yes">Đã {verb}</SegmentedItem>
+        {!locked && (
+          <>
+            <Segmented
+              value={kind}
+              onValueChange={(v) => {
+                setKind(v as Kind)
+                setCategory(firstOf(v as Kind))
+              }}
+            >
+              <SegmentedItem value="in">Tiền vào</SegmentedItem>
+              <SegmentedItem value="out">Tiền ra</SegmentedItem>
             </Segmented>
-          </div>
-        )}
-        <div className="flex flex-col gap-1">
-          <label className="text-sm font-medium" htmlFor="name">
-            Nội dung
-          </label>
-          <Input
-            id="name"
-            maxLength={80}
-            autoComplete="off"
-            value={name}
-            onChange={(e) => setName(e.target.value)}
-            aria-describedby="name-e"
-          />
-          {err(errors.name, 'name-e')}
-        </div>
-        <div className="grid grid-cols-2 gap-3">
-          <div className="flex flex-col gap-1">
-            <label className="text-sm font-medium" htmlFor="amount">
-              Số tiền
-            </label>
-            <InputGroup>
-              <InputGroupInput
-                id="amount"
-                inputMode="numeric"
+            {!item && (
+              <div className="flex flex-col gap-1">
+                <span className="text-sm font-medium">Trạng thái</span>
+                <Segmented value={done ? 'yes' : 'no'} onValueChange={(v) => setState(v === 'yes')}>
+                  <SegmentedItem value="no">Chưa {verb}</SegmentedItem>
+                  <SegmentedItem value="yes">Đã {verb}</SegmentedItem>
+                </Segmented>
+              </div>
+            )}
+            <div className="flex flex-col gap-1">
+              <label className="text-sm font-medium" htmlFor="name">
+                Nội dung
+              </label>
+              <Input
+                id="name"
+                maxLength={80}
                 autoComplete="off"
-                value={amount ? amount.toLocaleString('vi-VN') : ''}
-                aria-describedby="amount-e"
-                onChange={(e) => setAmount(Number(e.target.value.replace(/\D/g, '').slice(0, 12)))}
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                aria-describedby="name-e"
               />
-              <InputGroupAddon align="inline-end">₫</InputGroupAddon>
-            </InputGroup>
-            {err(errors.amount, 'amount-e')}
-          </div>
+              {err(errors.name, 'name-e')}
+            </div>
+          </>
+        )}
+        <div className="grid grid-cols-2 gap-3">
+          {!locked && (
+            <div className="flex flex-col gap-1">
+              <label className="text-sm font-medium" htmlFor="amount">
+                Số tiền
+              </label>
+              <InputGroup>
+                <InputGroupInput
+                  id="amount"
+                  inputMode="numeric"
+                  autoComplete="off"
+                  value={amount ? amount.toLocaleString('vi-VN') : ''}
+                  aria-describedby="amount-e"
+                  onChange={(e) => setAmount(Number(e.target.value.replace(/\D/g, '').slice(0, 12)))}
+                />
+                <InputGroupAddon align="inline-end">₫</InputGroupAddon>
+              </InputGroup>
+              {err(errors.amount, 'amount-e')}
+            </div>
+          )}
           <div className="flex flex-col gap-1">
             <label className="text-sm font-medium" htmlFor="date">
               {done ? 'Ngày' : `Hạn ${verb}`}
@@ -138,23 +161,25 @@ function ItemForm({ item, initialKind = 'out', owed = false, onClose, onSave, on
             {err(errors.date, 'date-e')}
           </div>
         </div>
-        <div className="flex flex-col gap-1">
-          <label className="text-sm font-medium" htmlFor="category">
-            Danh mục
-          </label>
-          <Select value={category} onValueChange={setCategory}>
-            <SelectTrigger className="w-full" id="category">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              {CATEGORIES[kind].map((c) => (
-                <SelectItem key={c} value={c}>
-                  {c}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </div>
+        {!locked && (
+          <div className="flex flex-col gap-1">
+            <label className="text-sm font-medium" htmlFor="category">
+              Danh mục
+            </label>
+            <Select value={category} onValueChange={setCategory}>
+              <SelectTrigger className="w-full" id="category">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {CATEGORIES[kind].map((c) => (
+                  <SelectItem key={c} value={c}>
+                    {c}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+        )}
         {canPlan && (
           <label className="flex items-start gap-2 text-sm">
             <Checkbox className="mt-0.5" checked={plan} onCheckedChange={(v) => setPlan(v === true)} />
@@ -165,7 +190,8 @@ function ItemForm({ item, initialKind = 'out', owed = false, onClose, onSave, on
           </label>
         )}
         {!item && <span className="text-meta text-muted-foreground">{hint}</span>}
-        <div className="flex mt-2 justify-between gap-3">
+        {bind && guard.asking && <LeaveBar guard={guard} />}
+        <div className="flex mt-2 justify-between gap-3" hidden={!!bind && guard.asking}>
           {onDelete ? (
             <Button variant="destructive" size="lg" type="button" onClick={onDelete}>
               Xoá
@@ -174,7 +200,7 @@ function ItemForm({ item, initialKind = 'out', owed = false, onClose, onSave, on
             <span />
           )}
           <div className="flex gap-3">
-            <Button variant="secondary" size="lg" type="button" onClick={onClose}>
+            <Button variant="secondary" size="lg" type="button" onClick={bind ? guard.leave : onClose}>
               Huỷ
             </Button>
             <Button variant={item ? 'soft' : 'default'} size="lg" type="submit">
@@ -198,11 +224,12 @@ export function AddDialog({
   onClose: () => void
   onSave: Save
 }) {
+  const leave = useRef(onClose)
   return (
-    <Dialog open onOpenChange={(o) => !o && onClose()}>
+    <Dialog open onOpenChange={(o) => !o && leave.current()}>
       <DialogContent className="sm:max-w-[480px]" aria-describedby={undefined}>
         <DialogTitle className="text-heading">Thêm khoản</DialogTitle>
-        <ItemForm item={null} initialKind={kind} owed={owed} onClose={onClose} onSave={onSave} />
+        <ItemForm item={null} initialKind={kind} owed={owed} onClose={onClose} onSave={onSave} bind={leave} />
       </DialogContent>
     </Dialog>
   )
@@ -211,7 +238,7 @@ export function AddDialog({
 const reminder = (t: Item, deposit?: number) =>
   `Chào ${t.name}, Sân Nhà Sport xin nhắc ${deposit ? `phần còn lại ${dong(t.amount)} (đã đặt cọc ${dong(deposit)})` : `khoản ${dong(t.amount)}`} hẹn ngày ${shortDate(t.date)}. Mình cho shop xin ngày chuyển khoản dự kiến nhé. Cảm ơn bạn!`
 
-type PanelProps = Required<Omit<FormProps, 'item' | 'initialKind' | 'owed'>> & {
+type PanelProps = Required<Omit<FormProps, 'item' | 'initialKind' | 'owed' | 'bind' | 'locked'>> & {
   item: Item
   onPin: () => void
   onDone: () => void
@@ -247,6 +274,13 @@ export function ItemPanel({
       : o
         ? `Đến hạn ${shortDate(item.date)}, còn ${o} ngày`
         : 'Đến hạn hôm nay'
+  /** Khoản tính từ đơn mà sửa hay xoá ở đây thì sổ lệch với doanh thu và kho. */
+  const fixed =
+    orders.length > 0
+      ? `Số tiền tính từ ${orders.length === 1 ? 'đơn hàng' : 'các đơn'} ở trên nên không sửa hay xoá ở đây được. Muốn đổi thì mở đơn gốc.`
+      : purchase
+        ? `Số tiền tính từ đơn nhập ${purchase.code} nên không sửa hay xoá ở đây được. Muốn đổi thì mở đơn nhập.`
+        : ''
   const pin = (
     <Button
       variant="ghost"
@@ -327,7 +361,16 @@ export function ItemPanel({
         </div>
       )}
       <Separator className="my-6" />
-      <ItemForm item={item} onClose={onClose} onSave={onSave} onDelete={onDelete} />
+      {fixed && <p className="mb-4 text-sm text-muted-foreground">{fixed}</p>}
+      {!(fixed && item.done) && (
+        <ItemForm
+          item={item}
+          locked={!!fixed}
+          onClose={onClose}
+          onSave={onSave}
+          onDelete={fixed ? undefined : onDelete}
+        />
+      )}
     </Panel>
   )
 }

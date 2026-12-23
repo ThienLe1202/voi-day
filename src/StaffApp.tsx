@@ -53,6 +53,7 @@ import { type Book, dong } from './data'
 import { type Role, RoleMenu, type StaffView, staffOrderFromHash, staffViewFromHash } from './role'
 import { type Product, STATUS, levels, setMissing, setStatus, swap, takeBack, totalOf, transfer } from './shop'
 import { closeShift, openShift, startShift } from './store'
+import { keepCart, loadCart } from './kept'
 import { THEMES, type Theme } from './theme'
 
 const NAV: { id: StaffView; label: string; Icon: typeof LockKeyIcon }[] = [
@@ -87,7 +88,8 @@ type Props = {
 export function StaffApp({ me, book, theme, onTheme, onRole, onSave }: Props) {
   const [place, setPlace] = useState(here),
     { view, code } = place
-  const [cart, setCart] = useState<Cart>(EMPTY_CART)
+  const [cart, setCart] = useState<Cart>(() => loadCart(me, book))
+  useEffect(() => keepCart(me, cart), [me, cart])
   /** Việc làm tiếp sau khi đồng ý bỏ đơn đang nhập. */
   const [dropping, setDropping] = useState<{ then?: () => void } | null>(null)
   const [paid, setPaid] = useState<Paid | null>(null)
@@ -131,6 +133,14 @@ export function StaffApp({ me, book, theme, onTheme, onRole, onSave }: Props) {
     { ready, stuck } = packList(book)
   const order = code ? book.orders.find((o) => o.code === code) : undefined,
     product = view === 'ton-kho' ? book.products.find((p) => p.id === openId) : undefined
+  const title = order
+    ? `Đơn ${order.code}`
+    : view === 'doi-tra'
+      ? 'Đổi, trả hàng'
+      : NAV.find((n) => n.id === view)!.label
+  useEffect(() => {
+    document.title = `${title} | Vơi Đầy`
+  }, [title])
   const go = (id: string) => {
     location.hash = id
   }
@@ -293,7 +303,10 @@ export function StaffApp({ me, book, theme, onTheme, onRole, onSave }: Props) {
                 if (r.lines.length) {
                   const made = swap(book, r.order.id, r.back, r.lines, r.reason, r.broken, r.by)
                   onSave(`Đã đổi hàng, đơn mới ${made.order.code}`, made.book)
-                } else onSave(`Đã trả tiền đơn ${r.order.code}`, takeBack(book, r.order.id, r.back, r.reason, r.broken))
+                } else {
+                  const by = r.by === 'bank' && r.order.pay === 'cash' ? 'bank' : undefined
+                  onSave(`Đã trả tiền đơn ${r.order.code}`, takeBack(book, r.order.id, r.back, r.reason, r.broken, by))
+                }
                 setSwapping({ n: swapping.n + 1 })
               }}
             />

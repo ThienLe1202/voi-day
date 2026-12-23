@@ -53,6 +53,13 @@ export const dayAt = (offset: number) => {
   d.setDate(d.getDate() + offset)
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
 }
+/** Giờ bắt đầu của ca đang mở. Mở web trước giờ đó, ví dụ lúc 2 giờ sáng, thì lấy nửa tiếng trước cho ca không mở ở giờ chưa tới. */
+export function startedBy(from: string) {
+  const d = new Date(),
+    now = d.getHours() * 60 + d.getMinutes(),
+    at = Math.max(0, now - 30)
+  return from <= `${pad(Math.floor(now / 60))}:${pad(now % 60)}` ? from : `${pad(Math.floor(at / 60))}:${pad(at % 60)}`
+}
 export const offsetOf = (date: string) => {
   const [y, m, d] = date.split('-').map(Number)
   const t = new Date()
@@ -67,12 +74,11 @@ export function toToday(b: Book): Book {
   const next: Book = JSON.parse(JSON.stringify({ ...b, day }), (_, v) =>
     typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v) ? dayAt(offsetOf(v) + gap) : v,
   )
-  const now = new Date().toTimeString().slice(0, 5),
-    later = (iso: string) => new Date(Date.parse(iso) + gap * 864e5).toISOString()
+  const later = (iso: string) => new Date(Date.parse(iso) + gap * 864e5).toISOString()
   return {
     ...next,
     // Ca đang mở không thể bắt đầu ở giờ chưa tới.
-    shifts: next.shifts.map((s) => (!s.to && s.from > now ? { ...s, from: now } : s)),
+    shifts: next.shifts.map((s) => (s.to ? s : { ...s, from: startedBy(s.from) })),
     sync: Object.fromEntries(Object.entries(next.sync).map(([c, s]) => [c, { ...s, at: later(s.at) }])) as Book['sync'],
   }
 }

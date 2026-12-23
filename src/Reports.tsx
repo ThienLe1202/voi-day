@@ -11,6 +11,8 @@ import { CHANNELS, type Channel, type Order, type Product, isSale } from './shop
 import { PageHead, Row } from './views'
 import { Button } from '@/components/ui/button'
 
+/** Các khoản trả theo tháng. */
+const MONTHLY = ['Lương', 'Mặt bằng & vận hành', 'Thuế & phí']
 const percent = (n: number) => `${(n * 100).toLocaleString('vi-VN', { maximumFractionDigits: 1 })}%`
 
 export function ReportsView({
@@ -63,9 +65,11 @@ export function ReportsView({
     })
     .sort((a, b) => b.profit - a.profit)
   // Tiền nhập hàng không trừ ở đây vì đã nằm trong giá vốn của hàng bán ra; tiền hoàn cho khách đã trừ khỏi doanh thu.
+  // Chi phí trả một lần mỗi tháng thì chia đều theo ngày, để kỳ ngắn không lãi hơn kỳ dài chỉ vì chưa tới ngày trả.
   const spend = book.items
     .filter((t) => t.kind === 'out' && t.done && t.category !== 'Nhập hàng' && !t.name.startsWith('Hoàn tiền'))
-    .filter(within(0, n))
+    .filter((t) => within(0, MONTHLY.includes(t.category) ? 30 : n)(t))
+    .map((t) => (MONTHLY.includes(t.category) ? { ...t, amount: (t.amount * n) / 30 } : t))
   const costs = Object.entries(Object.groupBy(spend, (t) => t.category))
       .map(([name, list]) => ({ name, total: sum(list!) }))
       .sort((a, b) => b.total - a.total),
@@ -215,7 +219,10 @@ export function ReportsView({
               </dt>
               <dd className="money">−{millions(now.fee)}</dd>
               {costs.map((c) => [
-                <dt key={c.name}>{c.name}</dt>,
+                <dt key={c.name}>
+                  {c.name}
+                  {n < 30 && MONTHLY.includes(c.name) && <small>{n} ngày của chi phí 30 ngày qua</small>}
+                </dt>,
                 <dd key={`${c.name}-n`} className="money">
                   −{millions(c.total)}
                 </dd>,

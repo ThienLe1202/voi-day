@@ -80,7 +80,7 @@ const Short = ({ n, sign = '' }: { n: number; sign?: string }) => (
 
 const CARDS = {
   sales: 'Doanh thu',
-  todo: 'Đơn cần xử lý',
+  todo: 'Tình trạng đơn',
   compare: 'So sánh kênh bán',
   store: 'Cửa hàng hôm nay',
   stock: 'Cần nhập thêm',
@@ -397,7 +397,7 @@ function TodoCard({ book, onOrders, onNew }: { book: Book; onOrders: (t: OrderTa
   ]
   return (
     <Tile
-      title="Đơn cần xử lý"
+      title="Tình trạng đơn"
       addLabel="Tạo đơn"
       onAdd={onNew}
       menu={<DropdownMenuItem onSelect={() => onOrders('all')}>Mở mọi đơn hàng</DropdownMenuItem>}

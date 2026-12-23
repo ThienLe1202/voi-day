@@ -26,6 +26,7 @@ import { onSale, priceOn } from './channels'
 import { coverOf, photoOf } from './photos'
 import { STATE } from './Listing'
 import { DatePicker } from './DatePicker'
+import { type Leave, LeaveBar, useChanged, useLeave } from './Leave'
 import { Panel } from './Panel'
 import { type Book, dayAt, dong, millions, shortDate } from './data'
 import {
@@ -472,16 +473,19 @@ export const MoneyField = ({
     {error && <span className="text-meta text-danger">{error}</span>}
   </div>
 )
-export const Actions = ({ onClose, label }: { onClose: () => void; label: string }) => (
-  <div className="flex mt-2 justify-end gap-3">
-    <Button variant="secondary" size="lg" type="button" onClick={onClose}>
-      Huỷ
-    </Button>
-    <Button size="lg" type="submit">
-      {label}
-    </Button>
-  </div>
-)
+export const Actions = ({ guard, label }: { guard: Leave; label: string }) =>
+  guard.asking ? (
+    <LeaveBar guard={guard} />
+  ) : (
+    <div className="flex mt-2 justify-end gap-3">
+      <Button variant="secondary" size="lg" type="button" onClick={guard.leave}>
+        Huỷ
+      </Button>
+      <Button size="lg" type="submit">
+        {label}
+      </Button>
+    </div>
+  )
 
 /** Nhập hàng hoặc kiểm kho cho từng phân loại. */
 export function StockDialog({
@@ -542,8 +546,9 @@ export function StockDialog({
     ),
     changed = Object.entries(counted).some(([v, n]) => n !== all[v].on || all[v].lost > 0)
   const isIn = mode === 'in'
+  const guard = useLeave(useChanged([Object.entries(qty).filter(([, n]) => n), costs, newName]), onClose)
   return (
-    <Dialog open onOpenChange={(o) => !o && onClose()}>
+    <Dialog open onOpenChange={(o) => !o && guard.leave()}>
       <DialogContent className="sm:max-w-[520px]" aria-describedby={undefined}>
         <DialogTitle className="text-heading">{isIn ? 'Nhập hàng' : 'Kiểm kho'}</DialogTitle>
         <form
@@ -728,7 +733,7 @@ export function StockDialog({
                   : 'Nhập số đếm được ở phân loại bị lệch. Để trống nếu đúng.'}
               </span>
             )}
-            <Actions onClose={onClose} label={isIn ? (arrived === 'yes' ? 'Nhập kho' : 'Đặt hàng') : 'Lưu kiểm kho'} />
+            <Actions guard={guard} label={isIn ? (arrived === 'yes' ? 'Nhập kho' : 'Đặt hàng') : 'Lưu kiểm kho'} />
           </div>
         </form>
       </DialogContent>
@@ -778,8 +783,9 @@ export function ProductDialog({
     price: !price && 'Nhập giá bán',
   }
   const id = product?.id ?? `s${Date.now()}`
+  const guard = useLeave(useChanged([name, sku, group, brand, price, cost, min, colors, sizes]), onClose)
   return (
-    <Dialog open onOpenChange={(o) => !o && onClose()}>
+    <Dialog open onOpenChange={(o) => !o && guard.leave()}>
       <DialogContent className="sm:max-w-[520px]" aria-describedby={undefined}>
         <DialogTitle className="text-heading">{product ? 'Sửa sản phẩm' : 'Thêm sản phẩm'}</DialogTitle>
         <form
@@ -919,7 +925,7 @@ export function ProductDialog({
                 Tạo {names.length} phân loại, tồn ban đầu bằng 0. Bấm Nhập hàng để thêm số lượng.
               </span>
             )}
-            <Actions onClose={onClose} label="Lưu" />
+            <Actions guard={guard} label="Lưu" />
           </div>
         </form>
       </DialogContent>

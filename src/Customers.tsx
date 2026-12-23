@@ -10,7 +10,9 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { Textarea } from '@/components/ui/textarea'
 import { CopyIcon, MagnifyingGlassIcon, PencilSimpleIcon, PlusIcon, XIcon } from '@phosphor-icons/react'
+import { useChanged, useLeave } from './Leave'
 import { Panel } from './Panel'
+import { Actions } from './Products'
 import { type Book, byDate, dong, millions, offsetOf, shortDate } from './data'
 import { type Customer, type CustomerStat, STATUS, TEAM, customerStats, totalOf } from './shop'
 import { Name, PageHead, Row, Stats } from './views'
@@ -359,6 +361,7 @@ export function CustomerDialog({
     error = !name
       ? 'Nhập tên khách'
       : names.some((n) => n.toLowerCase() === name.toLowerCase()) && 'Đã có khách tên này'
+  const guard = useLeave(useChanged(v), onClose)
   const field = (id: 'name' | 'phone' | 'place', label: string) => (
     <div className="field">
       <label className="text-sm font-medium" htmlFor={`c-${id}`}>
@@ -375,7 +378,7 @@ export function CustomerDialog({
     </div>
   )
   return (
-    <Dialog open onOpenChange={(o) => !o && onClose()}>
+    <Dialog open onOpenChange={(o) => !o && guard.leave()}>
       <DialogContent className="sm:max-w-[480px]" aria-describedby={undefined}>
         <DialogTitle className="text-heading">{customer ? 'Sửa khách hàng' : 'Thêm khách'}</DialogTitle>
         <form
@@ -396,14 +399,7 @@ export function CustomerDialog({
               {field('phone', 'Điện thoại')}
               {field('place', 'Địa chỉ')}
             </div>
-            <div className="flex mt-2 justify-end gap-3">
-              <Button variant="secondary" size="lg" type="button" onClick={onClose}>
-                Huỷ
-              </Button>
-              <Button size="lg" type="submit">
-                Lưu
-              </Button>
-            </div>
+            <Actions guard={guard} label="Lưu" />
           </div>
         </form>
       </DialogContent>

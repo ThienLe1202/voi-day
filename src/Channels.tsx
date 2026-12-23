@@ -7,7 +7,7 @@ import { Segmented, SegmentedItem } from '@/components/ui/segmented'
 import { Select, SelectContent, SelectItem, SelectSeparator, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Separator } from '@/components/ui/separator'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
-import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import {
   ArrowSquareOutIcon,
   ArrowsClockwiseIcon,
@@ -109,7 +109,7 @@ export function ChannelsView({ lost, book, tab, setTab, openId, onOpen, onEdit, 
       />
       <Demo />
       <LostList {...lost} book={book} />
-      <Tabs value={tab} onValueChange={(v) => setTab(v as ChannelTab)}>
+      <Tabs className="gap-0" value={tab} onValueChange={(v) => setTab(v as ChannelTab)}>
         <TabsList variant="line" className="scrolltabs mb-6">
           <TabsTrigger value="all">Tổng quan</TabsTrigger>
           <TabsTrigger value="web">
@@ -119,10 +119,12 @@ export function ChannelsView({ lost, book, tab, setTab, openId, onOpen, onEdit, 
             Shopee, TikTok Shop<span className="count">{book.market.length}</span>
           </TabsTrigger>
         </TabsList>
+        <TabsContent value={tab} className="min-w-0">
+          {tab === 'all' && <Overview book={book} gaps={gaps} onOpen={onOpen} openId={openId} onSync={onSync} />}
+          {tab === 'web' && <WebList book={book} onEdit={onEdit} />}
+          {tab === 'market' && <MarketList book={book} openId={openId} onOpen={onOpen} loose={loose} />}
+        </TabsContent>
       </Tabs>
-      {tab === 'all' && <Overview book={book} gaps={gaps} onOpen={onOpen} openId={openId} onSync={onSync} />}
-      {tab === 'web' && <WebList book={book} onEdit={onEdit} />}
-      {tab === 'market' && <MarketList book={book} openId={openId} onOpen={onOpen} loose={loose} />}
     </>
   )
 }
