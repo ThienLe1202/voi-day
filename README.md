@@ -2,6 +2,8 @@
 
 Bản mẫu web giúp chủ shop quần áo và giày thể thao quản lý bốn kênh bán ở cùng một nơi: cửa hàng, web riêng, Shopee và TikTok Shop. Mọi kênh dùng chung một kho và một danh sách đơn, tiền từ đơn hàng nối thẳng vào dự báo quỹ.
 
+**[Mở web chạy thử](https://thienle1202.github.io/voi-day/)**
+
 Đây là dự án cá nhân làm cho portfolio UI/UX.
 
 ![Trang chủ của chủ shop](docs/trang-chu.png)
