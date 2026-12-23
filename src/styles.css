@@ -298,6 +298,77 @@
     align-items: center;
     margin-bottom: 24px;
   }
+  /* Bốn số tiền chính, mỗi số một khung bấm được */
+  .figures {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+    margin-bottom: 24px;
+  }
+  .figures button {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    padding: 14px;
+    box-sizing: border-box;
+    border: 1px solid var(--border-subtle);
+    border-radius: 12px;
+    background: var(--card);
+    text-align: left;
+  }
+  .figures button:hover {
+    background: var(--subtle);
+  }
+  .figures button > span {
+    font-size: 14px;
+    line-height: 20px;
+    font-weight: 500;
+    color: var(--muted-foreground);
+  }
+  .figures b {
+    margin: 4px 0 6px;
+    font-size: var(--type-title);
+    line-height: var(--type-title-line);
+    font-weight: 600;
+    white-space: nowrap;
+  }
+  .figures .amount {
+    letter-spacing: var(--type-tight);
+  }
+  .figures b small {
+    font-size: 0.6em;
+    color: var(--muted-foreground);
+  }
+  .figures .full {
+    display: none;
+  }
+  .figures button > small {
+    font-size: var(--type-meta);
+    line-height: var(--type-meta-line);
+    color: var(--muted-foreground);
+  }
+  .figures button > small[data-alert] {
+    color: var(--danger);
+  }
+  @container main (min-width: 480px) {
+    .figures {
+      gap: 16px;
+    }
+    .figures button {
+      padding: 18px 20px;
+    }
+    .figures .full {
+      display: inline;
+    }
+    .figures .brief {
+      display: none;
+    }
+  }
+  @container main (min-width: 820px) {
+    .figures {
+      grid-template-columns: repeat(4, 1fr);
+    }
+  }
   .tiles {
     display: grid;
     gap: 24px;
@@ -357,23 +428,21 @@
   .shield.warn {
     color: var(--destructive);
   }
-  .fund h2 {
-    font-size: 14px;
-    font-weight: 500;
-    color: var(--muted-foreground);
-  }
-  .big {
-    font-size: var(--type-display);
-    line-height: var(--type-display-line);
-    font-weight: 600;
+  .fund .top p {
     margin-top: 2px;
-  }
-  .big .amount {
-    letter-spacing: var(--type-tight);
-  }
-  .big small {
-    font-size: 0.55em;
     color: var(--muted-foreground);
+    font-variant-numeric: tabular-nums;
+  }
+  .fund > .sales {
+    height: 206px;
+    padding-top: 16px;
+    box-sizing: border-box;
+  }
+  .fund > .cells {
+    margin: 0 24px;
+    padding: 16px 0 18px !important;
+    border-top: 1px solid var(--border-subtle);
+    border-bottom: 0;
   }
   .period {
     align-items: center;
@@ -1414,6 +1483,9 @@
     .fund .top,
     .period {
       padding: 0 18px;
+    }
+    .fund > .cells {
+      margin: 0 18px;
     }
     .banner > button,
     .banner ul {

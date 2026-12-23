@@ -86,6 +86,10 @@ export const shortDate = (date: string) => `${date.slice(8)}/${date.slice(5, 7)}
 export const millions = (n: number) => `${(n / 1e6).toLocaleString('vi-VN', { maximumFractionDigits: 1 })} tr`
 export const dong = (n: number) => `${n.toLocaleString('vi-VN')}\u00a0₫`
 export const sum = (items: Item[]) => items.reduce((s, t) => s + t.amount, 0)
+/** Tiền đã bán được mà sàn, cổng thanh toán hay bên giao hàng còn giữ. Không gồm tiền bán dự kiến và nợ của đội nhóm. */
+export const heldItems = (b: Book) => b.items.filter((t) => t.settle && !t.done).sort(byDate)
+/** Các khoản phải trả đến hạn từ hôm nay tới 7 ngày nữa, không gồm khoản đã quá hạn. */
+export const dueSoon = (items: Item[]) => items.filter((t) => offsetOf(t.date) >= 0 && offsetOf(t.date) <= 7)
 export const byDate = (a: Item, b: Item) => a.date.localeCompare(b.date)
 
 const signed = (t: Item) => (t.kind === 'in' ? t.amount : -t.amount)

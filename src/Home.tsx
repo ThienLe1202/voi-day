@@ -18,7 +18,6 @@ import {
   type Product,
   type Variant,
   CHANNELS,
-  TEAM,
   daysLeft,
   levels,
   shortOrders,
@@ -49,7 +48,10 @@ import {
   balance,
   byDate,
   dayAt,
+  dong,
+  dueSoon,
   forecast,
+  heldItems,
   history,
   lowestDay,
   millions,
@@ -76,14 +78,119 @@ const Short = ({ n, sign = '' }: { n: number; sign?: string }) => (
   <Amount text={sign + millions(n).replace(' tr', '')} unit="tr" />
 )
 
+/** Một số tiền chính: nhãn, số, một dòng giải thích. Bấm vào thì mở màn có chi tiết. Khung hẹp dùng số rút gọn. */
+const Figure = ({
+  label,
+  n,
+  note,
+  alert,
+  onOpen,
+}: {
+  label: string
+  n: number
+  note: string
+  alert?: boolean
+  onOpen: () => void
+}) => (
+  <button onClick={onOpen}>
+    <span>{label}</span>
+    <b>
+      <span className="full">
+        <Amount text={n.toLocaleString('vi-VN')} unit="₫" />
+      </span>
+      <span className="brief">
+        <Short n={n} />
+      </span>
+    </b>
+    <small data-alert={alert ? '' : undefined}>{note}</small>
+  </button>
+)
+
+function Figures({
+  book,
+  low,
+  onHeld,
+  onDebt,
+}: {
+  book: Book
+  /** ngày quỹ xuống dưới mức an toàn, nếu có */ low: { date: string; left: number } | null
+  onHeld: () => void
+  onDebt: (kind: Kind) => void
+}) {
+  const [before, today] = salesByDay(book, 2),
+    ratio = before.total ? today.total / before.total - 1 : null,
+    percent = Math.round(Math.abs(ratio ?? 0) * 100)
+  const held = heldItems(book),
+    next = held.find((t) => offsetOf(t.date) >= 0)
+  const owed = book.items.filter((t) => !t.done && t.kind === 'out'),
+    due = dueSoon(owed),
+    late = owed.filter((t) => offsetOf(t.date) < 0)
+  return (
+    <section className="figures" aria-label="Số tiền chính">
+      <Figure
+        label="Doanh thu hôm nay"
+        n={today.total}
+        note={`${today.count} đơn, ${
+          ratio === null
+            ? 'hôm qua chưa bán được'
+            : percent
+              ? `${ratio > 0 ? 'hơn' : 'kém'} hôm qua ${percent}%`
+              : 'bằng hôm qua'
+        }`}
+        onOpen={() => {
+          location.hash = 'bao-cao'
+        }}
+      />
+      <Figure
+        label="Quỹ hiện có"
+        n={balance(book)}
+        note={
+          low
+            ? `Ngày ${low.date} ${low.left < 0 ? 'sẽ thiếu' : 'chỉ còn'} ${millions(Math.abs(low.left))}`
+            : 'Đủ dùng trong 30 ngày tới'
+        }
+        alert={!!low}
+        onOpen={() => {
+          location.hash = 'tong-quan'
+        }}
+      />
+      <Figure
+        label="Tiền chưa về túi"
+        n={sum(held)}
+        note={
+          next
+            ? `Lần tới ${shortDate(next.date)}, ${millions(next.amount)}`
+            : held.length
+              ? 'Đã quá ngày đối soát'
+              : 'Các kênh đã trả hết'
+        }
+        onOpen={onHeld}
+      />
+      <Figure
+        label="Sắp phải trả"
+        n={sum(due)}
+        note={
+          late.length
+            ? `${due.length} khoản trong 7 ngày, ${millions(sum(late))} quá hạn`
+            : due.length
+              ? `${due.length} khoản trong 7 ngày tới`
+              : 'Không có khoản nào trong 7 ngày tới'
+        }
+        alert={late.length > 0}
+        onOpen={() => onDebt('out')}
+      />
+    </section>
+  )
+}
+
 const CARDS = {
-  sales: 'Doanh thu',
+  sales: 'Doanh thu 14 ngày',
   todo: 'Tình trạng đơn',
   compare: 'So sánh kênh bán',
   store: 'Cửa hàng hôm nay',
   stock: 'Cần nhập thêm',
-  balance: 'Quỹ hôm nay',
-  channels: 'Tiền chưa về túi',
+  balance: 'Quỹ theo ngày',
+  channels: 'Tiền chưa về túi theo kênh',
   out: 'Phải trả',
   in: 'Phải thu',
   months: 'Thu chi trong tháng',
@@ -105,6 +212,7 @@ type Props = {
   onOpen: (id: string) => void
   onAdd: (kind: Kind) => void
   onDebt: (kind: Kind) => void
+  /** mở chi tiết tiền các kênh còn giữ */ onHeld: () => void
   onOrders: (t: OrderTab) => void
   onNewOrder: () => void
   onReceive: (product: string) => void
@@ -112,7 +220,18 @@ type Props = {
   onMove: (product: string, variant: string) => void
 }
 
-export function HomeView({ onSell, onMove, book, onOpen, onAdd, onDebt, onOrders, onNewOrder, onReceive }: Props) {
+export function HomeView({
+  onSell,
+  onMove,
+  book,
+  onOpen,
+  onAdd,
+  onDebt,
+  onHeld,
+  onOrders,
+  onNewOrder,
+  onReceive,
+}: Props) {
   const [hidden, setHidden] = useState(loadHidden)
   const [expanded, setExpanded] = useState(false)
   useEffect(() => {
@@ -254,6 +373,7 @@ export function HomeView({ onSell, onMove, book, onOpen, onAdd, onDebt, onOrders
           </DropdownMenuContent>
         </DropdownMenu>
       </div>
+      <Figures book={book} low={danger ? { date, left: curve[low] } : null} onHeld={onHeld} onDebt={onDebt} />
       <div className="tiles">
         {show('sales') && <SalesCard book={book} />}
         {show('todo') && <TodoCard book={book} onOrders={onOrders} onNew={onNewOrder} />}
@@ -263,7 +383,7 @@ export function HomeView({ onSell, onMove, book, onOpen, onAdd, onDebt, onOrders
           <StockCard rows={restock.slice(0, 5)} more={restock.length - 5} onOpen={onOpen} onReceive={onReceive} />
         )}
         {show('balance') && <BalanceCard book={book} danger={danger} />}
-        {show('channels') && <ChannelCard book={book} onAdd={() => onAdd('in')} onDebt={onDebt} />}
+        {show('channels') && <ChannelCard book={book} onAdd={() => onAdd('in')} onDebt={onDebt} onHeld={onHeld} />}
         {show('out') && <DebtCard book={book} kind="out" onAdd={onAdd} onDebt={onDebt} onOpen={onOpen} />}
         {show('in') && <DebtCard book={book} kind="in" onAdd={onAdd} onDebt={onDebt} onOpen={onOpen} />}
       </div>
@@ -310,28 +430,43 @@ type Restock = { p: Product; v: Variant; l: Level; h: Health }
 function SalesCard({ book }: { book: Book }) {
   const [at, setAt] = useState<number | null>(null)
   const days = salesByDay(book, 14),
-    total = days.reduce((s, d) => s + d.total, 0),
-    count = days.reduce((s, d) => s + d.count, 0),
-    day = days[at ?? 13]
+    top = days.reduce((a, d) => (d.total > a.total ? d : a)),
+    day = at === null ? null : days[at],
+    all = measure(
+      book,
+      book.orders.filter((o) => -offsetOf(o.date) < 14),
+    )
   return (
     <section className="tile fund">
       <div className="top">
         <div>
-          <h2>Doanh thu {at === null || at === 13 ? 'hôm nay' : `ngày ${shortDate(day.date)}`}</h2>
-          <div className="big">
-            <Amount text={day.total.toLocaleString('vi-VN')} unit="₫" />
-          </div>
+          <h2>Doanh thu 14 ngày qua</h2>
+          <p>
+            {day
+              ? `${at === 13 ? 'Hôm nay' : `Ngày ${shortDate(day.date)}`} ${dong(day.total)}, ${day.count} đơn`
+              : top.total
+                ? `Cao nhất ngày ${shortDate(top.date)}, ${millions(top.total)}`
+                : 'Chưa có đơn nào'}
+          </p>
         </div>
       </div>
-      <div className="period">
-        <span>{day.count} đơn</span>
-        <span className="flows">
-          <span>
-            14 ngày qua <Short n={total} /> · {count} đơn
-          </span>
-        </span>
-      </div>
       <DayBars days={days} at={at} setAt={setAt} />
+      <dl className="cells">
+        {(
+          [
+            ['Doanh thu', all.revenue],
+            ['Phí kênh', all.fee],
+            ['Lãi sau phí', all.profit],
+          ] as const
+        ).map(([k, n]) => (
+          <div key={k}>
+            <dt>{k}</dt>
+            <dd>
+              <Short n={n} />
+            </dd>
+          </div>
+        ))}
+      </dl>
     </section>
   )
 }
@@ -567,7 +702,7 @@ function BalanceCard({ book, danger }: { book: Book; danger: boolean }) {
       <div className="top">
         <div>
           <h2>
-            Quỹ hôm nay
+            Quỹ theo ngày
             <span
               className={danger ? 'shield warn' : 'shield'}
               title={danger ? 'Sắp xuống dưới mức an toàn' : 'Trên mức an toàn trong 30 ngày tới'}
@@ -575,9 +710,6 @@ function BalanceCard({ book, danger }: { book: Book; danger: boolean }) {
               {danger ? <ShieldWarningIcon size={15} /> : <ShieldCheckIcon size={15} />}
             </span>
           </h2>
-          <div className="big">
-            <Amount text={balance(book).toLocaleString('vi-VN')} unit="₫" />
-          </div>
         </div>
         <ToggleGroup
           type="single"
@@ -777,9 +909,19 @@ const Mark = ({ muted }: { muted: boolean }) => (
   </svg>
 )
 
-function ChannelCard({ book, onAdd, onDebt }: { book: Book; onAdd: () => void; onDebt: (k: Kind) => void }) {
-  const waiting = book.items.filter((t) => !t.done && t.kind === 'in')
-  const rows = ['Shopee', 'TikTok Shop', 'Web riêng', TEAM].map((name) => ({
+function ChannelCard({
+  book,
+  onAdd,
+  onDebt,
+  onHeld,
+}: {
+  book: Book
+  onAdd: () => void
+  onDebt: (k: Kind) => void
+  onHeld: () => void
+}) {
+  const waiting = heldItems(book)
+  const rows = ONLINE.map((name) => ({
     name,
     total: sum(waiting.filter((t) => t.category === name)),
   }))
@@ -793,7 +935,7 @@ function ChannelCard({ book, onAdd, onDebt }: { book: Book; onAdd: () => void; o
       <ul className="channels">
         {rows.map((r) => (
           <li key={r.name}>
-            <button onClick={() => onDebt('in')}>
+            <button onClick={onHeld}>
               <Mark muted={!r.total} />
               <span>{r.name}</span>
               <Short n={r.total} />
@@ -821,7 +963,7 @@ function DebtCard({
   const open = book.items.filter((t) => !t.done && t.kind === kind).sort(byDate)
   const late = open.filter((t) => offsetOf(t.date) < 0),
     coming = open.filter((t) => offsetOf(t.date) >= 0),
-    week = coming.filter((t) => offsetOf(t.date) <= 7),
+    week = dueSoon(open),
     next = coming[0]
   const cell = (label: string, list: Item[]) => (
     <div key={label}>

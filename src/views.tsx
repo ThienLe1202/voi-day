@@ -34,7 +34,9 @@ import {
   byDate,
   dayAt,
   dayLabel,
+  dueSoon,
   forecast,
+  heldItems,
   inForecast,
   lowestDay,
   millions,
@@ -125,7 +127,10 @@ export function ForecastView({ book, preview, setPreview, onMove, openId, onOpen
   const live = inForecast(book.items),
     soon = live.filter((t) => slotOf(t) <= 14).sort(byDate)
   const waiting = book.items.filter((t) => !t.done && t.kind === 'in')
-  const channels = Object.entries(Object.groupBy(waiting, (t) => t.category))
+  const held = heldItems(book),
+    plans = waiting.filter((t) => t.from),
+    owed = waiting.filter((t) => !t.settle && !t.from)
+  const channels = Object.entries(Object.groupBy(held, (t) => t.category))
     .map(([name, list]) => ({ name, list: list!.sort(byDate), total: sum(list!) }))
     .sort((a, b) => b.total - a.total)
   const danger = value < SAFE
@@ -244,10 +249,10 @@ export function ForecastView({ book, preview, setPreview, onMove, openId, onOpen
             <span className="text-muted-foreground">Không có khoản nào trong 14 ngày tới.</span>
           )}
         </section>
-        <section>
+        <section id="tien-chua-ve" className="scroll-mt-6">
           <div className="flex mb-4 items-baseline justify-between">
             <h2 className="text-heading">Tiền chưa về túi</h2>
-            <span className="money text-meta text-muted-foreground">{millions(sum(waiting))}</span>
+            <span className="money text-meta text-muted-foreground">{millions(sum(held))}</span>
           </div>
           <div className="flex flex-col gap-6">
             {channels.map((c) => {
@@ -272,8 +277,24 @@ export function ForecastView({ book, preview, setPreview, onMove, openId, onOpen
                 </div>
               )
             })}
-            {!channels.length && <span className="text-muted-foreground">Không còn khoản nào chờ về.</span>}
+            {!channels.length && <span className="text-muted-foreground">Các kênh đã trả hết tiền hàng.</span>}
           </div>
+          {owed.length + plans.length > 0 && (
+            <dl className="facts full">
+              {owed.length > 0 && (
+                <>
+                  <dt>Khách còn nợ</dt>
+                  <dd className="money">{millions(sum(owed))}</dd>
+                </>
+              )}
+              {plans.length > 0 && (
+                <>
+                  <dt>Dự kiến bán thêm</dt>
+                  <dd className="money">{millions(sum(plans))}</dd>
+                </>
+              )}
+            </dl>
+          )}
         </section>
       </div>
     </>
@@ -436,7 +457,7 @@ export function DebtView({
   const isLate = (t: Item) => offsetOf(t.date) < 0
   const lateIn = book.items.filter((t) => !t.done && t.kind === 'in' && isLate(t)),
     late = open.filter(isLate)
-  const week = open.filter((t) => offsetOf(t.date) >= 0 && offsetOf(t.date) <= 7)
+  const week = dueSoon(open)
   const groups = AGES.map((label, i) => ({ label, total: sum(open.filter((t) => ageOf(t) === i)) }))
   const shown = age !== null && groups[age].total ? age : null
   const list = shown === null ? open : open.filter((t) => ageOf(t) === shown)

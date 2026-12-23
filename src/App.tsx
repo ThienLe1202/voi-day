@@ -197,6 +197,8 @@ export function App() {
   /** Sổ mới nhất cho các hàm chỉ gắn một lần lúc mở trang. */
   /** hàng ca bán cần cuộn tới khi menu chuông đóng xong */
   const gapRow = useRef('')
+  /** mục cần cuộn tới khi màn kế tiếp hiện ra */
+  const jump = useRef('')
   const bookNow = useRef(book)
   useEffect(() => {
     bookNow.current = book
@@ -250,6 +252,8 @@ export function App() {
   }, [])
   useLayoutEffect(() => {
     scrollTo(0, back.current?.y ?? 0)
+    if (jump.current) document.getElementById(jump.current)?.scrollIntoView()
+    jump.current = ''
     if (back.current?.focus?.isConnected) (back.current.focus as HTMLElement).focus({ preventScroll: true })
   }, [view, orderCode])
 
@@ -710,6 +714,10 @@ export function App() {
               onOpen={open}
               onAdd={add}
               onDebt={showDebt}
+              onHeld={() => {
+                jump.current = 'tien-chua-ve'
+                location.hash = 'tong-quan'
+              }}
               onOrders={showOrders}
               onNewOrder={newOrder}
               onSell={sellNow}
