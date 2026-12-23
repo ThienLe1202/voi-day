@@ -433,12 +433,29 @@
   .shield.warn {
     color: var(--destructive);
   }
-  .fund .top p {
-    margin-top: 2px;
-    color: var(--muted-foreground);
-    font-variant-numeric: tabular-nums;
+  .salesplot {
+    --side: 24px;
+    position: relative;
+    margin-top: auto;
   }
-  .fund > .sales {
+  /* Khung số nằm cạnh cột đang xem, không che cột đó. */
+  .salesplot .tip {
+    top: 16px;
+    width: max-content;
+    display: grid;
+    gap: 2px;
+  }
+  .salesplot .tip small {
+    font-size: inherit;
+    color: var(--muted-foreground);
+  }
+  .salesplot .tip[data-side='right'] {
+    left: calc(var(--side) + (100% - 2 * var(--side)) * var(--at) + 4px);
+  }
+  .salesplot .tip[data-side='left'] {
+    right: calc(var(--side) + (100% - 2 * var(--side)) * var(--at) + 4px);
+  }
+  .salesplot .sales {
     height: 206px;
     padding-top: 16px;
     box-sizing: border-box;
@@ -1488,6 +1505,9 @@
     .fund .top,
     .period {
       padding: 0 18px;
+    }
+    .salesplot {
+      --side: 18px;
     }
     .fund > .cells {
       margin: 0 18px;

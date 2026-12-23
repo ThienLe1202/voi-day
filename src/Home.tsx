@@ -1,4 +1,4 @@
-import { type ReactNode, useEffect, useRef, useState } from 'react'
+import { type CSSProperties, type ReactNode, useEffect, useRef, useState } from 'react'
 import {
   DropdownMenu,
   DropdownMenuCheckboxItem,
@@ -436,7 +436,6 @@ type Restock = { p: Product; v: Variant; l: Level; h: Health }
 function SalesCard({ book }: { book: Book }) {
   const [at, setAt] = useState<number | null>(null)
   const days = salesByDay(book, 14),
-    top = days.reduce((a, d) => (d.total > a.total ? d : a)),
     day = at === null ? null : days[at],
     all = measure(
       book,
@@ -445,18 +444,23 @@ function SalesCard({ book }: { book: Book }) {
   return (
     <section className="tile fund">
       <div className="top">
-        <div>
-          <h2>Doanh thu 14 ngày qua</h2>
-          <p>
-            {day
-              ? `${at === 13 ? 'Hôm nay' : `Ngày ${shortDate(day.date)}`} ${dong(day.total)}, ${day.count} đơn`
-              : top.total
-                ? `Cao nhất ngày ${shortDate(top.date)}, ${millions(top.total)}`
-                : 'Chưa có đơn nào'}
-          </p>
-        </div>
+        <h2>Doanh thu 14 ngày qua</h2>
       </div>
-      <DayBars days={days} at={at} setAt={setAt} />
+      <div className="salesplot">
+        <DayBars days={days} at={at} setAt={setAt} />
+        {day && at !== null && (
+          <div
+            className="tip"
+            role="status"
+            data-side={at < 7 ? 'right' : 'left'}
+            style={{ '--at': (at < 7 ? at + 1 : 14 - at) / 14 } as CSSProperties}
+          >
+            <strong>{at === 13 ? 'Hôm nay' : shortDate(day.date)}</strong>
+            <span className="money">{dong(day.total)}</span>
+            <small>{day.count} đơn</small>
+          </div>
+        )}
+      </div>
       <dl className="cells">
         {(
           [
