@@ -126,15 +126,18 @@ export function CartLines({
         return (
           <li key={v.id}>
             <Thumb p={p} color={v.name} />
-            <button
-              type="button"
-              className="name"
-              title={p.name}
-              aria-expanded={whole === v.id}
-              onClick={() => setWhole(whole === v.id ? '' : v.id)}
-            >
-              {p.name}
-            </button>
+            <div className="what">
+              <button
+                type="button"
+                className="name"
+                title={p.name}
+                aria-expanded={whole === v.id}
+                onClick={() => setWhole(whole === v.id ? '' : v.id)}
+              >
+                {p.name}
+              </button>
+              <small>{v.name}</small>
+            </div>
             <Stepper
               label={`${p.name}, ${v.name}`}
               value={l.qty}
@@ -148,10 +151,11 @@ export function CartLines({
               }
             />
             <div className="sum">
-              <small>
-                {v.name}
-                {l.qty > free ? <em>, chỉ còn {Math.max(0, free)}</em> : l.qty > shop && `, lấy ${l.qty - shop} ở kho`}
-              </small>
+              {l.qty > free ? (
+                <em>Chỉ còn {Math.max(0, free)}</em>
+              ) : (
+                l.qty > shop && <span>Lấy {l.qty - shop} ở kho</span>
+              )}
               <span className="money">
                 {dong(l.price)} × {l.qty} = <b>{dong(l.qty * l.price)}</b>
               </span>
