@@ -2233,3 +2233,203 @@
     bottom: auto !important;
   }
 }
+
+/* Bộ lọc ở quầy. Đặt ngoài @layer để đè được lớp có sẵn của Button, Toggle và Popover. */
+/* Nút chọn bo tròn: hàng danh mục và các lựa chọn trong bộ lọc */
+.opt {
+  flex: none;
+  height: 32px;
+  padding: 0 calc(12px + var(--extra, 0px) / 2);
+  gap: 6px;
+  border-radius: 999px;
+  background: var(--muted);
+  color: var(--muted-foreground);
+}
+.opt:hover {
+  background: var(--muted-hover);
+  color: var(--foreground);
+}
+.opt[data-state='on'] {
+  background: var(--brand-soft);
+  color: var(--brand);
+  font-weight: 600;
+}
+.count {
+  color: var(--muted-foreground);
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+}
+.opt[data-state='on'] .count {
+  color: inherit;
+}
+.optrow,
+.actives {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.actives {
+  margin-top: 12px;
+}
+
+/* Hàng danh mục kéo ngang. Chừa 4px quanh nút để vòng sáng bàn phím không bị cắt. */
+.cats {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.catrow {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  margin: -4px;
+}
+.catrow > [data-slot='toggle-group'] {
+  --arrow: 0px;
+  --fade-left: 0px;
+  --fade-right: 0px;
+  position: relative;
+  width: 100%;
+  padding: 4px;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scroll-behavior: smooth;
+  scrollbar-width: none;
+  border-radius: 0;
+  mask-image: linear-gradient(
+    to right,
+    transparent min(var(--arrow), var(--fade-left)),
+    #000 var(--fade-left),
+    #000 calc(100% - var(--fade-right)),
+    transparent calc(100% - min(var(--arrow), var(--fade-right)))
+  );
+}
+.catrow > [data-left] {
+  --fade-left: calc(var(--arrow) + 48px);
+}
+.catrow > [data-right] {
+  --fade-right: calc(var(--arrow) + 48px);
+}
+.catrow > [data-slot='button'] {
+  display: none;
+  position: absolute;
+  top: 4px;
+  border-radius: 999px;
+}
+.catrow > [aria-label='Danh mục trước'] {
+  left: 4px;
+}
+.catrow > [aria-label='Danh mục tiếp theo'] {
+  right: 4px;
+}
+/* Ngón tay kéo được nên không cần mũi tên, chỉ chuột mới cần. */
+@media (hover: hover) and (pointer: fine) {
+  .catrow > [data-slot='toggle-group'] {
+    --arrow: 36px;
+  }
+  .catrow > [data-slot='button'] {
+    display: inline-flex;
+  }
+}
+.catall,
+.filterbtn {
+  flex: none;
+  height: 32px;
+  padding: 0 10px;
+  border-radius: 999px;
+}
+.catall {
+  width: 32px;
+  padding: 0;
+  background: var(--muted);
+}
+.filterbtn[data-variant='ghost'] {
+  color: var(--muted-foreground);
+}
+/* Dòng nhắc khi từ khoá còn khớp hàng nằm ngoài bộ lọc */
+.outside {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+  margin-top: 12px;
+  color: var(--muted-foreground);
+}
+.catlist {
+  display: grid;
+  gap: 12px;
+  width: min(320px, calc(100vw - 32px));
+  max-height: var(--radix-popover-content-available-height);
+  padding: 12px;
+  overflow-y: auto;
+}
+.catlist .text-meta {
+  padding: 0 8px 4px;
+}
+.catlist [data-slot='button'] {
+  width: 100%;
+  padding: 0 8px;
+}
+.catlist .count {
+  margin-left: auto;
+}
+
+/* Bảng lọc */
+.filterpop {
+  width: 440px;
+  padding: 0;
+}
+.filterpop .filterbody {
+  display: flex;
+  flex-direction: column;
+  max-height: calc(var(--radix-popover-content-available-height) - 16px);
+}
+.facets {
+  display: grid;
+  gap: 20px;
+  padding: 16px 0;
+}
+.filterpop .facets {
+  min-height: 0;
+  padding: 16px;
+  overflow-y: auto;
+}
+.facets .optrow {
+  margin-top: 8px;
+}
+.filterfoot {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 16px;
+  border-top: 1px solid var(--border);
+  background: var(--popover);
+}
+[data-full] .filterfoot {
+  position: sticky;
+  bottom: calc(-1 * var(--pad));
+  margin: 0 calc(-1 * var(--pad)) calc(-1 * var(--pad));
+}
+[data-full] .filterfoot > :last-child {
+  flex: 1;
+  justify-content: center;
+}
+@media (max-width: 860px) {
+  .opt,
+  .catall,
+  .catlist [data-slot='button'],
+  .actives > button {
+    height: 40px;
+  }
+  .opt {
+    padding: 0 calc(14px + var(--extra, 0px) / 2);
+  }
+  .catall {
+    width: 40px;
+  }
+  .filterbtn {
+    height: 40px;
+    min-width: 40px;
+    padding: 0 10px;
+  }
+}

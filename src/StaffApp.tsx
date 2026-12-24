@@ -292,6 +292,12 @@ export function StaffApp({ me, book, theme, onTheme, onRole, onSave }: Props) {
               setCart={setCart}
               onPay={pay}
               onDrop={() => setDropping({})}
+              onScan={() => {
+                setPaid(null)
+                setSlip(null)
+                setDropping(null)
+                setFinding(false)
+              }}
             />
           )}
           {view === 'doi-tra' && mine && (

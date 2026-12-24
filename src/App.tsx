@@ -50,7 +50,7 @@ import { type LostActions } from './Lost'
 import { ReturnDialog, type ReturnAsk } from './Return'
 import { gapOf, newGaps, seeGap, startShift } from './store'
 import { restartAt } from './back'
-import { sampleBook, withWide } from './sample'
+import { sampleBook, withTraits, withWide } from './sample'
 import {
   type Customer,
   type Status,
@@ -155,7 +155,7 @@ function loadBook(): Book {
   } catch {
     /* trình duyệt chặn lưu trữ: dùng dữ liệu mẫu */
   }
-  return saved ? withWide(setPlans(toToday(saved))) : sampleBook()
+  return saved ? withTraits(withWide(setPlans(toToday(saved)))) : sampleBook()
 }
 /** Trang chi tiết đơn có địa chỉ riêng, ví dụ #don-hang-VD1042, để nút lùi của trình duyệt và link chép ra dùng được. */
 const ORDER_HASH = /^#don-hang-(VD\d+)$/

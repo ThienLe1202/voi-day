@@ -795,6 +795,8 @@ export function ProductDialog({
             setTried(true)
             if (!errors.name && !errors.brand && !errors.sku && !errors.price)
               onSave({
+                // Đổi nhóm hàng thì danh mục, bộ môn và giới tính cũ không còn đúng.
+                ...(product?.group === group ? product : {}),
                 id,
                 name: name.trim(),
                 brand: brand.trim(),

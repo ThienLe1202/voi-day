@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { toast } from 'sonner'
 import { cn, matches } from '@/lib/utils'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog'
@@ -8,12 +9,14 @@ import { Segmented, SegmentedItem } from '@/components/ui/segmented'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { ArrowsLeftRightIcon, MagnifyingGlassIcon, MinusIcon, PlusIcon } from '@phosphor-icons/react'
 import { ICONS, MoneyField, Thumb } from './Products'
+import { CategoryBar } from './CategoryBar'
+import { ActiveFilters, FilterButton } from './FilterPanel'
 import { Panel, useWide } from './Panel'
 import { partsOf } from './channels'
 import { type Book, dong } from './data'
+import { type Filters, NO_FILTERS, categoriesOf, passes } from './filters'
 import { coverOf, inkOf, photoOf } from './photos'
 import {
-  GROUPS,
   type Level,
   type Levels,
   type Line,
@@ -29,6 +32,7 @@ import {
   totalOf,
   variantHealth,
 } from './shop'
+import { barcodeOf, findBarcode, isBarcode, useScanner } from './scanner'
 import type { Shift } from './store'
 import { PageHead } from './views'
 
@@ -187,7 +191,10 @@ export function VariantDialog({
   const p = book.products.find((x) => x.id === id)!
   const left = (v: string) => all[v].free - (lines.find((l) => l.variant === v)?.qty ?? 0)
   const best = (x: Product, q = '') =>
-    (q && x.variants.find((v) => left(v.id) > 0 && matches(`${x.sku} ${x.brand} ${x.name} ${v.name}`, q))) ||
+    (q &&
+      x.variants.find(
+        (v) => left(v.id) > 0 && matches(`${x.sku} ${x.brand} ${x.name} ${v.name} ${barcodeOf(v.id)}`, q),
+      )) ||
     x.variants.find((v) => all[v.id].shop > 0 && left(v.id) > 0) ||
     x.variants.find((v) => left(v.id) > 0) ||
     x.variants[0]
@@ -250,6 +257,7 @@ export function VariantDialog({
             <div>
               <div className="money text-figure">{dong(p.price)}</div>
               <div className="text-meta text-muted-foreground">{p.sku}</div>
+              <div className="text-meta text-muted-foreground tabular-nums">Mã vạch {barcodeOf(v.id)}</div>
             </div>
           </div>
           {(colors.length > 1 || size) && (
@@ -384,7 +392,9 @@ function Checkout({
     return (
       <>
         {head}
-        <p className="mt-2 text-sm text-muted-foreground">Chưa có món nào. Bấm vào một sản phẩm để chọn màu và size.</p>
+        <p className="mt-2 text-sm text-muted-foreground">
+          Chưa có món nào. Quét mã vạch, hoặc bấm vào một sản phẩm để chọn màu và size.
+        </p>
       </>
     )
   return (
@@ -397,7 +407,10 @@ function Checkout({
         onSubmit={(e) => {
           e.preventDefault()
           setTried(true)
-          if (!over && !short) onPay()
+          if (over || short) return
+          // Đơn sau bắt đầu sạch, không mang theo lỗi của đơn này.
+          setTried(false)
+          onPay()
         }}
       >
         <div className="field">
@@ -519,20 +532,51 @@ export function sell(b: Book, c: Cart): { book: Book; order: Order } {
     : made
 }
 
-type Props = { book: Book; shift: Shift; cart: Cart; setCart: (c: Cart) => void; onPay: () => void; onDrop: () => void }
+type Props = {
+  book: Book
+  shift: Shift
+  cart: Cart
+  setCart: (c: Cart) => void
+  onPay: () => void
+  onDrop: () => void
+  /** máy quét vừa đọc một mã: đóng các hộp đang che màn bán hàng */ onScan: () => void
+}
 
-export function SellView({ book, shift, cart, setCart, onPay, onDrop }: Props) {
+export function SellView({ book, shift, cart, setCart, onPay, onDrop, onScan }: Props) {
   const [query, setQuery] = useState('')
-  const [group, setGroup] = useState('all')
+  const [filters, setFilters] = useState(NO_FILTERS)
   const [picking, setPicking] = useState<Product | null>(null)
   const [viewing, setViewing] = useState(false)
   const wide = useWide(),
     all = levels(book)
-  const list = book.products.filter(
-    (p) =>
-      (group === 'all' || p.group === group) &&
-      (!query.trim() || p.variants.some((v) => matches(`${p.sku} ${p.brand} ${p.name} ${v.name}`, query))),
-  )
+  const list = book.products.filter((p) => passes(p, filters, query, all)),
+    countIf = (f: Filters) => book.products.filter((p) => passes(p, f, query, all)).length
+  // Tìm mà chỉ khớp hàng nằm ngoài bộ lọc thì vẫn hiện ra, để bộ lọc quên tắt không che mất hàng.
+  const found = query.trim() ? book.products.filter((p) => passes(p, NO_FILTERS, query, all)) : list,
+    shown = list.length ? list : found
+  const search = useRef<HTMLInputElement>(null)
+  // Có chuột thì đưa sẵn con trỏ vào ô tìm. Máy cảm ứng thì không, vì bàn phím ảo sẽ che màn hình.
+  useEffect(() => {
+    if (matchMedia('(hover: hover) and (pointer: fine)').matches) search.current?.focus({ preventScroll: true })
+  }, [])
+  /** Quét đúng mã của một màu và size thì vào thẳng giỏ, không phụ thuộc bộ lọc. */
+  const scan = (code: string) => {
+    const hit = findBarcode(book, code)
+    setQuery('')
+    setPicking(null)
+    onScan()
+    // Trên điện thoại thì báo ở phía trên, để không che thanh giỏ hàng.
+    const note = { id: 'scan', position: wide ? undefined : ('top-center' as const) }
+    if (!hit) return toast.error(`Không có sản phẩm nào mang mã ${code}`, note)
+    const { product: p, variant: v } = hit,
+      name = `${p.name}, ${v.name}`,
+      taken = cart.lines.find((l) => l.variant === v.id)?.qty ?? 0
+    if (all[v.id].free - taken <= 0)
+      return toast.error(taken ? `Đã chọn hết số còn lại của ${name}` : `${name} đã hết hàng`, note)
+    setCart({ ...cart, lines: addLine(cart.lines, p, v.id) })
+    toast.success(`Đã thêm ${name}`, note)
+  }
+  useScanner(search, scan)
   const checkout = {
     book,
     all,
@@ -552,16 +596,17 @@ export function SellView({ book, shift, cart, setCart, onPay, onDrop }: Props) {
           <div className="filters">
             <InputGroup>
               <InputGroupInput
+                ref={search}
                 type="search"
                 placeholder="Tìm tên, màu, size hoặc quét mã"
                 aria-label="Tìm sản phẩm"
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
                 onKeyDown={(e) => {
-                  if (e.key === 'Enter' && query.trim() && list[0]) {
-                    e.preventDefault()
-                    setPicking(list[0])
-                  }
+                  if (e.key !== 'Enter' || !query.trim()) return
+                  e.preventDefault()
+                  if (isBarcode(query.trim())) scan(query.trim())
+                  else if (shown[0]) setPicking(shown[0])
                 }}
               />
               <InputGroupAddon>
@@ -575,17 +620,28 @@ export function SellView({ book, shift, cart, setCart, onPay, onDrop }: Props) {
               </a>
             </Button>
           </div>
-          <Segmented value={group} onValueChange={setGroup}>
-            <SegmentedItem value="all">Tất cả</SegmentedItem>
-            {GROUPS.map((g) => (
-              <SegmentedItem key={g} value={g}>
-                {g}
-              </SegmentedItem>
-            ))}
-          </Segmented>
-          {list.length ? (
+          <CategoryBar
+            groups={categoriesOf(book)}
+            value={filters.category}
+            onChange={(category) => setFilters({ ...filters, category })}
+            countOf={(category) => countIf({ ...filters, category })}
+          >
+            <FilterButton book={book} filters={filters} onChange={setFilters} countOf={countIf} />
+          </CategoryBar>
+          <ActiveFilters filters={filters} onChange={setFilters} />
+          {found.length > list.length && (
+            <div className="outside" role="status">
+              {list.length
+                ? `Còn ${found.length - list.length} mẫu khớp từ khoá nằm ngoài bộ lọc.`
+                : 'Bộ lọc đang chọn không có mẫu này. Dưới đây là hàng ngoài bộ lọc.'}
+              <Button variant="link" size="inline" onClick={() => setFilters(NO_FILTERS)}>
+                Bỏ lọc
+              </Button>
+            </div>
+          )}
+          {shown.length ? (
             <div className="shelf">
-              {list.map((p) => {
+              {shown.map((p) => {
                 const t = sumLevels(p, all)
                 return (
                   <button type="button" key={p.id} onClick={() => setPicking(p)}>
@@ -598,7 +654,18 @@ export function SellView({ book, shift, cart, setCart, onPay, onDrop }: Props) {
               })}
             </div>
           ) : (
-            <p className="my-6 text-muted-foreground">Không tìm thấy sản phẩm. Thử từ khoá hoặc nhóm khác.</p>
+            <div className="my-6 flex flex-col items-start gap-3">
+              <p className="text-muted-foreground">Không có mẫu nào khớp từ khoá và bộ lọc đang chọn.</p>
+              <Button
+                variant="secondary"
+                onClick={() => {
+                  setQuery('')
+                  setFilters(NO_FILTERS)
+                }}
+              >
+                Xem lại tất cả
+              </Button>
+            </div>
           )}
         </div>
         {wide ? (

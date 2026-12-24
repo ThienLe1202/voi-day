@@ -9,6 +9,10 @@ export type Product = {
   name: string
   brand: string
   group: Group
+  /** danh mục nhỏ trong nhóm hàng, bộ môn và giới tính để lọc ở quầy; sản phẩm tự thêm có thể chưa có */
+  category?: string
+  sports?: string[]
+  gender?: 'Nam' | 'Nữ' | 'Cả hai'
   cost: number
   price: number
   min: number

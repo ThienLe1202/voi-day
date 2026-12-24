@@ -499,6 +499,33 @@ export function withWide(b: Book): Book {
   return { ...b, products: [p, ...b.products] }
 }
 
+/** Danh mục nhỏ, bộ môn và giới tính của hàng mẫu, theo mã sản phẩm. */
+const TRAITS: Record<string, Pick<Product, 'category' | 'sports' | 'gender'>> = {
+  'HX-STR': { category: 'Giày thường ngày', sports: ['Đi hằng ngày'], gender: 'Cả hai' },
+  'VN-RUN': { category: 'Giày chạy bộ', sports: ['Chạy bộ'], gender: 'Nam' },
+  'VN-CRT': { category: 'Giày thường ngày', sports: ['Đi hằng ngày'], gender: 'Cả hai' },
+  'KD-RET': { category: 'Giày thường ngày', sports: ['Đi hằng ngày'], gender: 'Cả hai' },
+  'KD-MAX': { category: 'Giày chạy bộ', sports: ['Chạy bộ', 'Đi bộ'], gender: 'Nam' },
+  'OZ-LIT': { category: 'Giày chạy bộ', sports: ['Chạy bộ'], gender: 'Nữ' },
+  'HX-CLS': { category: 'Giày thường ngày', sports: ['Đi hằng ngày'], gender: 'Nam' },
+  'TR-EZY': { category: 'Giày chạy bộ', sports: ['Chạy bộ', 'Đi bộ'], gender: 'Nam' },
+  'VN-DRY': { category: 'Áo chạy bộ', sports: ['Chạy bộ'], gender: 'Cả hai' },
+  'KD-TEE': { category: 'Áo thun', sports: ['Chạy bộ', 'Tập gym'], gender: 'Cả hai' },
+  'BR-GYM': { category: 'Áo tập gym', sports: ['Tập gym'], gender: 'Nam' },
+  'KD-WND': { category: 'Áo khoác', sports: ['Chạy bộ', 'Đi bộ'], gender: 'Cả hai' },
+  'VN-SHO': { category: 'Quần short', sports: ['Chạy bộ', 'Tập gym'], gender: 'Nam' },
+  'KD-JOG': { category: 'Quần dài', sports: ['Tập gym', 'Đi hằng ngày'], gender: 'Cả hai' },
+  'OZ-LEG': { category: 'Quần legging', sports: ['Yoga', 'Tập gym'], gender: 'Nữ' },
+  'VN-SOC': { category: 'Vớ', sports: ['Chạy bộ', 'Tập gym', 'Đi bộ'], gender: 'Cả hai' },
+  'KD-BAG': { category: 'Balo', sports: ['Tập gym', 'Đi hằng ngày'], gender: 'Cả hai' },
+  'BR-CAP': { category: 'Nón', sports: ['Chạy bộ', 'Đi hằng ngày'], gender: 'Cả hai' },
+}
+/** Gắn các thông tin đó cho hàng mẫu. Sổ đã lưu từ trước chưa có thì cũng được gắn, hàng chủ shop tự thêm thì giữ nguyên. */
+export const withTraits = (b: Book): Book => ({
+  ...b,
+  products: b.products.map((p) => (/^(s\d{1,2}|wide)$/.test(p.id) && !p.category ? { ...p, ...TRAITS[p.sku] } : p)),
+})
+
 export function sampleBook(): Book {
   seed = 2027
   const makeItem =
@@ -975,5 +1002,5 @@ export function sampleBook(): Book {
       ...book,
       orders: book.orders.map((o) => (o === slow ? { ...o, status: 'ship', received: undefined } : o)),
     }
-  return withWide(setSync(setSync(book, 'Shopee', { at: ago(4) }), 'Web riêng', { at: ago(1) }))
+  return withTraits(withWide(setSync(setSync(book, 'Shopee', { at: ago(4) }), 'Web riêng', { at: ago(1) })))
 }

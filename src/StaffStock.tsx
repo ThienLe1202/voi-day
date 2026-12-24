@@ -10,6 +10,7 @@ import { Thumb } from './Products'
 import { Photo } from './Sell'
 import { depot } from './channels'
 import { type Book, dong } from './data'
+import { barcodeOf } from './scanner'
 import { GROUPS, type Product, levels, sumLevels } from './shop'
 import { PageHead, Row } from './views'
 
@@ -31,7 +32,8 @@ export function StaffStockView({
     (p) =>
       (group === 'all' || p.group === group) &&
       (brand === 'all' || p.brand === brand) &&
-      (!query.trim() || p.variants.some((v) => matches(`${p.sku} ${p.brand} ${p.name} ${v.name}`, query))),
+      (!query.trim() ||
+        p.variants.some((v) => matches(`${p.sku} ${p.brand} ${p.name} ${v.name} ${barcodeOf(v.id)}`, query))),
   )
   return (
     <>
