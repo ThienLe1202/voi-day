@@ -2,7 +2,7 @@ import { matches } from '@/lib/utils'
 import { partsOf } from './channels'
 import type { Book } from './data'
 import { barcodeOf } from './scanner'
-import { GROUPS, type Levels, type Product } from './shop'
+import { GROUPS, SPORTS, type Levels, type Product } from './shop'
 
 /** Điều kiện lọc ở quầy. Trong một mục chọn nhiều thì khớp một là đủ, giữa các mục thì phải khớp hết. */
 export type Filters = {
@@ -76,7 +76,7 @@ export function optionsOf(b: Book, f: Filters): Record<Facet, string[]> {
   const inCategory = b.products.filter((p) => f.category === 'all' || categoryOf(p) === f.category)
   const sizes = inCategory.flatMap((p) => p.variants.map((v) => partsOf(v.name).size)).filter(Boolean)
   return {
-    sports: [...new Set(b.products.flatMap((p) => p.sports ?? []))],
+    sports: SPORTS.filter((x) => b.products.some((p) => p.sports?.includes(x))),
     genders: ['Nam', 'Nữ'],
     brands: [...new Set(b.products.map((p) => p.brand))].sort(),
     sizes: [...new Set([...sizes, ...f.sizes])].sort((x, y) => sizeOrder(x) - sizeOrder(y)),

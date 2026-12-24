@@ -12,7 +12,7 @@ export type Product = {
   /** danh mục nhỏ trong nhóm hàng, bộ môn và giới tính để lọc ở quầy; sản phẩm tự thêm có thể chưa có */
   category?: string
   sports?: string[]
-  gender?: 'Nam' | 'Nữ' | 'Cả hai'
+  gender?: (typeof GENDERS)[number]
   cost: number
   price: number
   min: number
@@ -92,6 +92,18 @@ export type Transfer = { id: string; variant: string; qty: number; date: string;
 
 export const GROUPS = ['Giày', 'Áo', 'Quần', 'Phụ kiện'] as const
 export type Group = (typeof GROUPS)[number]
+export const SPORTS = [
+  'Chạy bộ',
+  'Đi bộ',
+  'Tập gym',
+  'Yoga',
+  'Đá bóng',
+  'Cầu lông',
+  'Tennis',
+  'Bơi lội',
+  'Đi hằng ngày',
+]
+export const GENDERS = ['Cả hai', 'Nam', 'Nữ'] as const
 export const CHANNELS = ['Cửa hàng', 'Web riêng', 'Shopee', 'TikTok Shop'] as const
 export type Channel = (typeof CHANNELS)[number]
 export const PAY: Record<Pay, string> = { cash: 'Tiền mặt', bank: 'Chuyển khoản', later: 'Trả sau' }

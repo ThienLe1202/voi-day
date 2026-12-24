@@ -9,6 +9,7 @@ import { Segmented, SegmentedItem } from '@/components/ui/segmented'
 import { Select, SelectContent, SelectItem, SelectSeparator, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Separator } from '@/components/ui/separator'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
+import { Toggle } from '@/components/ui/toggle'
 import {
   ArrowsLeftRightIcon,
   BackpackIcon,
@@ -31,8 +32,10 @@ import { Panel } from './Panel'
 import { type Book, dayAt, dong, millions, shortDate } from './data'
 import {
   CHANNELS,
+  GENDERS,
   GROUPS,
   type Group,
+  SPORTS,
   type Health,
   type Line,
   type Product,
@@ -764,6 +767,9 @@ export function ProductDialog({
   const [name, setName] = useState(product?.name ?? '')
   const [sku, setSku] = useState(product?.sku ?? `SP${products.length + 1}`)
   const [group, setGroup] = useState<Group>(product?.group ?? 'Giày')
+  const [category, setCategory] = useState(product?.category ?? '')
+  const [sports, setSports] = useState(product?.sports ?? [])
+  const [gender, setGender] = useState<NonNullable<Product['gender']>>(product?.gender ?? 'Cả hai')
   const [brand, setBrand] = useState(product?.brand ?? '')
   const [price, setPrice] = useState(product?.price ?? 0)
   const [cost, setCost] = useState(product?.cost ?? 0)
@@ -775,6 +781,7 @@ export function ProductDialog({
     s = split(sizes),
     names =
       c.length && s.length ? c.flatMap((x) => s.map((y) => `${x}, ${y}`)) : c.length ? c : s.length ? s : ['Một loại']
+  const categories = [...new Set(products.filter((p) => p.group === group).flatMap((p) => p.category ?? []))]
   const taken = products.some((p) => p.id !== product?.id && p.sku.toLowerCase() === sku.trim().toLowerCase())
   const errors = {
     name: !name.trim() && 'Nhập tên sản phẩm',
@@ -783,7 +790,10 @@ export function ProductDialog({
     price: !price && 'Nhập giá bán',
   }
   const id = product?.id ?? `s${Date.now()}`
-  const guard = useLeave(useChanged([name, sku, group, brand, price, cost, min, colors, sizes]), onClose)
+  const guard = useLeave(
+    useChanged([name, sku, group, category, sports.join(), gender, brand, price, cost, min, colors, sizes]),
+    onClose,
+  )
   return (
     <Dialog open onOpenChange={(o) => !o && guard.leave()}>
       <DialogContent className="sm:max-w-[520px]" aria-describedby={undefined}>
@@ -795,13 +805,14 @@ export function ProductDialog({
             setTried(true)
             if (!errors.name && !errors.brand && !errors.sku && !errors.price)
               onSave({
-                // Đổi nhóm hàng thì danh mục, bộ môn và giới tính cũ không còn đúng.
-                ...(product?.group === group ? product : {}),
                 id,
                 name: name.trim(),
                 brand: brand.trim(),
                 sku: sku.trim(),
                 group,
+                category: category.trim() || undefined,
+                sports,
+                gender,
                 price,
                 cost,
                 min: digits(min, 4),
@@ -861,7 +872,14 @@ export function ProductDialog({
                 <label className="text-sm font-medium" htmlFor="s-group">
                   Nhóm hàng
                 </label>
-                <Select value={group} onValueChange={(v) => setGroup(v as Group)}>
+                <Select
+                  value={group}
+                  onValueChange={(v) => {
+                    setGroup(v as Group)
+                    // Danh mục nhỏ thuộc về nhóm hàng cũ nên phải chọn lại.
+                    setCategory('')
+                  }}
+                >
                   <SelectTrigger className="w-full" id="s-group">
                     <SelectValue />
                   </SelectTrigger>
@@ -874,6 +892,42 @@ export function ProductDialog({
                   </SelectContent>
                 </Select>
               </div>
+              <div className="field">
+                <label className="text-sm font-medium" htmlFor="s-category">
+                  Danh mục
+                </label>
+                <Input
+                  id="s-category"
+                  list="s-categories"
+                  maxLength={30}
+                  autoComplete="off"
+                  placeholder={categories[0] ?? group}
+                  value={category}
+                  onChange={(e) => setCategory(e.target.value)}
+                />
+                <datalist id="s-categories">
+                  {categories.map((x) => (
+                    <option key={x} value={x} />
+                  ))}
+                </datalist>
+              </div>
+            </div>
+            <div className="field" role="group" aria-label="Bộ môn">
+              <span className="text-sm font-medium">Bộ môn</span>
+              <div className="optrow">
+                {SPORTS.map((x) => (
+                  <Toggle
+                    key={x}
+                    className="opt"
+                    pressed={sports.includes(x)}
+                    onPressedChange={(on) => setSports(SPORTS.filter((y) => (y === x ? on : sports.includes(y))))}
+                  >
+                    {x}
+                  </Toggle>
+                ))}
+              </div>
+            </div>
+            <div className="two">
               <MoneyField
                 id="s-price"
                 label="Giá bán"
@@ -911,16 +965,35 @@ export function ProductDialog({
                 </div>
               </div>
             )}
-            <div className="field">
-              <label className="text-sm font-medium" htmlFor="s-min">
-                Báo sắp hết khi mỗi loại còn
-              </label>
-              <Input
-                id="s-min"
-                inputMode="numeric"
-                value={min}
-                onChange={(e) => setMin(e.target.value.replace(/\D/g, '').slice(0, 4))}
-              />
+            <div className="two">
+              <div className="field">
+                <label className="text-sm font-medium" htmlFor="s-gender">
+                  Giới tính
+                </label>
+                <Select value={gender} onValueChange={(v) => setGender(v as typeof gender)}>
+                  <SelectTrigger className="w-full" id="s-gender">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {GENDERS.map((x) => (
+                      <SelectItem key={x} value={x}>
+                        {x === 'Cả hai' ? 'Nam và nữ' : x}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+              <div className="field">
+                <label className="text-sm font-medium" htmlFor="s-min">
+                  Báo sắp hết khi mỗi loại còn
+                </label>
+                <Input
+                  id="s-min"
+                  inputMode="numeric"
+                  value={min}
+                  onChange={(e) => setMin(e.target.value.replace(/\D/g, '').slice(0, 4))}
+                />
+              </div>
             </div>
             {!product && (
               <span className="text-meta text-muted-foreground">
