@@ -2285,7 +2285,6 @@
   margin: -4px;
 }
 .catrow > [data-slot='toggle-group'] {
-  --arrow: 0px;
   --fade-left: 0px;
   --fade-right: 0px;
   position: relative;
@@ -2298,50 +2297,30 @@
   border-radius: 0;
   mask-image: linear-gradient(
     to right,
-    transparent min(var(--arrow), var(--fade-left)),
+    transparent,
     #000 var(--fade-left),
     #000 calc(100% - var(--fade-right)),
-    transparent calc(100% - min(var(--arrow), var(--fade-right)))
+    transparent
   );
 }
 .catrow > [data-left] {
-  --fade-left: calc(var(--arrow) + 48px);
+  --fade-left: 40px;
 }
 .catrow > [data-right] {
-  --fade-right: calc(var(--arrow) + 48px);
+  --fade-right: 40px;
 }
-.catrow > [data-slot='button'] {
-  display: none;
-  position: absolute;
-  top: 4px;
-  border-radius: 999px;
+.catrow > [data-dragging] {
+  cursor: grabbing;
+  user-select: none;
 }
-.catrow > [aria-label='Danh mục trước'] {
-  left: 4px;
+.catrow > [data-dragging] > * {
+  pointer-events: none;
 }
-.catrow > [aria-label='Danh mục tiếp theo'] {
-  right: 4px;
-}
-/* Ngón tay kéo được nên không cần mũi tên, chỉ chuột mới cần. */
-@media (hover: hover) and (pointer: fine) {
-  .catrow > [data-slot='toggle-group'] {
-    --arrow: 36px;
-  }
-  .catrow > [data-slot='button'] {
-    display: inline-flex;
-  }
-}
-.catall,
 .filterbtn {
   flex: none;
   height: 32px;
   padding: 0 10px;
   border-radius: 999px;
-}
-.catall {
-  width: 32px;
-  padding: 0;
-  background: var(--muted);
 }
 .filterbtn[data-variant='ghost'] {
   color: var(--muted-foreground);
@@ -2354,24 +2333,6 @@
   gap: 4px 12px;
   margin-top: 12px;
   color: var(--muted-foreground);
-}
-.catlist {
-  display: grid;
-  gap: 12px;
-  width: min(320px, calc(100vw - 32px));
-  max-height: var(--radix-popover-content-available-height);
-  padding: 12px;
-  overflow-y: auto;
-}
-.catlist .text-meta {
-  padding: 0 8px 4px;
-}
-.catlist [data-slot='button'] {
-  width: 100%;
-  padding: 0 8px;
-}
-.catlist .count {
-  margin-left: auto;
 }
 
 /* Bảng lọc */
@@ -2416,16 +2377,11 @@
 }
 @media (max-width: 860px) {
   .opt,
-  .catall,
-  .catlist [data-slot='button'],
   .actives > button {
     height: 40px;
   }
   .opt {
     padding: 0 calc(14px + var(--extra, 0px) / 2);
-  }
-  .catall {
-    width: 40px;
   }
   .filterbtn {
     height: 40px;

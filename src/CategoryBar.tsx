@@ -1,8 +1,5 @@
 import { type ReactNode, useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { Button } from '@/components/ui/button'
-import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
-import { CaretDownIcon, CaretLeftIcon, CaretRightIcon, CheckIcon } from '@phosphor-icons/react'
 
 type Group = { group: string; names: string[] }
 
@@ -11,7 +8,8 @@ const PEEK_MIN = 0.25,
   PEEK_MAX = 0.65,
   /** mỗi nút nới tối đa chừng này px, để không thành quá rộng trên điện thoại */ MAX_EXTRA = 24
 
-/** Hàng danh mục kéo ngang. Khi không đủ chỗ thì mép mờ dần, có mũi tên cho chuột và nút mở danh sách đầy đủ. */
+/** Hàng danh mục kéo ngang. Khi không đủ chỗ thì nút ở mép mờ dần để báo còn nữa.
+    Ngón tay vuốt được sẵn; chuột thì giữ và kéo, hoặc lăn bánh xe khi trỏ vào hàng. */
 export function CategoryBar({
   groups,
   value,
@@ -29,7 +27,6 @@ export function CategoryBar({
     row = useRef<HTMLDivElement>(null)
   const [over, setOver] = useState(false)
   const [more, setMore] = useState({ left: false, right: false })
-  const [open, setOpen] = useState(false)
   const names = ['all', ...groups.flatMap((g) => g.names)],
     label = (x: string) => (x === 'all' ? 'Tất cả' : x),
     shown = names.map((x) => `${label(x)} ${countOf(x)}`).join('|')
@@ -47,13 +44,11 @@ export function CategoryBar({
       el.style.setProperty('--extra', '0px')
       const chips = [...el.children] as HTMLElement[],
         last = chips[chips.length - 1],
-        ends = [...box.current!.children].slice(1).filter((c) => !c.matches('.catall')) as HTMLElement[],
-        spare = box.current!.clientWidth - ends.reduce((n, c) => n + c.offsetWidth + 8, 0),
-        isOver = last.offsetLeft + last.offsetWidth > spare + 4
+        room = el.clientWidth,
+        isOver = last.offsetLeft + last.offsetWidth > room
       setOver(isOver)
       if (isOver) {
         // Nới đều các nút một chút để mép phải luôn rơi vào giữa một nút, không rơi đúng khe.
-        const room = el.clientWidth - parseFloat(getComputedStyle(el).getPropertyValue('--arrow'))
         const i = chips.findLastIndex((c) => (room - c.offsetLeft) / c.offsetWidth >= PEEK_MIN)
         if (i > 0) {
           const extra = (room - chips[i].offsetLeft - PEEK_MAX * chips[i].offsetWidth) / (i + PEEK_MAX)
@@ -80,7 +75,55 @@ export function CategoryBar({
     if (chip) el.scrollTo({ left: chip.offsetLeft - (el.clientWidth - chip.offsetWidth) / 2 })
   }, [value, over])
 
-  const step = (way: 1 | -1) => row.current!.scrollBy({ left: way * row.current!.clientWidth * 0.7 })
+  useEffect(() => {
+    const el = row.current!
+    const move = (px: number) => el.scrollBy({ left: px, behavior: 'instant' })
+    /** Lăn bánh xe thì hàng chạy ngang. Tới cuối hàng rồi thì trả lại cho trang cuộn. */
+    const wheel = (e: WheelEvent) => {
+      if (e.ctrlKey || Math.abs(e.deltaY) <= Math.abs(e.deltaX)) return
+      const from = el.scrollLeft
+      move(e.deltaMode === WheelEvent.DOM_DELTA_LINE ? e.deltaY * 24 : e.deltaY)
+      if (el.scrollLeft !== from) e.preventDefault()
+    }
+    let x: number | null = null,
+      dragged = false
+    const down = (e: PointerEvent) => {
+      dragged = false
+      if (e.pointerType === 'mouse' && e.button === 0) x = e.clientX
+    }
+    const drag = (e: PointerEvent) => {
+      if (x === null) return
+      if (!dragged) {
+        if (Math.abs(e.clientX - x) < 5) return
+        dragged = true
+        el.setPointerCapture(e.pointerId)
+        el.dataset.dragging = ''
+      }
+      move(x - e.clientX)
+      x = e.clientX
+    }
+    const up = () => {
+      x = null
+      delete el.dataset.dragging
+    }
+    /** Thả chuột sau khi kéo không phải là bấm chọn danh mục. */
+    const click = (e: MouseEvent) => {
+      if (!dragged) return
+      dragged = false
+      e.preventDefault()
+      e.stopPropagation()
+    }
+    const stop = new AbortController(),
+      { signal } = stop
+    el.addEventListener('wheel', wheel, { passive: false, signal })
+    el.addEventListener('pointerdown', down, { signal })
+    addEventListener('pointermove', drag, { signal })
+    addEventListener('pointerup', up, { signal })
+    addEventListener('pointercancel', up, { signal })
+    el.addEventListener('click', click, { capture: true, signal })
+    return () => stop.abort()
+  }, [])
+
   return (
     <div className="cats" ref={box}>
       <div className="catrow">
@@ -102,60 +145,7 @@ export function CategoryBar({
             </ToggleGroupItem>
           ))}
         </ToggleGroup>
-        {more.left && (
-          <Button variant="outline" size="icon-sm" tabIndex={-1} aria-label="Danh mục trước" onClick={() => step(-1)}>
-            <CaretLeftIcon size={14} />
-          </Button>
-        )}
-        {more.right && (
-          <Button
-            variant="outline"
-            size="icon-sm"
-            className="right-0"
-            tabIndex={-1}
-            aria-label="Danh mục tiếp theo"
-            onClick={() => step(1)}
-          >
-            <CaretRightIcon size={14} />
-          </Button>
-        )}
       </div>
-      {over && (
-        <Popover open={open} onOpenChange={setOpen}>
-          <PopoverTrigger asChild>
-            <Button
-              variant="ghost"
-              className="catall"
-              title="Xem mọi danh mục"
-              aria-label={`Xem cả ${names.length - 1} danh mục`}
-            >
-              <CaretDownIcon size={14} />
-            </Button>
-          </PopoverTrigger>
-          <PopoverContent align="end" className="catlist" aria-label="Mọi danh mục">
-            {[{ group: '', names: ['all'] }, ...groups].map((g) => (
-              <div key={g.group} role="group" aria-label={g.group || undefined}>
-                {g.group && <div className="text-meta text-muted-foreground">{g.group}</div>}
-                {g.names.map((x) => (
-                  <Button
-                    key={x}
-                    variant="ghost"
-                    aria-pressed={x === value}
-                    onClick={() => {
-                      onChange(x)
-                      setOpen(false)
-                    }}
-                  >
-                    {label(x)}
-                    {x === value && <CheckIcon size={14} />}
-                    <span className="count">{countOf(x)}</span>
-                  </Button>
-                ))}
-              </div>
-            ))}
-          </PopoverContent>
-        </Popover>
-      )}
       {children}
     </div>
   )
