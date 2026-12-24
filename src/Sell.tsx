@@ -103,7 +103,8 @@ export function Stepper({
   )
 }
 
-/** Các món đang chọn, dùng chung cho giỏ hàng và món đổi sang. Giảm về 0 là bỏ món đó. */
+/** Các món đang chọn, dùng chung cho giỏ hàng và món đổi sang. Dòng một là tên và số lượng,
+    dòng hai là màu, size và đơn giá × số lượng = thành tiền. Giảm về 0 là bỏ món đó. */
 export function CartLines({
   book,
   all,
@@ -115,6 +116,8 @@ export function CartLines({
   lines: Line[]
   setLines: (l: Line[]) => void
 }) {
+  /** món đang hiện đủ tên, vì tên dài bị cắt còn một dòng */
+  const [whole, setWhole] = useState('')
   return (
     <ul className="lines cartlines">
       {lines.map((l) => {
@@ -123,13 +126,15 @@ export function CartLines({
         return (
           <li key={v.id}>
             <Thumb p={p} color={v.name} />
-            <span>
+            <button
+              type="button"
+              className="name"
+              title={p.name}
+              aria-expanded={whole === v.id}
+              onClick={() => setWhole(whole === v.id ? '' : v.id)}
+            >
               {p.name}
-              <small>
-                {v.name}
-                {l.qty > free ? <em>, chỉ còn {Math.max(0, free)}</em> : l.qty > shop && `, lấy ${l.qty - shop} ở kho`}
-              </small>
-            </span>
+            </button>
             <Stepper
               label={`${p.name}, ${v.name}`}
               value={l.qty}
@@ -142,7 +147,15 @@ export function CartLines({
                 )
               }
             />
-            <b className="money">{dong(l.qty * l.price)}</b>
+            <div className="sum">
+              <small>
+                {v.name}
+                {l.qty > free ? <em>, chỉ còn {Math.max(0, free)}</em> : l.qty > shop && `, lấy ${l.qty - shop} ở kho`}
+              </small>
+              <span className="money">
+                {dong(l.price)} × {l.qty} = <b>{dong(l.qty * l.price)}</b>
+              </span>
+            </div>
           </li>
         )
       })}
