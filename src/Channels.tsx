@@ -110,7 +110,7 @@ export function ChannelsView({ lost, book, tab, setTab, openId, onOpen, onEdit, 
       <Demo />
       <LostList {...lost} book={book} />
       <Tabs className="gap-0" value={tab} onValueChange={(v) => setTab(v as ChannelTab)}>
-        <TabsList variant="line" className="scrolltabs mb-6">
+        <TabsList variant="line" className="scrolltabs mb-4">
           <TabsTrigger value="all">Tổng quan</TabsTrigger>
           <TabsTrigger value="web">
             Web của shop<span className="count">{live}</span>
@@ -151,7 +151,7 @@ function Overview({
     top = Math.max(...series.flat().map((d) => d.total))
   return (
     <>
-      <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
         <h2 className="text-heading">So sánh các kênh</h2>
         <Segmented className="w-fit" value={period} onValueChange={setPeriod}>
           {['7', '14', '30'].map((d) => (
@@ -497,7 +497,7 @@ export function ChannelPanel({
         <SyncBadge sync={sync} gaps={gaps} />
         <span className="text-meta text-muted-foreground">{agoText(sync.at)}</span>
       </div>
-      <Button size="lg" className="mt-5 w-full" onClick={onSync}>
+      <Button size="lg" className="mt-6 w-full" onClick={onSync}>
         <ArrowsClockwiseIcon size={16} />
         Đồng bộ ngay
       </Button>
@@ -602,7 +602,7 @@ export function MarketPanel({
       </div>
       <Seller c={m.channel} size="lg" />
       <p className="mt-2 text-meta text-muted-foreground">Tên, ảnh, giá và mô tả sửa ở trang của sàn.</p>
-      <div className="field" style={{ marginTop: 20 }}>
+      <div className="field mt-6">
         <label className="flex items-center gap-1.5 text-sm font-medium" htmlFor="m-link">
           <LinkSimpleIcon size={14} />
           Nối với sản phẩm trong kho

@@ -297,7 +297,7 @@ export function CustomerPanel({ customer: c, book, onClose, onOpen, onEdit, onOr
           </ul>
         </>
       )}
-      <div className="field" style={{ marginTop: 20 }}>
+      <div className="field mt-6">
         <label className="text-sm font-medium" htmlFor="k-note">
           Ghi chú
         </label>
@@ -380,7 +380,7 @@ export function CustomerDialog({
   return (
     <Dialog open onOpenChange={(o) => !o && guard.leave()}>
       <DialogContent className="sm:max-w-[480px]" aria-describedby={undefined}>
-        <DialogTitle className="text-heading">{customer ? 'Sửa khách hàng' : 'Thêm khách'}</DialogTitle>
+        <DialogTitle>{customer ? 'Sửa khách hàng' : 'Thêm khách'}</DialogTitle>
         <form
           noValidate
           onSubmit={(e) => {

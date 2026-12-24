@@ -109,7 +109,7 @@ function ItemForm({
               <SegmentedItem value="out">Tiền ra</SegmentedItem>
             </Segmented>
             {!item && (
-              <div className="flex flex-col gap-1">
+              <div className="field">
                 <span className="text-sm font-medium">Trạng thái</span>
                 <Segmented value={done ? 'yes' : 'no'} onValueChange={(v) => setState(v === 'yes')}>
                   <SegmentedItem value="no">Chưa {verb}</SegmentedItem>
@@ -117,7 +117,7 @@ function ItemForm({
                 </Segmented>
               </div>
             )}
-            <div className="flex flex-col gap-1">
+            <div className="field">
               <label className="text-sm font-medium" htmlFor="name">
                 Nội dung
               </label>
@@ -133,9 +133,9 @@ function ItemForm({
             </div>
           </>
         )}
-        <div className="grid grid-cols-2 gap-3">
+        <div className="two">
           {!locked && (
-            <div className="flex flex-col gap-1">
+            <div className="field">
               <label className="text-sm font-medium" htmlFor="amount">
                 Số tiền
               </label>
@@ -153,7 +153,7 @@ function ItemForm({
               {err(errors.amount, 'amount-e')}
             </div>
           )}
-          <div className="flex flex-col gap-1">
+          <div className="field">
             <label className="text-sm font-medium" htmlFor="date">
               {done ? 'Ngày' : `Hạn ${verb}`}
             </label>
@@ -162,7 +162,7 @@ function ItemForm({
           </div>
         </div>
         {!locked && (
-          <div className="flex flex-col gap-1">
+          <div className="field">
             <label className="text-sm font-medium" htmlFor="category">
               Danh mục
             </label>
@@ -191,7 +191,7 @@ function ItemForm({
         )}
         {!item && <span className="text-meta text-muted-foreground">{hint}</span>}
         {bind && guard.asking && <LeaveBar guard={guard} />}
-        <div className="flex mt-2 justify-between gap-3" hidden={!!bind && guard.asking}>
+        <div className="flex justify-between gap-3" hidden={!!bind && guard.asking}>
           {onDelete ? (
             <Button variant="destructive" size="lg" type="button" onClick={onDelete}>
               Xoá
@@ -228,7 +228,7 @@ export function AddDialog({
   return (
     <Dialog open onOpenChange={(o) => !o && leave.current()}>
       <DialogContent className="sm:max-w-[480px]" aria-describedby={undefined}>
-        <DialogTitle className="text-heading">Thêm khoản</DialogTitle>
+        <DialogTitle>Thêm khoản</DialogTitle>
         <ItemForm item={null} initialKind={kind} owed={owed} onClose={onClose} onSave={onSave} bind={leave} />
       </DialogContent>
     </Dialog>

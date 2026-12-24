@@ -77,7 +77,7 @@ export const Weighted = ({ parts }: { parts: Phrase }) => (
 export const PageHead = ({ title, note }: { title: string | Phrase; note: string }) => (
   <div className="mb-6">
     <h1 className="text-title text-balance">{typeof title === 'string' ? title : <Weighted parts={title} />}</h1>
-    <p className="mt-1.5 text-sm text-muted-foreground">{note}</p>
+    <p className="mt-1 text-sm text-muted-foreground">{note}</p>
   </div>
 )
 
@@ -225,7 +225,7 @@ export function ForecastView({ book, preview, setPreview, onMove, openId, onOpen
       </Card>
       <div className="pair">
         <section>
-          <div className="flex mb-2 items-baseline justify-between">
+          <div className="flex mb-3 items-baseline justify-between">
             <h2 className="text-heading">14 ngày tới</h2>
             <span className="text-meta text-muted-foreground">{soon.length} khoản</span>
           </div>
@@ -250,7 +250,7 @@ export function ForecastView({ book, preview, setPreview, onMove, openId, onOpen
           )}
         </section>
         <section id="tien-chua-ve" className="scroll-mt-6">
-          <div className="flex mb-4 items-baseline justify-between">
+          <div className="flex mb-3 items-baseline justify-between">
             <h2 className="text-heading">Tiền chưa về túi</h2>
             <span className="money text-meta text-muted-foreground">{millions(sum(held))}</span>
           </div>
@@ -486,7 +486,7 @@ export function DebtView({
           setAge(null)
         }}
       >
-        <TabsList variant="line" className="mb-6">
+        <TabsList variant="line" className="mb-4">
           <TabsTrigger value="in">Phải thu</TabsTrigger>
           <TabsTrigger value="out">Phải trả</TabsTrigger>
         </TabsList>

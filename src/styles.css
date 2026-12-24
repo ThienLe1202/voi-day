@@ -133,7 +133,7 @@
   .pins {
     border-top: 1px solid var(--border-subtle);
     margin-top: 12px;
-    padding: 18px 8px;
+    padding: 16px 8px;
     display: grid;
     gap: 8px;
   }
@@ -172,7 +172,7 @@
     margin: 0;
     padding: 0 8px;
     font-size: 13px;
-    line-height: 20px;
+    line-height: 18px;
     color: var(--muted-foreground);
   }
 
@@ -181,7 +181,7 @@
     align-items: center;
     gap: 12px;
     height: 48px;
-    margin-bottom: 23px;
+    margin-bottom: 24px;
   }
   .tool {
     position: relative;
@@ -221,7 +221,7 @@
     font-weight: 700;
     letter-spacing: var(--type-tight);
     text-wrap: balance;
-    margin: 34px 0 26px;
+    margin: var(--gap-block) 0;
   }
   .home h2,
   .report h2 {
@@ -231,7 +231,7 @@
     font-weight: 600;
   }
   .amount small {
-    font-size: 0.76em;
+    font-size: 12px;
     font-weight: 500;
     margin-left: 0.3em;
   }
@@ -249,14 +249,14 @@
     gap: 12px;
     width: 100%;
     min-height: 58px;
-    padding: 10px 25px;
+    padding: 12px var(--pad);
     box-sizing: border-box;
     border-radius: 12px;
   }
   .banner > button > span {
     display: flex;
     align-items: center;
-    gap: 7px;
+    gap: 8px;
     font-size: 16px;
     line-height: 24px;
     font-weight: 600;
@@ -275,7 +275,7 @@
     rotate: 180deg;
   }
   .banner ul {
-    padding: 0 25px 14px !important;
+    padding: 0 var(--pad) 16px !important;
   }
   .banner li :is(a, button) {
     display: flex;
@@ -295,20 +295,20 @@
     flex-wrap: wrap;
     gap: 12px;
     align-items: center;
-    margin-bottom: 24px;
+    margin-bottom: var(--gap-block);
   }
   /* Bốn số tiền chính, mỗi số một khung bấm được */
   .figures {
     display: grid;
     grid-template-columns: 1fr 1fr;
-    gap: 12px;
-    margin-bottom: 24px;
+    gap: var(--gap-card);
+    margin-bottom: var(--gap-card);
   }
   .figures > * {
     display: flex;
     flex-direction: column;
     min-width: 0;
-    padding: 14px;
+    padding: var(--pad);
     box-sizing: border-box;
     border: 1px solid var(--border-subtle);
     border-radius: 12px;
@@ -319,13 +319,12 @@
     background: var(--subtle);
   }
   .figures > * > span {
-    font-size: 14px;
-    line-height: 20px;
-    font-weight: 500;
+    font-size: var(--type-meta);
+    line-height: var(--type-meta-line);
     color: var(--muted-foreground);
   }
   .figures b {
-    margin: 4px 0 6px;
+    margin: 4px 0;
     font-size: var(--type-title);
     line-height: var(--type-title-line);
     font-weight: 600;
@@ -335,7 +334,7 @@
     letter-spacing: var(--type-tight);
   }
   .figures b small {
-    font-size: 0.6em;
+    font-size: 16px;
     color: var(--muted-foreground);
   }
   .figures .full {
@@ -355,12 +354,6 @@
     color: var(--danger);
   }
   @container main (min-width: 480px) {
-    .figures {
-      gap: 16px;
-    }
-    .figures > * {
-      padding: 18px 20px;
-    }
     .figures .full {
       display: inline;
     }
@@ -368,19 +361,18 @@
       display: none;
     }
   }
-  @container main (min-width: 820px) {
+  @container main (min-width: 1000px) {
     .figures {
       grid-template-columns: repeat(4, 1fr);
     }
   }
   .tiles {
     display: grid;
-    gap: 24px;
+    gap: var(--gap-card);
   }
   @container main (min-width: 820px) {
     .tiles {
       grid-template-columns: 1fr 1fr;
-      row-gap: 40px;
     }
     .tiles > .span {
       grid-column: 1 / -1;
@@ -392,7 +384,7 @@
   .tile {
     min-width: 0;
     box-sizing: border-box;
-    padding: 24px;
+    padding: var(--pad);
     border: 1px solid var(--border-subtle);
     border-radius: 12px;
     background: var(--card);
@@ -409,19 +401,19 @@
   }
   .fund {
     min-height: 340px;
-    padding: 20px 0 0;
+    padding: var(--pad) 0 0;
     overflow: hidden;
   }
   .fund .top,
   .period {
     display: flex;
     justify-content: space-between;
-    padding: 0 24px;
+    padding: 0 var(--pad);
   }
   .fund h2 {
     display: flex;
     align-items: center;
-    gap: 9px;
+    gap: 8px;
   }
   .shield {
     display: grid;
@@ -436,7 +428,7 @@
     color: var(--destructive);
   }
   .salesplot {
-    --side: 24px;
+    --side: var(--pad);
     position: relative;
     margin-top: auto;
   }
@@ -463,14 +455,14 @@
     box-sizing: border-box;
   }
   .fund > .cells {
-    margin: 0 24px;
-    padding: 16px 0 18px !important;
+    margin: 0 var(--pad);
+    padding: 16px 0 !important;
     border-top: 1px solid var(--border-subtle);
     border-bottom: 0;
   }
   .period {
     align-items: center;
-    margin-top: 11px;
+    margin-top: 12px;
     min-height: 24px;
     color: var(--muted-foreground);
   }
@@ -505,7 +497,7 @@
   .daily {
     overflow-y: auto;
     height: 200px;
-    margin: 12px 24px 12px;
+    margin: 12px var(--pad);
     font-size: 14px;
   }
   .daily table {
@@ -558,7 +550,7 @@
   .cells {
     display: flex;
     padding-top: 24px !important;
-    padding-bottom: 14px !important;
+    padding-bottom: 16px !important;
     border-bottom: 1px solid var(--border-subtle);
   }
   .cells > div {
@@ -568,9 +560,9 @@
   .cells dt,
   .tile footer span {
     font-size: 13px;
-    line-height: 20px;
+    line-height: 18px;
   }
-  .home .cells dd {
+  .cells dd {
     font-size: 16px;
     line-height: 24px;
     font-weight: 600;
@@ -591,7 +583,7 @@
     white-space: nowrap;
   }
   .months {
-    margin-top: 42px;
+    margin-top: var(--gap-section);
   }
   .months header {
     white-space: nowrap;
@@ -607,15 +599,15 @@
   }
   .months > div {
     display: grid;
-    gap: 32px 56px;
-    margin-top: 16px;
+    gap: 32px 40px;
+    margin-top: 12px;
   }
   .months h3 {
     display: flex;
     justify-content: space-between;
     font-size: 14px;
     font-weight: 600;
-    padding-bottom: 10px;
+    padding-bottom: 12px;
     border-bottom: 1px solid var(--border-subtle);
   }
   .months p {
@@ -626,7 +618,7 @@
     display: grid;
     grid-template-columns: 1fr auto;
     row-gap: 4px;
-    padding: 10px 0 0;
+    padding: 12px 0 0;
     font-size: 14px;
   }
   .share i {
@@ -643,7 +635,7 @@
   .sales {
     display: flex;
     height: 190px;
-    margin: auto 24px 0;
+    margin: auto var(--pad) 0;
     padding-bottom: 16px;
   }
   .sales:focus-visible {
@@ -697,7 +689,7 @@
     display: inline;
     font-weight: 500;
     color: inherit;
-    font-size: 0.76em;
+    font-size: 12px;
   }
   .channels b {
     font-weight: 600;
@@ -711,12 +703,12 @@
     min-height: 54px;
   }
   .channels.tall b {
-    font-size: 18px;
+    font-size: 16px;
     line-height: 24px;
   }
   .rest {
     margin-top: auto;
-    padding-top: 10px;
+    padding-top: 12px;
   }
   .tile > p {
     margin-top: 16px;
@@ -747,6 +739,7 @@
   .count {
     margin-left: 6px;
     font-size: 12px;
+    line-height: 16px;
     color: var(--muted-foreground);
     font-variant-numeric: tabular-nums;
   }
@@ -770,8 +763,8 @@
   .lines li {
     display: flex;
     align-items: center;
-    gap: 10px;
-    padding: 9px 0;
+    gap: 12px;
+    padding: 8px 0;
     border-bottom: 1px solid var(--border-subtle);
   }
   .lines li > span:not([data-slot='badge']) {
@@ -801,29 +794,30 @@
   }
   .facts.full {
     max-width: none;
-    margin-top: 18px;
+    margin-top: 16px;
   }
   .note {
-    margin-top: 18px;
-    padding: 12px 14px;
+    margin-top: 16px;
+    padding: 12px 16px;
     border-radius: 8px;
     background: var(--subtle);
     display: grid;
-    gap: 6px;
+    gap: 8px;
     justify-items: start;
   }
   .mini {
     width: 100%;
-    margin-top: 20px;
+    margin-top: 16px;
     border-collapse: collapse;
     font-size: 14px;
+    line-height: 20px;
     font-variant-numeric: tabular-nums;
   }
   form .mini {
     margin-top: 0;
   }
   .mini :is(th, td) {
-    padding: 7px 0;
+    padding: 8px 0;
     text-align: right;
     font-weight: 400;
     border-bottom: 1px solid var(--border-subtle);
@@ -831,6 +825,7 @@
   .mini thead th {
     color: var(--muted-foreground);
     font-size: 12px;
+    line-height: 16px;
     font-weight: 500;
   }
   .mini :is(th, td):first-child {
@@ -859,7 +854,7 @@
     all: unset;
     display: flex;
     align-items: center;
-    gap: 10px;
+    gap: 12px;
     padding: 6px 8px;
     border-radius: 6px;
     cursor: pointer;
@@ -877,11 +872,11 @@
   }
   .found small {
     font-size: 13px;
+    line-height: 18px;
     color: var(--muted-foreground);
   }
   .found span small {
     display: block;
-    line-height: 18px;
   }
 
   /* Trang chi tiết đơn: cột trái có khung là hành trình đơn và sản phẩm, cột phải là khách, tiền, thanh toán */
@@ -894,14 +889,14 @@
   }
   .order .soft {
     font-size: 13px;
-    line-height: 20px;
+    line-height: 18px;
     color: var(--muted-foreground);
   }
   .crumbs {
     display: flex;
     align-items: center;
     gap: 8px;
-    margin-bottom: 20px;
+    margin-bottom: 16px;
     font-weight: 500;
   }
   .crumbs a {
@@ -924,12 +919,12 @@
   .order .cols {
     display: grid;
     align-items: start;
-    gap: 32px;
+    gap: var(--gap-section);
   }
   .journey {
     min-width: 0;
-    padding: 28px 32px 20px;
-    border: 1px solid var(--border);
+    padding: var(--pad);
+    border: 1px solid var(--border-subtle);
     border-radius: 12px;
     background: var(--card);
   }
@@ -938,14 +933,11 @@
     flex-wrap: wrap;
     align-items: flex-start;
     justify-content: space-between;
-    gap: 16px 24px;
+    gap: 16px;
   }
   .journey > header p {
     margin-top: 4px;
     color: var(--muted-foreground);
-  }
-  .journey > header [data-slot='button'] {
-    margin-top: 2px;
   }
   .order .lack {
     margin-top: 12px;
@@ -953,7 +945,7 @@
   }
   .order .track {
     display: flex;
-    margin-top: 32px;
+    margin-top: var(--gap-block);
     list-style: none;
   }
   .track li {
@@ -1011,7 +1003,7 @@
     white-space: nowrap;
   }
   .journey .to {
-    margin-top: 28px;
+    margin-top: var(--gap-block);
   }
   .journey .to + h2,
   .journey > header + h2 {
@@ -1024,9 +1016,12 @@
   }
   .journey .lines li {
     align-items: flex-start;
-    gap: 14px;
+    gap: 12px;
     padding: 12px 0;
     border: 0;
+  }
+  .journey .lines li:last-child {
+    padding-bottom: 0;
   }
   .journey .thumb {
     width: 56px;
@@ -1035,11 +1030,11 @@
   .side {
     display: grid;
     align-content: start;
-    gap: 28px;
+    gap: var(--gap-block);
     min-width: 0;
   }
   .side h2 {
-    margin-bottom: 6px;
+    margin-bottom: 8px;
   }
   .side dl > div {
     display: flex;
@@ -1062,16 +1057,12 @@
   @container main (min-width: 780px) {
     .order .cols {
       grid-template-columns: minmax(0, 1fr) 300px;
-      gap: 40px;
     }
     .side {
-      padding-top: 28px;
+      padding-top: var(--pad);
     }
   }
   @container main (max-width: 560px) {
-    .journey {
-      padding: 20px 16px 8px;
-    }
     .journey > header [data-slot='button'] {
       width: 100%;
     }
@@ -1100,12 +1091,13 @@
     display: grid;
     grid-template-columns: 0.6fr 1fr 1fr 1.4fr;
     gap: 8px;
-    margin: 10px 0 0;
+    margin: 12px 0 0;
     font-size: 14px;
     line-height: 20px;
   }
   .compare dt {
     font-size: 13px;
+    line-height: 18px;
     color: var(--muted-foreground);
   }
   .compare dd {
@@ -1115,6 +1107,7 @@
   .compare dd small {
     margin-left: 6px;
     font-size: 13px;
+    line-height: 18px;
     font-weight: 400;
     color: var(--muted-foreground);
   }
@@ -1150,11 +1143,11 @@
     grid-template-columns: 1fr auto;
     margin: 12px 0 0;
     font-size: 14px;
-    line-height: 24px;
+    line-height: 20px;
   }
   .result > * {
     margin: 0;
-    padding: 9px 0;
+    padding: 8px 0;
     border-bottom: 1px solid var(--border-subtle);
   }
   .result dd {
@@ -1162,6 +1155,7 @@
   }
   .result .total {
     font-size: 16px;
+    line-height: 24px;
     font-weight: 600;
   }
   .result small {
@@ -1174,16 +1168,16 @@
 
   /* Các liên giấy than của hoá đơn, xếp dưới thẻ dự báo */
   .copies {
-    margin-bottom: 48px;
+    margin-bottom: calc(var(--gap-section) + 14px);
     --copies: 0 7px 0 -2px var(--receipt-yellow), 0 14px 0 -4px var(--receipt-pink);
   }
   .split {
     display: grid;
-    gap: 28px;
+    gap: var(--gap-block);
   }
   .pair {
     display: grid;
-    gap: 40px;
+    gap: var(--gap-section);
     align-items: start;
   }
   .pair > * {
@@ -1193,14 +1187,13 @@
     .split {
       grid-template-columns: 280px minmax(0, 1fr);
       grid-template-rows: auto 1fr;
-      gap: 28px 36px;
+      gap: var(--gap-block) var(--gap-section);
     }
     .view {
       grid-area: 1 / 2 / span 2;
     }
     .pair {
       grid-template-columns: 3fr 2fr;
-      gap: 56px;
     }
   }
   @container main (max-width: 620px) {
@@ -1215,6 +1208,7 @@
     margin: 16px 0 0;
     max-width: 320px;
     font-size: 14px;
+    line-height: 20px;
   }
   .facts dt {
     color: var(--muted-foreground);
@@ -1227,15 +1221,16 @@
   .legend {
     display: flex;
     flex-wrap: wrap;
-    gap: 4px 18px;
+    gap: 4px 16px;
     font-size: 13px;
+    line-height: 18px;
     color: var(--muted-foreground);
     margin-bottom: 8px;
   }
   .legend span {
     display: flex;
     align-items: center;
-    gap: 6px;
+    gap: 8px;
   }
   .legend i {
     width: 10px;
@@ -1270,7 +1265,7 @@
     top: 34px;
     width: 210px;
     box-sizing: border-box;
-    padding: 10px 12px;
+    padding: 12px;
     border-radius: 8px;
     background: var(--popover);
     box-shadow:
@@ -1278,14 +1273,15 @@
       0 8px 40px var(--shadow-weak),
       0 12px 32px -16px var(--shadow-strong);
     font-size: 13px;
+    line-height: 18px;
     pointer-events: none;
     z-index: 1;
   }
   .tip dl {
     display: grid;
     grid-template-columns: 1fr auto;
-    gap: 3px 10px;
-    margin: 6px 0 0;
+    gap: 4px 12px;
+    margin: 8px 0 0;
     font-variant-numeric: tabular-nums;
   }
   .tip dt,
@@ -1309,14 +1305,14 @@
   .stats {
     display: flex;
     flex-wrap: wrap;
-    gap: 16px 48px;
-    margin-bottom: 28px;
+    gap: 16px 40px;
+    margin-bottom: var(--gap-block);
   }
   .filters {
     display: flex;
     flex-wrap: wrap;
-    gap: 10px;
-    margin-bottom: 20px;
+    gap: 8px;
+    margin-bottom: 16px;
     align-items: center;
   }
   .filters > [data-slot='input-group'] {
@@ -1342,7 +1338,7 @@
     height: 12px;
     border-radius: 6px;
     overflow: hidden;
-    margin-bottom: 10px;
+    margin-bottom: 12px;
   }
   .ages > i {
     min-width: 6px;
@@ -1363,14 +1359,14 @@
     display: grid;
     grid-template-columns: repeat(4, 1fr);
     gap: 8px;
-    margin-bottom: 28px;
+    margin-bottom: var(--gap-block);
   }
   .age span {
     font-size: 13px;
     line-height: 18px;
     display: flex;
     align-items: center;
-    gap: 7px;
+    gap: 8px;
     color: var(--muted-foreground);
   }
   .age span i {
@@ -1381,10 +1377,10 @@
   }
   .age b {
     display: block;
+    font-size: var(--type-figure);
+    line-height: var(--type-figure-line);
     font-weight: 600;
-    font-size: 18px;
-    line-height: 24px;
-    margin-top: 2px;
+    letter-spacing: var(--type-tight);
   }
 
   .panel {
@@ -1450,17 +1446,17 @@
     .fintabs {
       display: flex;
       gap: 4px;
-      margin: 0 0 20px;
+      margin: 0 0 16px;
       padding: 3px;
-      border-radius: 10px;
+      border-radius: 8px;
       background: var(--muted);
     }
     .fintabs a {
       flex: 1 1 auto;
       display: grid;
       place-items: center;
-      min-height: 40px;
-      border-radius: 8px;
+      min-height: 34px;
+      border-radius: 6px;
       color: var(--muted-foreground);
     }
     .fintabs a[aria-current] {
@@ -1478,13 +1474,8 @@
       padding: 0 16px 110px;
     }
     .topbar {
-      margin-bottom: 16px;
-    }
-    .topbar {
       gap: 4px;
-    }
-    .home h1 {
-      margin: 26px 0 18px;
+      margin-bottom: 16px;
     }
   }
   @media (max-width: 560px) {
@@ -1497,8 +1488,8 @@
     .lines.edit li > b {
       margin-left: auto;
     }
-    .sales {
-      margin-inline: 18px;
+    .figures b small {
+      font-size: 14px;
     }
     .row .thumb {
       display: none;
@@ -1516,23 +1507,6 @@
     .months h2 {
       margin-right: auto;
     }
-    .tile:not(.fund) {
-      padding: 20px 18px;
-    }
-    .fund .top,
-    .period {
-      padding: 0 18px;
-    }
-    .salesplot {
-      --side: 18px;
-    }
-    .fund > .cells {
-      margin: 0 18px;
-    }
-    .banner > button,
-    .banner ul {
-      padding-inline: 18px;
-    }
     .channels button {
       min-height: 44px;
     }
@@ -1540,7 +1514,7 @@
       grid-template-columns: 1fr 1fr;
     }
     .stats {
-      gap: 14px 28px;
+      gap: 16px 24px;
     }
   }
 
@@ -1560,7 +1534,7 @@
   /* Kênh bán, cửa hàng */
   .kinds {
     display: grid;
-    gap: 16px;
+    gap: var(--gap-card);
   }
   @container main (min-width: 700px) {
     .kinds {
@@ -1575,7 +1549,7 @@
   }
   .mini-sales {
     height: 72px !important;
-    margin: 14px 0 0 !important;
+    margin: 16px 0 0 !important;
     padding: 0;
   }
   .mini-sales i {
@@ -1583,7 +1557,7 @@
   }
   .kinds .cells {
     margin: 0;
-    padding: 14px 0 !important;
+    padding: 16px 0 !important;
     border-top: 1px solid var(--border-subtle);
   }
   .kinds dt {
@@ -1595,7 +1569,7 @@
     font-variant-numeric: tabular-nums;
   }
   .kinds .tile footer {
-    padding-top: 12px;
+    padding-top: 16px;
     color: var(--muted-foreground);
   }
   .demo {
@@ -1603,12 +1577,12 @@
     align-items: center;
     gap: 8px;
     width: fit-content;
-    margin: 0 0 20px;
+    margin: 0 0 16px;
     padding: 6px 12px;
     border-radius: 8px;
     background: var(--subtle);
     font-size: 13px;
-    line-height: 20px;
+    line-height: 18px;
     color: var(--muted-foreground);
   }
   .demo svg {
@@ -1620,14 +1594,14 @@
   }
   .compare {
     display: grid;
-    gap: 14px;
-    margin-top: 18px !important;
+    gap: 16px;
+    margin-top: 16px !important;
   }
   .compare li > div {
     display: flex;
     align-items: center;
     gap: 8px;
-    margin-bottom: 6px;
+    margin-bottom: 8px;
   }
   .compare li > div > span:not([data-slot]) {
     font-weight: 500;
@@ -1665,7 +1639,7 @@
   .listing {
     display: grid;
     grid-template-columns: minmax(0, 1fr) 340px;
-    gap: 24px 32px;
+    gap: var(--gap-block) var(--gap-section);
   }
   .listing .edit {
     display: flex;
@@ -1757,7 +1731,7 @@
   .preview {
     align-self: start;
     overflow: hidden;
-    border: 1px solid var(--border);
+    border: 1px solid var(--border-subtle);
     border-radius: 12px;
     background: var(--card);
     font-size: 14px;
@@ -1767,9 +1741,10 @@
     display: flex;
     align-items: baseline;
     gap: 12px;
-    padding: 10px 14px;
+    padding: 12px 16px;
     border-bottom: 1px solid var(--border-subtle);
     font-size: 13px;
+    line-height: 18px;
     color: var(--muted-foreground);
   }
   .preview header b {
@@ -1783,8 +1758,8 @@
   }
   .thumbs {
     display: flex;
-    gap: 6px;
-    padding: 8px 14px 0;
+    gap: 8px;
+    padding: 8px 16px 0;
   }
   .thumbs button {
     width: 40px;
@@ -1797,8 +1772,8 @@
   }
   .preview .body {
     display: grid;
-    gap: 10px;
-    padding: 14px;
+    gap: 12px;
+    padding: 16px;
   }
   .preview h3 {
     margin: -8px 0 0;
@@ -1807,8 +1782,9 @@
     line-height: var(--type-subhead-line);
   }
   .preview p {
-    margin: 0 0 6px;
+    margin: 0 0 8px;
     font-size: 13px;
+    line-height: 18px;
     color: var(--muted-foreground);
     overflow-wrap: anywhere;
   }
@@ -1817,6 +1793,7 @@
   }
   .preview small {
     font-size: 13px;
+    line-height: 18px;
     color: var(--muted-foreground);
   }
   .chip {
@@ -1895,16 +1872,19 @@
     flex: none;
   }
   .lost {
-    margin-bottom: 32px;
-    padding: 16px 20px 4px;
-    border: 1px solid var(--border);
+    margin-bottom: var(--gap-section);
+    padding: var(--pad);
+    border: 1px solid var(--border-subtle);
     border-radius: 12px;
   }
   .lost li + li {
-    border-top: 1px solid var(--border);
+    border-top: 1px solid var(--border-subtle);
   }
   .lost li {
-    padding: 14px 0;
+    padding: 16px 0;
+  }
+  .lost li:last-child {
+    padding-bottom: 0;
   }
   .lost .what,
   .lost .where {
@@ -1928,7 +1908,7 @@
   .lost .where {
     min-height: 32px;
     margin-top: 8px;
-    padding-left: 52px;
+    padding-left: 44px;
   }
   .lost .acts {
     display: flex;
@@ -1951,9 +1931,6 @@
       gap: 4px;
       padding: 0 4px;
     }
-    .lost {
-      padding-inline: 16px;
-    }
     .lost .what,
     .lost .where {
       flex-wrap: wrap;
@@ -1971,13 +1948,13 @@
   .sell,
   .swap {
     display: grid;
-    gap: 32px;
+    gap: var(--gap-section);
     align-items: start;
   }
   .shelf {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 16px 12px;
+    gap: 16px;
     margin-top: 16px;
   }
   @container main (min-width: 600px) {
@@ -2031,7 +2008,7 @@
   }
   .sizes button {
     display: grid;
-    padding: 7px 10px;
+    padding: 8px 12px;
     border-radius: 8px;
     box-shadow: inset 0 0 0 1px var(--border);
     text-align: left;
@@ -2091,7 +2068,6 @@
   @container main (min-width: 780px) {
     .swap {
       grid-template-columns: 3fr 2fr;
-      gap: 56px;
     }
   }
   .opening {
@@ -2104,7 +2080,7 @@
   .picker {
     display: flex;
     align-items: center;
-    gap: 14px;
+    gap: 12px;
     width: 100%;
   }
   .picker:has(button) {
@@ -2128,7 +2104,7 @@
   .slip {
     display: grid;
     gap: 12px;
-    padding: 20px;
+    padding: 16px;
     border: 1px solid var(--border);
     border-radius: 8px;
     font-size: 14px;

@@ -114,7 +114,7 @@ export function MyShift({ shift, book, onClose }: { shift: Shift; book: Book; on
           ]}
           note={`${shift.staff} đứng ca, ${offsetOf(shift.date) ? `ngày ${shortDate(shift.date)}` : `hôm nay, ${shortDate(shift.date)}`}.`}
         />
-        <Button size="lg" className="mb-6" onClick={onClose}>
+        <Button size="lg" className="mb-6 max-[560px]:w-full" onClick={onClose}>
           <LockKeyIcon size={16} />
           Chốt ca
         </Button>
@@ -126,15 +126,15 @@ export function MyShift({ shift, book, onClose }: { shift: Shift; book: Book; on
           ['Tiền lẻ đầu ca', dong(shift.float)],
         ]}
       />
-      <h2 className="mb-2 text-heading">Đơn trong ca này</h2>
+      <h2 className="mb-3 text-heading">Đơn trong ca này</h2>
       {orders.length ? (
         <Table>
           <TableHeader>
             <TableRow>
               <TableHead>Đơn</TableHead>
-              <TableHead className="wide">Hàng</TableHead>
+              <TableHead className="wide">Sản phẩm</TableHead>
               <TableHead>Khách trả bằng</TableHead>
-              <TableHead className="text-right">Tiền</TableHead>
+              <TableHead className="text-right">Tổng tiền</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -168,7 +168,7 @@ export function MyShift({ shift, book, onClose }: { shift: Shift; book: Book; on
       )}
       {returns.length > 0 && (
         <>
-          <h2 className="mt-8 mb-2 text-heading">Khách trả hàng</h2>
+          <h2 className="mt-10 mb-3 text-heading">Khách trả hàng</h2>
           <Table>
             <TableHeader>
               <TableRow>
@@ -214,7 +214,7 @@ export function PastShifts({ me, book }: { me: string; book: Book }) {
   const mine = book.shifts.filter((s) => s.to && s.staff === me)
   return (
     <section className="mt-10">
-      <h2 className="mb-2 text-heading">Ca trước của tôi</h2>
+      <h2 className="mb-3 text-heading">Ca trước của tôi</h2>
       {mine.length ? (
         <Table>
           <TableHeader>
@@ -246,9 +246,11 @@ export function PastShifts({ me, book }: { me: string; book: Book }) {
         <p className="text-muted-foreground">Bạn chưa có ca nào đã chốt.</p>
       )}
       {mine.length > shown && (
-        <Button variant="link" size="sm" className="mt-2 px-0" onClick={() => setShown(shown + 10)}>
-          Xem ca cũ hơn
-        </Button>
+        <div className="mt-4 flex justify-center">
+          <Button variant="secondary" size="lg" onClick={() => setShown(shown + 10)}>
+            Xem ca cũ hơn
+          </Button>
+        </div>
       )}
     </section>
   )
@@ -286,9 +288,7 @@ export function CloseShift({
         className="max-h-[calc(100dvh-24px)] overflow-y-auto sm:max-w-[480px]"
         aria-describedby={undefined}
       >
-        <DialogTitle className="text-heading">
-          {done ? 'Chốt ca, so với sổ' : 'Chốt ca, đếm tiền trong két'}
-        </DialogTitle>
+        <DialogTitle>{done ? 'Chốt ca, so với sổ' : 'Chốt ca, đếm tiền trong két'}</DialogTitle>
         {done ? (
           <form
             key="book"

@@ -87,7 +87,7 @@ export function StaffStockView({
             <TableRow>
               <TableHead>Sản phẩm</TableHead>
               <TableHead className="text-right">Cửa hàng</TableHead>
-              <TableHead className="text-right">Kho</TableHead>
+              <TableHead className="text-right">Trong kho</TableHead>
               <TableHead className="wide text-right">Bán được</TableHead>
               <TableHead className="wide text-right">Giá bán</TableHead>
             </TableRow>
@@ -149,11 +149,11 @@ export function StaffStockPanel({
     t = sumLevels(p, all)
   return (
     <Panel title={p.name} onClose={onClose}>
-      <div className="money text-display">{dong(p.price)}</div>
-      <p className="text-meta text-muted-foreground">
+      <div className="money mt-1 text-display">{dong(p.price)}</div>
+      <p className="mt-2 mb-6 text-meta text-muted-foreground">
         {p.sku}, {p.brand}
       </p>
-      <Photo p={p} className="mt-3 aspect-[5/3] max-h-80" />
+      <Photo p={p} className="aspect-[5/3] max-h-80" />
       <Button size="lg" className="mt-4 w-full" disabled={!canSell || t.free <= 0} onClick={onAdd}>
         <CashRegisterIcon size={16} />
         Thêm vào giỏ
@@ -163,7 +163,7 @@ export function StaffStockPanel({
         Lấy từ kho ra cửa hàng
       </Button>
       {!canSell && <p className="mt-2 text-meta text-muted-foreground">Cần mở ca của bạn rồi mới bán được.</p>}
-      <table className="mini">
+      <table className="mini mt-6">
         <thead>
           <tr>
             <th>Phân loại</th>

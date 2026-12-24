@@ -56,11 +56,13 @@ export function Stepper({
   label,
   value,
   max,
+  loose,
   onChange,
 }: {
   label: string
   value: number
   max: number
+  /** cho nhập quá `max`, chỉ báo đỏ */ loose?: boolean
   onChange: (n: number) => void
 }) {
   return (
@@ -80,14 +82,14 @@ export function Stepper({
         aria-label={`Số lượng ${label}`}
         aria-invalid={value > max}
         value={value}
-        onChange={(e) => onChange(Math.max(1, Number(e.target.value.replace(/\D/g, '').slice(0, 3))))}
+        onChange={(e) => onChange(Math.max(1, Number(e.target.value.replace(/\D/g, '').slice(0, 4))))}
       />
       <Button
         variant="secondary"
         size="icon-sm"
         type="button"
         aria-label={`Thêm ${label}`}
-        disabled={value >= max}
+        disabled={!loose && value >= max}
         onClick={() => onChange(value + 1)}
       >
         <PlusIcon size={14} />
@@ -194,7 +196,7 @@ export function VariantDialog({
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()}>
       <DialogContent className="sm:max-w-[480px]" aria-describedby={undefined}>
-        <DialogTitle className="pr-8 text-heading">{any ? 'Chọn món đổi sang' : p.name}</DialogTitle>
+        <DialogTitle>{any ? 'Chọn món đổi sang' : p.name}</DialogTitle>
         <form
           onSubmit={(e) => {
             e.preventDefault()
@@ -332,7 +334,7 @@ function Checkout({
         : []
   const head = title && (
     <div className="flex min-h-8 items-center justify-between">
-      <h2 className="text-heading">Giỏ hàng</h2>
+      <h2 className="text-subhead">Giỏ hàng</h2>
       {isStarted(cart) && (
         <Button variant="ghost" size="sm" className="-mr-3 text-muted-foreground" onClick={onDrop}>
           Bỏ đơn
@@ -509,7 +511,7 @@ export function SellView({ book, shift, cart, setCart, onPay, onDrop }: Props) {
       <PageHead title="Bán tại quầy" note={`${shift.name} của ${shift.staff}, mở từ ${shift.from}.`} />
       <div className="sell">
         <div className="min-w-0">
-          <div className="filters mb-5">
+          <div className="filters">
             <InputGroup>
               <InputGroupInput
                 type="search"
@@ -618,7 +620,7 @@ export function DropDialog({ cart, onStay, onDrop }: { cart: Cart; onStay: () =>
   return (
     <Dialog open onOpenChange={(o) => !o && onStay()}>
       <DialogContent className="sm:max-w-[420px]" aria-describedby="drop-note">
-        <DialogTitle className="text-heading">Bỏ đơn đang nhập?</DialogTitle>
+        <DialogTitle>Bỏ đơn đang nhập?</DialogTitle>
         <p id="drop-note" className="text-sm text-muted-foreground">
           {cart.lines.length
             ? `Giỏ hàng có ${countOf(cart.lines)} món, ${dong(totalOf(cart.lines))}, chưa thu tiền. Bỏ đơn thì các món này được trả lại kệ.`
@@ -652,7 +654,7 @@ export function PaidDialog({
   return (
     <Dialog open onOpenChange={(open) => !open && onNext()}>
       <DialogContent className="sm:max-w-[420px]" aria-describedby={undefined}>
-        <DialogTitle className="text-heading">Đã thu tiền</DialogTitle>
+        <DialogTitle>Đã thu tiền</DialogTitle>
         <div>
           <div className="text-meta text-muted-foreground">{cash ? 'Thối lại khách' : 'Khách đã chuyển khoản'}</div>
           <div className="money text-display">{dong(cash ? given - total : total)}</div>

@@ -87,7 +87,7 @@ function Place({ order: o, onSave }: { order: Order; onSave?: (place: string) =>
   }
   return (
     <div className="to">
-      <h2 className="text-label">Giao đến</h2>
+      <h2 className="text-subhead">Giao đến</h2>
       {text === null ? (
         <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
           <p id="order-place" className={none ? 'text-danger' : undefined}>
@@ -218,7 +218,7 @@ export function OrderPage({
         <section className="journey" aria-label="Hành trình đơn">
           <header>
             <div>
-              <h1 ref={title} tabIndex={-1} className="text-display">
+              <h1 ref={title} tabIndex={-1} className="text-title">
                 {STATUS[o.status].label}
               </h1>
               <p>{when(o)}</p>
@@ -273,7 +273,7 @@ export function OrderPage({
           )}
           {isTracked(o) && <Track order={o} marks={marks} />}
           {!store && <Place order={o} onSave={waiting ? onPlace : undefined} />}
-          <h2 className="text-label">{countOf(o.lines)} sản phẩm</h2>
+          <h2 className="text-subhead">{countOf(o.lines)} sản phẩm</h2>
           <ul className="lines">
             {o.lines.map((l) => {
               const { product, variant } = findVariant(book, l.variant),

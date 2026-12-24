@@ -175,7 +175,7 @@ export function SwapView({
                 Đơn {order.code}, bán {soldOn(order)}. {order.pay && `Khách trả ${PAY[order.pay].toLowerCase()}.`}
               </p>
               <div>
-                <h2 className="text-label">Khách mang lại</h2>
+                <h2 className="text-subhead">Khách mang lại</h2>
                 <ul className="lines">
                   {order.lines.map((l) => {
                     const { product: p, variant: v } = findVariant(book, l.variant),
@@ -219,7 +219,7 @@ export function SwapView({
               {swapping && (
                 <div>
                   <div className="flex items-center justify-between gap-3">
-                    <h2 className="text-label">Đổi sang</h2>
+                    <h2 className="text-subhead">Đổi sang</h2>
                     <Button variant="soft" size="sm" disabled={!first} onClick={() => setPicking(true)}>
                       {lines.length ? 'Thêm món khác' : 'Chọn món'}
                     </Button>
@@ -255,7 +255,7 @@ export function SwapView({
         </section>
         {order && (
           <aside className="tile" aria-label="Tóm tắt">
-            <h2 className="text-heading">Tóm tắt</h2>
+            <h2 className="text-subhead">Tóm tắt</h2>
             <dl className="result">
               <dt>Hàng khách trả</dt>
               <dd className="money">{worth ? `−${dong(worth)}` : dong(0)}</dd>

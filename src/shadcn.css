@@ -25,6 +25,14 @@
   --type-meta: 13px;
   --type-meta-line: 18px;
   --type-tight: -0.035em;
+
+  /* Nhịp khoảng cách, đều là bội số của 4.
+     pad: lề trong của thẻ | gap-card: giữa các thẻ | gap-block: giữa các khối trong một mục | gap-section: giữa các mục
+     Bộ lọc và tab cách bảng 16px, tên mục cách nội dung 12px. */
+  --pad: 24px;
+  --gap-card: 24px;
+  --gap-block: 24px;
+  --gap-section: 40px;
 }
 @media (max-width: 560px) {
   :root {
@@ -35,6 +43,8 @@
     --type-figure: 20px;
     --type-heading: 18px;
     --type-heading-line: 26px;
+    --pad: 16px;
+    --gap-card: 16px;
   }
 }
 

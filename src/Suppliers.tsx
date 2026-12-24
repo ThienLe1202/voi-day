@@ -87,7 +87,7 @@ export function SuppliersView({ book, tab, setTab, openId, onOpen, onNew }: Prop
         ]}
       />
       <Tabs className="gap-0" value={tab} onValueChange={(v) => setTab(v as SupplyTab)}>
-        <div className="flex mb-2 items-end justify-between gap-3">
+        <div className="mb-4 flex flex-wrap-reverse items-end justify-between gap-3">
           <TabsList variant="line">
             <TabsTrigger value="orders">
               Đơn nhập<span className="count">{book.purchases.length}</span>
@@ -109,7 +109,7 @@ export function SuppliersView({ book, tab, setTab, openId, onOpen, onNew }: Prop
               <TableHeader>
                 <TableRow>
                   <TableHead>Đơn nhập</TableHead>
-                  <TableHead className="wide">Hàng</TableHead>
+                  <TableHead className="wide">Sản phẩm</TableHead>
                   <TableHead className="wide text-right">Số lượng</TableHead>
                   <TableHead className="wide">Hẹn giao</TableHead>
                   <TableHead>Trạng thái</TableHead>
@@ -461,7 +461,7 @@ export function SupplierDialog({
   return (
     <Dialog open onOpenChange={(o) => !o && guard.leave()}>
       <DialogContent className="sm:max-w-[480px]" aria-describedby={undefined}>
-        <DialogTitle className="text-heading">{supplier ? 'Sửa nhà cung cấp' : 'Thêm nhà cung cấp'}</DialogTitle>
+        <DialogTitle>{supplier ? 'Sửa nhà cung cấp' : 'Thêm nhà cung cấp'}</DialogTitle>
         <form
           noValidate
           onSubmit={(e) => {

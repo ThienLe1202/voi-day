@@ -133,9 +133,7 @@ export function ListingDialog({
     <Dialog open onOpenChange={(o) => !o && guard.leave()}>
       <DialogContent className="sm:max-w-[1000px]" aria-describedby={undefined}>
         <div className="flex items-center gap-3 pr-8">
-          <DialogTitle className="text-heading">
-            {saved ? 'Sửa trang bán trên web' : 'Đăng lên web của shop'}
-          </DialogTitle>
+          <DialogTitle className="pr-0">{saved ? 'Sửa trang bán trên web' : 'Đăng lên web của shop'}</DialogTitle>
           {saved && <ListingBadge state={saved.state} />}
         </div>
         <Segmented className="listside" value={side} onValueChange={setSide}>

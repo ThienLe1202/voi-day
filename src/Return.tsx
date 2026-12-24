@@ -78,7 +78,7 @@ export function ReturnDialog({
   return (
     <Dialog open onOpenChange={(open) => !open && onClose()}>
       <DialogContent className="sm:max-w-[440px]" aria-describedby="r-note">
-        <DialogTitle className="pr-8 text-heading">
+        <DialogTitle>
           {TITLE[ask]} {o.code}
           {ask === 'cancel' && '?'}
         </DialogTitle>

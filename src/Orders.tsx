@@ -10,10 +10,11 @@ import { Segmented, SegmentedItem } from '@/components/ui/segmented'
 import { Select, SelectContent, SelectItem, SelectSeparator, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
-import { MagnifyingGlassIcon, MinusIcon, PlusIcon, XIcon } from '@phosphor-icons/react'
+import { MagnifyingGlassIcon, XIcon } from '@phosphor-icons/react'
 import { DatePicker } from './DatePicker'
 import { LeaveBar, useLeave } from './Leave'
 import { MoneyField, Thumb } from './Products'
+import { Stepper } from './Sell'
 import { ChannelIcon } from './Channels'
 import { depot, priceOn } from './channels'
 import { openShift } from './store'
@@ -262,7 +263,7 @@ export function OrdersView({ book, tab, setTab, channel, setChannel, openId, onO
                   <TableHead>Đơn</TableHead>
                   <TableHead className="wide">Sản phẩm</TableHead>
                   <TableHead className="wide">Kênh</TableHead>
-                  <TableHead className="wide">Ngày</TableHead>
+                  <TableHead className="wide">Ngày đặt</TableHead>
                   <TableHead>Trạng thái</TableHead>
                   <TableHead className="text-right">Tổng tiền</TableHead>
                 </TableRow>
@@ -432,7 +433,7 @@ export function OrderDialog({
   return (
     <Dialog open onOpenChange={(o) => !o && guard.leave()}>
       <DialogContent className="sm:max-w-[560px]" aria-describedby={undefined}>
-        <DialogTitle className="text-heading">{counter ? 'Bán tại quầy' : 'Tạo đơn'}</DialogTitle>
+        <DialogTitle>{counter ? 'Bán tại quầy' : 'Tạo đơn'}</DialogTitle>
         <form
           noValidate
           onSubmit={(e) => {
@@ -614,35 +615,13 @@ export function OrderDialog({
                           {variant.name}, {l.qty > free ? <em>chỉ còn {free}</em> : where(l.variant).toLowerCase()}
                         </small>
                       </span>
-                      <div className="flex items-center gap-1">
-                        <Button
-                          variant="secondary"
-                          size="icon-sm"
-                          type="button"
-                          aria-label={`Bớt ${product.name}`}
-                          onClick={() => setQty(l.variant, l.qty - 1)}
-                        >
-                          <MinusIcon size={14} />
-                        </Button>
-                        <Input
-                          className="qty h-8 w-11 px-1 text-center"
-                          inputMode="numeric"
-                          aria-label={`Số lượng ${product.name}, ${variant.name}`}
-                          value={l.qty}
-                          onChange={(e) =>
-                            setQty(l.variant, Math.max(1, Number(e.target.value.replace(/\D/g, '').slice(0, 4))))
-                          }
-                        />
-                        <Button
-                          variant="secondary"
-                          size="icon-sm"
-                          type="button"
-                          aria-label={`Thêm ${product.name}`}
-                          onClick={() => setQty(l.variant, l.qty + 1)}
-                        >
-                          <PlusIcon size={14} />
-                        </Button>
-                      </div>
+                      <Stepper
+                        label={`${product.name}, ${variant.name}`}
+                        value={l.qty}
+                        max={free}
+                        loose
+                        onChange={(qty) => setQty(l.variant, qty)}
+                      />
                       <b className="money">{dong(l.qty * l.price)}</b>
                     </li>
                   )

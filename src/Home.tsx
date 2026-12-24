@@ -299,25 +299,25 @@ export function HomeView({
       </section>
       <h1>Chào Sân Nhà Sport</h1>
       <div className="quick">
-        <Button size="pill" className="rounded-full" onClick={onNewOrder}>
+        <Button size="lg" onClick={onNewOrder}>
           <PackageIcon size={14} />
           Tạo đơn
         </Button>
-        <Button variant="pill" size="pill" onClick={() => onReceive(restock[0]?.p.id ?? book.products[0].id)}>
+        <Button variant="secondary" size="lg" onClick={() => onReceive(restock[0]?.p.id ?? book.products[0].id)}>
           <DownloadSimpleIcon size={14} />
           Nhập hàng
         </Button>
-        <Button variant="pill" size="pill" onClick={() => onAdd('in')}>
+        <Button variant="secondary" size="lg" onClick={() => onAdd('in')}>
           <PlusIcon size={14} />
           Ghi thu
         </Button>
-        <Button variant="pill" size="pill" onClick={() => onAdd('out')}>
+        <Button variant="secondary" size="lg" onClick={() => onAdd('out')}>
           <MinusIcon size={14} />
           Ghi chi
         </Button>
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
-            <Button variant="ghost" size="pill" className="-mr-1 ml-auto max-[560px]:ml-0">
+            <Button variant="ghost" size="lg" className="-mr-1 ml-auto max-[560px]:ml-0">
               <DotsThreeVerticalIcon />
               Tuỳ chỉnh
             </Button>
@@ -372,12 +372,12 @@ const Tile = ({
   <section className="tile">
     <header>
       <h2>{title}</h2>
-      <Button variant="pill" size="round" aria-label={addLabel} onClick={onAdd}>
+      <Button variant="secondary" size="icon" aria-label={addLabel} onClick={onAdd}>
         <PlusIcon size={16} />
       </Button>
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
-          <Button variant="ghost" size="round" aria-label={`Thêm lựa chọn cho ${title}`}>
+          <Button variant="ghost" size="icon" aria-label={`Thêm lựa chọn cho ${title}`}>
             <DotsThreeVerticalIcon size={16} />
           </Button>
         </DropdownMenuTrigger>
@@ -1008,7 +1008,7 @@ function Months({ book }: { book: Book }) {
         <h2>Thu chi trong tháng</h2>
         <Button
           variant="ghost"
-          size="round"
+          size="icon"
           aria-label="Tháng trước"
           disabled={!older}
           onClick={() => setBack(back + 1)}
@@ -1018,7 +1018,7 @@ function Months({ book }: { book: Book }) {
         <span>
           Tháng {Number(m)}, {y}
         </span>
-        <Button variant="ghost" size="round" aria-label="Tháng sau" disabled={!back} onClick={() => setBack(back - 1)}>
+        <Button variant="ghost" size="icon" aria-label="Tháng sau" disabled={!back} onClick={() => setBack(back - 1)}>
           <CaretRightIcon size={16} />
         </Button>
       </header>

@@ -64,7 +64,7 @@ export function Panel({
           aria-describedby={undefined}
         >
           <div className="flex justify-between gap-3">
-            <DialogTitle className="text-subhead">{title}</DialogTitle>
+            <DialogTitle className="pr-0 text-subhead">{title}</DialogTitle>
             {tools}
           </div>
           {children}

@@ -126,7 +126,7 @@ export function PackingView({ book, tab, setTab, onOpen }: ListProps) {
               <TableHeader>
                 <TableRow>
                   <TableHead>Đơn</TableHead>
-                  <TableHead>Hàng cần lấy</TableHead>
+                  <TableHead>Sản phẩm</TableHead>
                   <TableHead className="wide">Kênh</TableHead>
                   <TableHead className="wide">Ngày đặt</TableHead>
                   <TableHead className="text-right">Số món</TableHead>
@@ -227,7 +227,7 @@ export function PackPage({ order: o, book, from, onSwap, onSend, onMissing, onPr
         <section className="journey" aria-label={pack ? 'Đóng gói đơn' : 'Đơn hàng'}>
           <header>
             <div>
-              <h1 ref={title} tabIndex={-1} className="text-display">
+              <h1 ref={title} tabIndex={-1} className="text-title">
                 {STATUS[o.status].label}
               </h1>
               <p>{when(o)}</p>
@@ -268,13 +268,13 @@ export function PackPage({ order: o, book, from, onSwap, onSend, onMissing, onPr
           {isTracked(o) && <Track order={o} marks={timeline(book, o, short)} />}
           {!store && (
             <div className="to">
-              <h2 className="text-label">Giao đến</h2>
+              <h2 className="text-subhead">Giao đến</h2>
               <p id="pack-place" className={homeless ? 'text-danger' : undefined}>
                 {homeless ? 'Chưa có địa chỉ. Nhờ chủ shop thêm rồi mới giao được.' : o.place}
               </p>
             </div>
           )}
-          <h2 className="text-label">{pack ? 'Lấy hàng' : `${countOf(o.lines)} sản phẩm`}</h2>
+          <h2 className="text-subhead">{pack ? 'Lấy hàng' : `${countOf(o.lines)} sản phẩm`}</h2>
           <ul className="lines">
             {o.lines.map((l) => {
               const { product, variant } = findVariant(book, l.variant),

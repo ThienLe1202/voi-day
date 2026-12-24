@@ -22,7 +22,7 @@ export function SlipDialog({
   return (
     <Dialog open onOpenChange={(open) => !open && onClose()}>
       <DialogContent className="sm:max-w-[400px]" aria-describedby={undefined}>
-        <DialogTitle className="text-heading">{bill ? 'In hoá đơn' : 'In phiếu gửi'}</DialogTitle>
+        <DialogTitle>{bill ? 'In hoá đơn' : 'In phiếu gửi'}</DialogTitle>
         <div className="slip">
           <header>
             <b>Sân Nhà Sport</b>

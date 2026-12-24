@@ -19,7 +19,7 @@ export function LostList({ book, onCount, onFound, onOff }: LostActions & { book
   if (!rows.length) return null
   return (
     <section className="lost" aria-labelledby="lost-title">
-      <h2 id="lost-title" className="text-heading">
+      <h2 id="lost-title" className="text-subhead">
         Hàng báo không tìm thấy
       </h2>
       <ul>

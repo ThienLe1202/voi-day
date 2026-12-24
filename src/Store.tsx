@@ -159,7 +159,7 @@ export function StoreView({ book, openId, onOpen, onSell, onStaff, onTask }: Pro
         </section>
         <section>
           <h2 className="text-heading">Cần mang ra cửa hàng</h2>
-          <p className="mt-0.5 text-meta text-muted-foreground">
+          <p className="mt-1 text-meta text-muted-foreground">
             {gone.length
               ? 'Cửa hàng đã hết nhưng trong kho vẫn còn.'
               : 'Phân loại nào còn trong kho cũng đang có ở cửa hàng.'}
@@ -190,7 +190,7 @@ export function StoreView({ book, openId, onOpen, onSell, onStaff, onTask }: Pro
           )}
         </section>
       </div>
-      <h2 className="mb-2 text-heading">Doanh thu theo ca</h2>
+      <h2 className="mb-3 text-heading">Doanh thu theo ca</h2>
       <Table>
         <TableHeader>
           <TableRow>
@@ -242,11 +242,13 @@ export function StoreView({ book, openId, onOpen, onSell, onStaff, onTask }: Pro
         </TableBody>
       </Table>
       {past.length > shown && (
-        <Button variant="link" size="sm" className="mt-2 px-0" onClick={() => setShown(shown + 14)}>
-          Xem ca cũ hơn
-        </Button>
+        <div className="mt-4 flex justify-center">
+          <Button variant="secondary" size="lg" onClick={() => setShown(shown + 14)}>
+            Xem ca cũ hơn
+          </Button>
+        </div>
       )}
-      <h2 className="mt-10 mb-2 text-heading">Tồn tại cửa hàng</h2>
+      <h2 className="mt-10 mb-3 text-heading">Tồn tại cửa hàng</h2>
       <Table>
         <TableHeader>
           <TableRow>
@@ -320,7 +322,7 @@ export function ShiftDialog({
   return (
     <Dialog open onOpenChange={(o) => !o && guard.leave()}>
       <DialogContent className="sm:max-w-[440px]" aria-describedby={undefined}>
-        <DialogTitle className="text-heading">Mở {shiftName().toLowerCase()}</DialogTitle>
+        <DialogTitle>Mở {shiftName().toLowerCase()}</DialogTitle>
         <form
           noValidate
           onSubmit={(e) => {
@@ -388,7 +390,7 @@ export function TransferDialog({
   return (
     <Dialog open onOpenChange={(o) => !o && guard.leave()}>
       <DialogContent className="sm:max-w-[480px]" aria-describedby={undefined}>
-        <DialogTitle className="text-heading">Chuyển hàng</DialogTitle>
+        <DialogTitle>Chuyển hàng</DialogTitle>
         <form
           noValidate
           onSubmit={(e) => {

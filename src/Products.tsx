@@ -477,7 +477,7 @@ export const Actions = ({ guard, label }: { guard: Leave; label: string }) =>
   guard.asking ? (
     <LeaveBar guard={guard} />
   ) : (
-    <div className="flex mt-2 justify-end gap-3">
+    <div className="flex justify-end gap-3">
       <Button variant="secondary" size="lg" type="button" onClick={guard.leave}>
         Huỷ
       </Button>
@@ -550,7 +550,7 @@ export function StockDialog({
   return (
     <Dialog open onOpenChange={(o) => !o && guard.leave()}>
       <DialogContent className="sm:max-w-[520px]" aria-describedby={undefined}>
-        <DialogTitle className="text-heading">{isIn ? 'Nhập hàng' : 'Kiểm kho'}</DialogTitle>
+        <DialogTitle>{isIn ? 'Nhập hàng' : 'Kiểm kho'}</DialogTitle>
         <form
           noValidate
           onSubmit={(e) => {
@@ -787,7 +787,7 @@ export function ProductDialog({
   return (
     <Dialog open onOpenChange={(o) => !o && guard.leave()}>
       <DialogContent className="sm:max-w-[520px]" aria-describedby={undefined}>
-        <DialogTitle className="text-heading">{product ? 'Sửa sản phẩm' : 'Thêm sản phẩm'}</DialogTitle>
+        <DialogTitle>{product ? 'Sửa sản phẩm' : 'Thêm sản phẩm'}</DialogTitle>
         <form
           noValidate
           onSubmit={(e) => {
