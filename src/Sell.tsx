@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { cn, matches } from '@/lib/utils'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog'
@@ -9,9 +9,9 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { ArrowsLeftRightIcon, MagnifyingGlassIcon, MinusIcon, PlusIcon } from '@phosphor-icons/react'
 import { ICONS, MoneyField, Thumb } from './Products'
 import { Panel, useWide } from './Panel'
-import { depot, partsOf } from './channels'
+import { partsOf } from './channels'
 import { type Book, dong } from './data'
-import { coverOf, photoOf } from './photos'
+import { coverOf, inkOf, photoOf } from './photos'
 import {
   GROUPS,
   type Level,
@@ -27,6 +27,7 @@ import {
   levels,
   sumLevels,
   totalOf,
+  variantHealth,
 } from './shop'
 import type { Shift } from './store'
 import { PageHead } from './views'
@@ -150,6 +151,16 @@ export const addLine = (lines: Line[], p: Product, variant: string): Line[] =>
     ? lines.map((l) => (l.variant === variant ? { ...l, qty: l.qty + 1 } : l))
     : [...lines, { variant, qty: 1, price: p.price }]
 
+/** Còn bao nhiêu và lấy ở đâu, đã trừ `taken` là số đang nằm trong giỏ. */
+const stockText = (p: Product, l: Level, taken: number) => {
+  const left = l.free - taken,
+    near = Math.min(left, Math.max(0, l.shop - taken)),
+    unit = p.group === 'Giày' ? 'đôi' : 'cái'
+  if (left <= 0) return taken ? 'đã chọn hết số còn lại' : 'hết hàng'
+  if (!near) return `chỉ còn trong kho ${left} ${unit}, cần vào lấy`
+  return `cửa hàng còn ${near} ${unit}${left > near ? `, trong kho còn ${left - near}` : ''}`
+}
+
 /** Chọn màu và size. `query` là chữ đang tìm, để chọn sẵn đúng màu và size khách hỏi. `any` cho đổi sang sản phẩm khác. */
 export function VariantDialog({
   book,
@@ -185,112 +196,139 @@ export function VariantDialog({
     { color, size } = partsOf(v.name)
   const colors = [...new Set(p.variants.map((x) => partsOf(x.name).color))],
     sizes = p.variants.filter((x) => partsOf(x.name).color === color)
+  const ofColor = (c: string) => p.variants.filter((x) => partsOf(x.name).color === c)
+  /** Đổi màu vẫn giữ size khách cần, kể cả khi màu mới đã hết size đó, để không bán nhầm sang size khác. */
   const pickColor = (c: string) => {
-    const same = p.variants.filter((x) => partsOf(x.name).color === c)
-    setPicked(
-      (same.find((x) => partsOf(x.name).size === size && left(x.id) > 0) ?? same.find((x) => left(x.id) > 0) ?? same[0])
-        .id,
-    )
+    const same = ofColor(c)
+    setPicked((same.find((x) => partsOf(x.name).size === size) ?? same.find((x) => left(x.id) > 0) ?? same[0]).id)
   }
   const none = left(v.id) <= 0
+  const isLow = (x: string) => variantHealth(p, { ...all[x], free: left(x) }) === 'low'
+  // Màn hình thấp thì phần chọn phải cuộn: cuộn sẵn tới size đang chọn.
+  const options = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    options.current?.querySelector('.sizes [aria-pressed="true"]')?.scrollIntoView({ block: 'nearest' })
+  }, [id])
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()}>
-      <DialogContent className="sm:max-w-[480px]" aria-describedby={undefined}>
+      <DialogContent className="flex flex-col overflow-hidden sm:max-w-[480px]" aria-describedby={undefined}>
         <DialogTitle>{any ? 'Chọn món đổi sang' : p.name}</DialogTitle>
         <form
+          className="flex min-h-0 flex-col gap-4"
           onSubmit={(e) => {
             e.preventDefault()
             if (!none) onPick(p, v.id)
           }}
         >
-          <div className="flex flex-col gap-4">
-            {any && (
-              <div className="field">
-                <label className="text-sm font-medium" htmlFor="b-product">
-                  Sản phẩm
-                </label>
-                <Select
-                  value={id}
-                  onValueChange={(x) => {
-                    setId(x)
-                    setPicked(best(book.products.find((y) => y.id === x)!).id)
-                  }}
-                >
-                  <SelectTrigger className="w-full" id="b-product">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {book.products.map((x) => (
-                      <SelectItem key={x.id} value={x.id}>
-                        {x.name}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-            )}
-            <div className="flex items-center gap-4">
-              <Photo p={p} color={color} className="w-24 shrink-0" />
-              <div>
-                <div className="money text-figure">{dong(p.price)}</div>
-                <div className="text-meta text-muted-foreground">{p.sku}</div>
-              </div>
-            </div>
-            {colors.length > 1 && (
-              <div className="field">
-                <span className="text-sm font-medium">Màu</span>
-                <Segmented value={color} onValueChange={pickColor}>
-                  {colors.map((c) => (
-                    <SegmentedItem key={c} value={c}>
-                      {c}
-                    </SegmentedItem>
+          {any && (
+            <div className="field">
+              <label className="text-sm font-medium" htmlFor="b-product">
+                Sản phẩm
+              </label>
+              <Select
+                value={id}
+                onValueChange={(x) => {
+                  setId(x)
+                  setPicked(best(book.products.find((y) => y.id === x)!).id)
+                }}
+              >
+                <SelectTrigger className="w-full" id="b-product">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {book.products.map((x) => (
+                    <SelectItem key={x.id} value={x.id}>
+                      {x.name}
+                    </SelectItem>
                   ))}
-                </Segmented>
-              </div>
-            )}
-            {size ? (
-              <div className="field" role="group" aria-label="Size">
-                <span className="text-sm font-medium">Size</span>
-                <div className="sizes">
-                  {sizes.map((x) => {
-                    const l = all[x.id]
-                    return (
-                      <button
-                        type="button"
-                        key={x.id}
-                        aria-pressed={x.id === v.id}
-                        disabled={left(x.id) <= 0}
-                        onClick={() => setPicked(x.id)}
-                      >
-                        {partsOf(x.name).size}
-                        <small>
-                          {l.free <= 0
-                            ? 'Hết hàng'
-                            : left(x.id) <= 0
-                              ? 'Đã lấy hết'
-                              : l.shop
-                                ? `Cửa hàng ${l.shop}`
-                                : `Kho ${depot(l)}`}
-                        </small>
-                      </button>
-                    )
-                  })}
-                </div>
-              </div>
-            ) : (
-              <p className="text-meta text-muted-foreground">{place(all[v.id])}</p>
-            )}
-            {all[v.id].shop === 0 && !none && (
-              <p className="text-meta text-muted-foreground">Món này chỉ còn trong kho, cần vào kho lấy cho khách.</p>
-            )}
-            <div className="flex justify-end gap-3">
-              <Button variant="secondary" size="lg" type="button" onClick={onClose}>
-                Huỷ
-              </Button>
-              <Button size="lg" type="submit" disabled={none}>
-                {label}
-              </Button>
+                </SelectContent>
+              </Select>
             </div>
+          )}
+          <div className="flex items-center gap-4">
+            <Photo p={p} color={color} className="w-16 shrink-0" />
+            <div>
+              <div className="money text-figure">{dong(p.price)}</div>
+              <div className="text-meta text-muted-foreground">{p.sku}</div>
+            </div>
+          </div>
+          {(colors.length > 1 || size) && (
+            <div className="options" ref={options}>
+              {colors.length > 1 && (
+                <div className="field" role="group" aria-label="Màu">
+                  <span className="text-sm font-medium">Màu</span>
+                  <div className="colors">
+                    {colors.map((c) => {
+                      const src = photoOf(p, c),
+                        gone = ofColor(c).every((x) => left(x.id) <= 0)
+                      return (
+                        <button
+                          type="button"
+                          key={c}
+                          aria-pressed={c === color}
+                          aria-label={gone ? `${c}, hết hàng` : undefined}
+                          data-gone={gone || undefined}
+                          onClick={() => pickColor(c)}
+                        >
+                          {src ? (
+                            <img src={src} alt="" />
+                          ) : (
+                            <i style={{ background: inkOf(c)[0] }} aria-hidden="true" />
+                          )}
+                          <span>{c}</span>
+                        </button>
+                      )
+                    })}
+                  </div>
+                </div>
+              )}
+              {size && (
+                <div className="field" role="group" aria-label="Size">
+                  <div className="flex items-center justify-between">
+                    <span className="text-sm font-medium">Size</span>
+                    {sizes.some((x) => isLow(x.id)) && (
+                      <span className="flex items-center gap-1.5 text-meta text-muted-foreground">
+                        <i className="lowdot" aria-hidden="true" />
+                        Sắp hết
+                      </span>
+                    )}
+                  </div>
+                  <div className="sizes">
+                    {sizes.map((x) => {
+                      const s = partsOf(x.name).size,
+                        low = isLow(x.id)
+                      return (
+                        <button
+                          type="button"
+                          key={x.id}
+                          aria-pressed={x.id === v.id}
+                          aria-label={left(x.id) <= 0 ? `${s}, hết hàng` : low ? `${s}, sắp hết` : undefined}
+                          disabled={left(x.id) <= 0}
+                          onClick={() => setPicked(x.id)}
+                        >
+                          {s}
+                          {low && <i className="lowdot" aria-hidden="true" />}
+                        </button>
+                      )
+                    })}
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
+          <p className="text-sm" role="status">
+            <span className="font-medium">{size ? `${color}, size ${size}` : color}:</span>{' '}
+            <span className={none ? 'text-danger' : 'text-muted-foreground'}>
+              {stockText(p, all[v.id], lines.find((l) => l.variant === v.id)?.qty ?? 0)}
+            </span>
+          </p>
+          <div className="flex justify-end gap-3">
+            <Button variant="secondary" size="lg" type="button" onClick={onClose}>
+              Huỷ
+            </Button>
+            <Button size="lg" type="submit" disabled={none}>
+              {label}
+            </Button>
           </div>
         </form>
       </DialogContent>

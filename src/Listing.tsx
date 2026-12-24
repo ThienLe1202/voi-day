@@ -11,25 +11,12 @@ import { Textarea } from '@/components/ui/textarea'
 import { ImageIcon, PaletteIcon, StarIcon, UploadSimpleIcon, XIcon } from '@phosphor-icons/react'
 import { LeaveBar, useLeave } from './Leave'
 import { ICONS, MoneyField } from './Products'
-import { photoOf } from './photos'
+import { inkOf, photoOf } from './photos'
 import { type WebListing, partsOf } from './channels'
 import { type Book, dayAt, dong } from './data'
 import { type Product, levels } from './shop'
 
 const MAX_PHOTOS = 6
-/** Màu thật của sản phẩm cho ảnh minh hoạ và chấm chọn màu: [nền, nét vẽ]. Không đổi theo nền sáng hay tối. */
-const INK: Record<string, [string, string]> = {
-  Đen: ['#2a2a31', '#e9e9ee'],
-  Trắng: ['#eceef2', '#5b6070'],
-  Xám: ['#c5c8d0', '#3a3d47'],
-  'Xanh navy': ['#22355e', '#dbe4fb'],
-  Hồng: ['#f6c8d6', '#7c2742'],
-  Đỏ: ['#c8323f', '#ffe9ea'],
-  'Xanh rêu': ['#56653f', '#eef3e4'],
-  'Trắng đen': ['linear-gradient(120deg,#eceef2 55%,#2a2a31 55%)', '#5b6070'],
-}
-const inkOf = (color: string) => INK[color] ?? ['#dfe3f8', '#3a4a9c']
-
 export function Photo({ src: raw, p, className }: { src?: string; p: Product; className?: string }) {
   const src = raw?.startsWith('art:') ? (photoOf(p, raw.slice(4)) ?? raw) : raw
   if (src && !src.startsWith('art:')) return <img src={src} alt="" className={cn('photo object-cover', className)} />

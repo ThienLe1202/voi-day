@@ -14,6 +14,7 @@ Tất cả ảnh lấy từ Unsplash, theo [giấy phép Unsplash](https://unspl
 | KD-MAX-den | Kelly Sikkema | https://unsplash.com/photos/bE6k8SQT2FQ | cắt, bỏ nhãn |
 | OZ-LIT-hong, OZ-LIT-xanh-navy | Trendest Studio | https://unsplash.com/photos/XZ3EmAIWuz0 | cắt, bỏ nhãn, đổi màu |
 | HX-CLS-xam | Lal MAHAMMAD | https://unsplash.com/photos/TO0qN__Zuuk | cắt, đổi màu |
+| HX-STR (6 màu) | Lal MAHAMMAD | https://unsplash.com/photos/TO0qN__Zuuk | cắt, lật ngang, đổi màu |
 | HX-CLS-xanh-navy | Manki Kim | https://unsplash.com/photos/xPY70gYcbcI | cắt |
 | TR-EZY-den, TR-EZY-xanh-navy | Martin Katler | https://unsplash.com/photos/Y4fKN-RlMV4 | cắt, đổi màu |
 | VN-DRY-trang, VN-DRY-den, VN-DRY-xanh-navy | mockupbee | https://unsplash.com/photos/4rUYuwJ2vGw | cắt, đổi màu |

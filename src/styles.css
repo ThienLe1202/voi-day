@@ -1971,7 +1971,7 @@
     cursor: pointer;
   }
   .shelf > button:focus-visible,
-  .sizes button:focus-visible {
+  :is(.colors, .sizes) button:focus-visible {
     outline: 2px solid var(--ring);
     outline-offset: 2px;
   }
@@ -1986,7 +1986,6 @@
     font-weight: 500;
   }
   .shelf small,
-  .sizes small,
   .cartbar small {
     font-size: 13px;
     line-height: 18px;
@@ -2001,35 +2000,86 @@
   .cartlines li > b {
     margin-left: auto;
   }
+  /* Chỉ phần này cuộn khi hộp cao hơn màn hình. Lề âm chừa chỗ cho viền sáng khi dùng bàn phím. */
+  .options {
+    display: grid;
+    gap: 16px;
+    min-height: 0;
+    margin: -4px;
+    padding: 4px;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+  .colors,
   .sizes {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(92px, 1fr));
     gap: 8px;
   }
-  .sizes button {
-    display: grid;
-    padding: 8px 12px;
+  .colors {
+    grid-template-columns: repeat(auto-fill, minmax(112px, 1fr));
+  }
+  .sizes {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+  :is(.colors, .sizes) button {
+    position: relative;
+    display: flex;
+    align-items: center;
+    min-width: 0;
     border-radius: 8px;
     box-shadow: inset 0 0 0 1px var(--border);
-    text-align: left;
     font-size: 14px;
     font-weight: 500;
     line-height: 20px;
     cursor: pointer;
   }
-  .sizes button:hover {
+  .colors button {
+    gap: 8px;
+    padding: 4px 8px 4px 4px;
+    text-align: left;
+  }
+  .colors :is(img, i) {
+    flex: none;
+    width: 40px;
+    height: 40px;
+    border-radius: 6px;
+    object-fit: cover;
+  }
+  .colors span {
+    min-width: 0;
+  }
+  .sizes button {
+    justify-content: center;
+    height: 44px;
+  }
+  :is(.colors, .sizes) button:hover {
     background: var(--subtle);
   }
-  .sizes small {
-    font-weight: 400;
-  }
-  .sizes button[aria-pressed='true'] {
+  :is(.colors, .sizes) button[aria-pressed='true'] {
     box-shadow: inset 0 0 0 2px var(--primary);
   }
-  .sizes button:disabled {
+  .sizes button:disabled,
+  .colors [data-gone] span {
     color: var(--disabled-foreground);
+    text-decoration: line-through;
+  }
+  .sizes button:disabled {
     background: none;
     cursor: default;
+  }
+  .colors [data-gone] :is(img, i) {
+    opacity: 0.4;
+  }
+  .lowdot {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--warning);
+  }
+  .sizes .lowdot {
+    position: absolute;
+    top: 6px;
+    right: 6px;
   }
   .cartbar {
     position: sticky;

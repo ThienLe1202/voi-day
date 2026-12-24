@@ -462,6 +462,43 @@ const DONE: Money[] = [
   [-27, 'out', 'Thuế tháng', 9.2, 'Thuế & phí'],
 ]
 
+/** Mẫu giày nhiều màu và size, để thử hộp chọn màu và size với một sản phẩm lớn. Màu và size viết theo thứ tự hiện ra. */
+const WIDE = {
+  sku: 'HX-STR',
+  colors: ['Đen', 'Trắng', 'Xanh navy', 'Xanh rêu', 'Đỏ đô', 'Vàng nghệ'],
+  sizes: Array.from({ length: 15 }, (_, i) => String(36 + i / 2)),
+  /** [tồn bán được, trong đó ở cửa hàng], các loại còn lại là 3 và 2 */
+  stock: {
+    'Trắng, 36.5': [0, 0],
+    'Trắng, 39.5': [2, 1],
+    'Trắng, 41': [2, 2],
+    'Trắng, 42.5': [0, 0],
+    'Đen, 38.5': [2, 1],
+    'Đen, 43': [5, 0],
+    'Đỏ đô, 41': [0, 0],
+  } as Record<string, [free: number, shop: number]>,
+}
+/** Thêm mẫu đó vào sổ, đứng đầu danh sách. Sổ đã lưu từ trước chưa có thì cũng được thêm. */
+export function withWide(b: Book): Book {
+  if (b.products.some((p) => p.sku === WIDE.sku)) return b
+  const names = WIDE.colors.flatMap((c) => WIDE.sizes.map((s) => `${c}, ${s}`))
+  const p: Product = {
+    id: 'wide',
+    sku: WIDE.sku,
+    name: 'Giày Halvex Street',
+    brand: 'Halvex',
+    group: 'Giày',
+    cost: 124e4,
+    price: 189e4,
+    min: 2,
+    variants: names.map((name, k) => {
+      const [opening, shop] = WIDE.stock[name] ?? [3, 2]
+      return { id: `wide.${k}`, name, opening, shop }
+    }),
+  }
+  return { ...b, products: [p, ...b.products] }
+}
+
 export function sampleBook(): Book {
   seed = 2027
   const makeItem =
@@ -938,5 +975,5 @@ export function sampleBook(): Book {
       ...book,
       orders: book.orders.map((o) => (o === slow ? { ...o, status: 'ship', received: undefined } : o)),
     }
-  return setSync(setSync(book, 'Shopee', { at: ago(4) }), 'Web riêng', { at: ago(1) })
+  return withWide(setSync(setSync(book, 'Shopee', { at: ago(4) }), 'Web riêng', { at: ago(1) }))
 }
