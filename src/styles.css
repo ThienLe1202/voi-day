@@ -1572,6 +1572,196 @@
     padding-top: 16px;
     color: var(--muted-foreground);
   }
+  /* Tồn trên các kênh: tên và số còn bán được, câu nói kênh nào lệch, nút đồng bộ. Mở dòng ra mới thấy số từng kênh. */
+  .stockbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px 12px;
+    margin-bottom: 8px;
+  }
+  .stock > li {
+    border-bottom: 1px solid var(--border-subtle);
+  }
+  .stock .line {
+    position: relative;
+    display: grid;
+    grid-template-columns: 40px minmax(0, 1fr) 16px;
+    gap: 8px 12px;
+    align-items: center;
+    padding: 12px 8px;
+    border-radius: 8px;
+    font-size: 14px;
+    line-height: 20px;
+  }
+  .stock .line:hover {
+    background: var(--subtle);
+  }
+  .stock .thumb {
+    width: 40px;
+    height: 40px;
+  }
+  .stock .what {
+    min-width: 0;
+  }
+  .stock .what button {
+    font-weight: 500;
+    text-align: left;
+    cursor: pointer;
+  }
+  /* Vùng bấm của tên phủ cả dòng, nút Đồng bộ nằm trên vùng đó. */
+  .stock .what button::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: 8px;
+  }
+  .stock .what button:focus-visible {
+    outline: none;
+  }
+  .stock .what button:focus-visible::after {
+    outline: 2px solid var(--ring);
+    outline-offset: -2px;
+  }
+  .stock .what p {
+    color: var(--muted-foreground);
+  }
+  .stock .what b {
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    color: var(--foreground);
+  }
+  .stock .say {
+    grid-column: 2 / -1;
+    display: grid;
+    gap: 8px;
+    min-width: 0;
+  }
+  .stock small {
+    display: block;
+    font-size: 13px;
+    line-height: 18px;
+    color: var(--muted-foreground);
+  }
+  .stock .act {
+    z-index: 1;
+    grid-column: 2 / -1;
+    justify-self: start;
+  }
+  .stock .caret {
+    grid-area: 1 / 3;
+    color: var(--muted-foreground);
+  }
+  .stock [data-open] .caret {
+    rotate: 180deg;
+  }
+  .stock .each {
+    padding: 0 8px 12px 60px;
+  }
+  .stock dl > div {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    min-height: 36px;
+    border-top: 1px solid var(--border-subtle);
+    font-size: 14px;
+    line-height: 20px;
+  }
+  .stock dt {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .stock dd {
+    display: flex;
+    flex-direction: row-reverse;
+    align-items: baseline;
+    gap: 12px;
+    text-align: right;
+  }
+  .stock dd b {
+    min-width: 24px;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+  }
+  .stock dd small[class*='danger'] {
+    color: var(--danger);
+  }
+  .stock dd small[class*='warning'] {
+    color: var(--warning);
+  }
+  .stockdone {
+    display: grid;
+    justify-items: center;
+    gap: 8px;
+    padding: 32px 16px;
+    border-radius: 12px;
+    background: var(--subtle);
+    font-size: 14px;
+    line-height: 20px;
+    font-weight: 500;
+    text-align: center;
+  }
+  .stockdone > svg {
+    color: var(--positive);
+  }
+  /* Điện thoại: nút nằm cạnh câu báo lệch, máy rất hẹp thì nút xuống dưới. */
+  @container main (min-width: 340px) and (max-width: 699px) {
+    .stock .say {
+      grid-row: 2;
+    }
+    .stock .say:has(+ .act) {
+      padding-right: 112px;
+    }
+    .stock .act {
+      grid-row: 2;
+      justify-self: end;
+    }
+  }
+  @container main (min-width: 700px) {
+    .stock .line {
+      grid-template-columns: 40px minmax(0, 5fr) minmax(0, 6fr) 112px 16px;
+    }
+    .stock .say {
+      grid-column: 3;
+    }
+    .stock .act {
+      grid-column: 4;
+      justify-self: end;
+    }
+    .stock .caret {
+      grid-column: 5;
+    }
+    .stock .each {
+      padding-bottom: 16px;
+    }
+    .stock dl {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 16px;
+      padding: 4px 0 8px;
+    }
+    .stock dl > div {
+      display: block;
+      border: 0;
+    }
+    .stock dt {
+      font-size: 13px;
+      line-height: 18px;
+      color: var(--muted-foreground);
+    }
+    .stock dd {
+      display: block;
+      margin-top: 4px;
+      text-align: left;
+    }
+    .stock dd b {
+      font-size: 16px;
+      line-height: 24px;
+    }
+  }
   .demo {
     display: flex;
     align-items: center;

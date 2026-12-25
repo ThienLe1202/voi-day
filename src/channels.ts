@@ -95,6 +95,19 @@ export const push = (b: Book, c: Online): Book => ({
   ...b,
   sync: { ...b.sync, [c]: { ...b.sync[c], pushed: target(b, c, levels(b)), at: new Date().toISOString() } },
 })
+/** Chỉ sửa các phân loại của một sản phẩm. Kênh hết lệch thì mới tính là vừa đồng bộ. */
+export const pushProduct = (b: Book, p: Product): Book =>
+  ONLINE.reduce((next, c) => {
+    const gaps = gapsOf(next, c),
+      mine = gaps.filter((g) => p.variants.some((v) => v.id === g.variant))
+    if (!mine.length) return next
+    if (mine.length === gaps.length) return push(next, c)
+    return setSync(next, c, {
+      pushed: { ...next.sync[c].pushed, ...Object.fromEntries(mine.map((g) => [g.variant, g.right])) },
+    })
+  }, b)
+/** Đồng bộ mọi kênh đang lệch. */
+export const pushAll = (b: Book): Book => ONLINE.reduce((next, c) => (gapsOf(next, c).length ? push(next, c) : next), b)
 /** Kênh đang bật tự đồng bộ thì cập nhật ngay sau mỗi thay đổi về kho. */
 export function autoSync(b: Book): Book {
   const all = levels(b)

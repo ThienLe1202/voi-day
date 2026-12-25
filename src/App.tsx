@@ -43,7 +43,7 @@ import { CustomerDialog, CustomerPanel, CustomersView } from './Customers'
 import { PurchasePanel, SupplierDialog, SupplierPanel, SuppliersView, type SupplyTab } from './Suppliers'
 import { ReportsView } from './Reports'
 import { ChannelPanel, type ChannelTab, ChannelsView, MarketPanel } from './Channels'
-import { ONLINE, type Online, autoSync, lostTodo, push, setOff, setSync } from './channels'
+import { ONLINE, type Online, autoSync, lostTodo, push, pushAll, pushProduct, setOff, setSync } from './channels'
 import { ListingDialog } from './Listing'
 import { ShiftDialog, StoreView, type StoreTask, TransferDialog } from './Store'
 import { type LostActions } from './Lost'
@@ -52,6 +52,7 @@ import { gapOf, newGaps, seeGap, startShift } from './store'
 import { restartAt } from './back'
 import { sampleBook, withTraits, withWide } from './sample'
 import {
+  type Product,
   type Customer,
   type Status,
   type Supplier,
@@ -323,7 +324,9 @@ export function App() {
   const source = VIEWS.find((v) => v.id === (origin.current?.view ?? 'don-hang'))!
   const online = ONLINE.find((c) => c === openId),
     tin = book.market.find((m) => m.id === openId)
-  const syncNow = (c: Online) => save(`Đã đồng bộ ${c}`, push(book, c))
+  const syncNow = (c: Online) => save(`Đã đồng bộ ${c}`, push(book, c)),
+    syncStock = (p?: Product) =>
+      p ? save(`Đã đồng bộ ${p.name}`, pushProduct(book, p)) : save('Đã đồng bộ mọi kênh đang lệch', pushAll(book))
   const lostActions: LostActions = {
     onCount: (product) => setTask({ mode: 'count', product }),
     onFound: (variant) => save('Đã ghi nhận tìm thấy hàng', clearLost(book, [variant])),
@@ -771,6 +774,7 @@ export function App() {
               onOpen={open}
               onEdit={(product) => setListing({ product })}
               onSync={syncNow}
+              onSyncStock={syncStock}
               lost={lostActions}
             />
           )}

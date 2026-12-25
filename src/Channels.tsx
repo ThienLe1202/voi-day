@@ -1,5 +1,4 @@
 import { type ReactNode, useState } from 'react'
-import { cn } from '@/lib/utils'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { InputGroup, InputGroupAddon, InputGroupInput } from '@/components/ui/input-group'
@@ -22,7 +21,7 @@ import { DayBars, salesByDay } from './Bars'
 import { ListingBadge, Photo, STATE } from './Listing'
 import { type LostActions, LostList } from './Lost'
 import { Panel } from './Panel'
-import { Thumb } from './Products'
+import { StockList } from './StockList'
 import {
   type Gap,
   type Market,
@@ -38,7 +37,7 @@ import {
   onSale,
 } from './channels'
 import { type Book, dong, millions, offsetOf } from './data'
-import { CHANNELS, type Channel, findVariant, isSale, levels } from './shop'
+import { CHANNELS, type Channel, type Product, findVariant, isSale, levels } from './shop'
 import { Name, PageHead, Row } from './views'
 
 const CHANNEL_ICONS = {
@@ -79,10 +78,11 @@ type Props = {
   onOpen: (id: string) => void
   onEdit: (product: string) => void
   onSync: (c: Online) => void
+  onSyncStock: (p?: Product) => void
   lost: LostActions
 }
 
-export function ChannelsView({ lost, book, tab, setTab, openId, onOpen, onEdit, onSync }: Props) {
+export function ChannelsView({ lost, book, tab, setTab, openId, onOpen, onEdit, onSync, onSyncStock }: Props) {
   const all = levels(book),
     gaps = Object.fromEntries(ONLINE.map((c) => [c, gapsOf(book, c, all)])) as Record<Online, Gap[]>
   const wrong = ONLINE.filter((c) => gaps[c].length),
@@ -120,7 +120,9 @@ export function ChannelsView({ lost, book, tab, setTab, openId, onOpen, onEdit, 
           </TabsTrigger>
         </TabsList>
         <TabsContent value={tab} className="min-w-0">
-          {tab === 'all' && <Overview book={book} gaps={gaps} onOpen={onOpen} openId={openId} onSync={onSync} />}
+          {tab === 'all' && (
+            <Overview book={book} gaps={gaps} onOpen={onOpen} onSync={onSync} onSyncStock={onSyncStock} />
+          )}
           {tab === 'web' && <WebList book={book} onEdit={onEdit} />}
           {tab === 'market' && <MarketList book={book} openId={openId} onOpen={onOpen} loose={loose} />}
         </TabsContent>
@@ -133,14 +135,14 @@ function Overview({
   book,
   gaps,
   onOpen,
-  openId,
   onSync,
+  onSyncStock,
 }: {
   book: Book
   gaps: Record<Online, Gap[]>
   onOpen: (id: string) => void
-  openId: string | null
   onSync: (c: Online) => void
+  onSyncStock: (p?: Product) => void
 }) {
   const [period, setPeriod] = useState('14')
   const n = Number(period),
@@ -231,52 +233,7 @@ function Overview({
           )
         })}
       </div>
-      <h2 className="mt-10 text-heading">Tồn đang bán trên từng kênh</h2>
-      <p className="mb-3 text-meta text-muted-foreground">
-        Số đỏ là phân loại hiện nhiều hơn số còn bán được. Dấu gạch là chưa bày bán ở kênh đó.
-      </p>
-      <Table>
-        <TableHeader>
-          <TableRow>
-            <TableHead>Sản phẩm</TableHead>
-            <TableHead className="text-right">Còn bán được</TableHead>
-            {CHANNELS.map((c) => (
-              <TableHead key={c} className="wide text-right">
-                {c}
-              </TableHead>
-            ))}
-          </TableRow>
-        </TableHeader>
-        <TableBody>
-          {book.products.map((p) => (
-            <Row key={p.id} t={p} openId={openId} onOpen={onOpen}>
-              <TableHead scope="row" className="h-auto py-3 whitespace-normal">
-                <span className="withthumb">
-                  <Thumb p={p} />
-                  <Button variant="inline" size="inline" className="rowbtn">
-                    {p.name}
-                  </Button>
-                </span>
-              </TableHead>
-              <TableCell className="num text-right font-semibold">
-                {p.variants.reduce((s, v) => s + Math.max(0, all[v.id].free), 0)}
-              </TableCell>
-              {CHANNELS.map((c) => {
-                const q = onSale(book, c, p, all),
-                  bad = c !== 'Cửa hàng' && gaps[c].some((g) => g.over && p.variants.some((v) => v.id === g.variant))
-                return (
-                  <TableCell
-                    key={c}
-                    className={cn('wide num text-right', bad ? 'text-danger' : 'text-muted-foreground')}
-                  >
-                    {q ?? '-'}
-                  </TableCell>
-                )
-              })}
-            </Row>
-          ))}
-        </TableBody>
-      </Table>
+      <StockList book={book} gaps={gaps} onOpen={onOpen} onSync={onSyncStock} />
     </>
   )
 }
