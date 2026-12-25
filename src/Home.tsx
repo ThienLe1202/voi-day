@@ -7,6 +7,7 @@ import {
   DropdownMenuLabel,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
+import { useApp } from '@/components/mobile'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { SalesPlot, salesByDay } from './Bars'
 import { Figure, Short } from './Figure'
@@ -196,6 +197,7 @@ export function HomeView({
   onNewOrder,
   onReceive,
 }: Props) {
+  const app = useApp()
   const [hidden, setHidden] = useState(loadHidden)
   const [expanded, setExpanded] = useState(false)
   useEffect(() => {
@@ -299,10 +301,13 @@ export function HomeView({
       </section>
       <h1>Chào Sân Nhà Sport</h1>
       <div className="quick">
-        <Button size="lg" onClick={onNewOrder}>
-          <PackageIcon size={14} />
-          Tạo đơn
-        </Button>
+        {/* Trên điện thoại nút này đã nằm ở thanh đầu. */}
+        {!app && (
+          <Button size="lg" onClick={onNewOrder}>
+            <PackageIcon size={14} />
+            Tạo đơn
+          </Button>
+        )}
         <Button variant="secondary" size="lg" onClick={() => onReceive(restock[0]?.p.id ?? book.products[0].id)}>
           <DownloadSimpleIcon size={14} />
           Nhập hàng

@@ -81,6 +81,7 @@ export function RoleMenu({ role, book, onRole, settings }: RoleMenuProps) {
         </button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align={settings ? 'start' : 'end'}>
+        {settings && <DropdownMenuLabel className="m-menu-title">Tài khoản và cài đặt</DropdownMenuLabel>}
         <DropdownMenuRadioGroup value={role} onValueChange={(r) => r !== role && onRole(r)}>
           <DropdownMenuLabel>Xem với vai trò</DropdownMenuLabel>
           <DropdownMenuRadioItem value="owner">Chủ shop</DropdownMenuRadioItem>

@@ -1,0 +1,105 @@
+import type { ReactNode } from 'react'
+import { CaretRightIcon } from '@phosphor-icons/react'
+import { cn } from '@/lib/utils'
+
+/** Nhóm dòng có tên nhóm. `card` thì các dòng nằm trong một thẻ, không thì tràn hết chiều ngang. */
+export const ListGroup = ({
+  title,
+  end,
+  card,
+  children,
+}: {
+  title?: ReactNode
+  /** nút nằm cùng hàng với tên nhóm */ end?: ReactNode
+  card?: boolean
+  children: ReactNode
+}) => (
+  <section className={card ? 'm-group m-card' : 'm-group'}>
+    {title && (
+      <div className="m-group-head">
+        <h2>{title}</h2>
+        {end}
+      </div>
+    )}
+    <ul>{children}</ul>
+  </section>
+)
+
+type CellProps = {
+  /** ảnh hoặc icon bên trái */ media?: ReactNode
+  title: ReactNode
+  /** số tiền hoặc giá trị, thẳng hàng với tên */ value?: ReactNode
+  note?: ReactNode
+  /** nhãn hoặc chữ phụ ở mép phải của dòng `note` */ noteEnd?: ReactNode
+  /** nhãn trạng thái, thẳng hàng với dòng cuối */ badges?: ReactNode
+  foot?: ReactNode
+  /** hiện mũi tên khi dòng mở ra trang khác */ chevron?: boolean
+  /** đang ở chế độ chọn nhiều dòng */ picked?: boolean
+  disabled?: boolean
+  href?: string
+  onPress?: () => void
+}
+/** Một dòng danh sách: cả dòng là một vùng bấm. */
+export function Cell({
+  media,
+  title,
+  value,
+  note,
+  noteEnd,
+  foot,
+  badges,
+  chevron,
+  picked,
+  disabled,
+  href,
+  onPress,
+}: CellProps) {
+  const inside = (
+    <>
+      {media && <span className="m-cell-media">{media}</span>}
+      <span className="m-cell-body">
+        <span className="m-cell-line">
+          <span className="m-cell-title">{title}</span>
+          {value !== undefined && <span className="m-cell-value">{value}</span>}
+        </span>
+        {noteEnd ? (
+          <span className="m-cell-line m-cell-pair">
+            <span className="m-cell-note">{note}</span>
+            {noteEnd}
+          </span>
+        ) : (
+          note && <span className="m-cell-note">{note}</span>
+        )}
+        {(foot || badges) && (
+          <span className="m-cell-line">
+            <span className="m-cell-note">{foot}</span>
+            {badges && <span className="m-cell-badges">{badges}</span>}
+          </span>
+        )}
+      </span>
+      {chevron && <CaretRightIcon size={16} className="m-cell-chevron" aria-hidden="true" />}
+    </>
+  )
+  return (
+    <li>
+      {href ? (
+        <a className="m-cell" href={href}>
+          {inside}
+        </a>
+      ) : onPress ? (
+        <button
+          type="button"
+          className="m-cell"
+          disabled={disabled}
+          role={picked === undefined ? undefined : 'checkbox'}
+          aria-checked={picked}
+          onClick={onPress}
+        >
+          {inside}
+        </button>
+      ) : (
+        <div className={cn('m-cell')}>{inside}</div>
+      )}
+    </li>
+  )
+}

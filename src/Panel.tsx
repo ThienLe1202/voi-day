@@ -1,6 +1,7 @@
 import { type ReactNode, useEffect, useRef, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog'
+import { PageContent, useApp } from '@/components/mobile'
 import { XIcon } from '@phosphor-icons/react'
 import { useLayer } from './back'
 
@@ -34,6 +35,7 @@ export function Panel({
   children: ReactNode
 }) {
   const wide = useWide(),
+    app = useApp(),
     ref = useRef<HTMLElement>(null)
   // Khi hẹp thì khung là một hộp, hộp tự lo nút lùi.
   useLayer(wide, onClose)
@@ -57,6 +59,14 @@ export function Panel({
     </div>
   )
 
+  if (app)
+    return (
+      <Dialog open onOpenChange={(v) => !v && onClose()}>
+        <PageContent title={title} actions={actions} aria-describedby={undefined}>
+          {children}
+        </PageContent>
+      </Dialog>
+    )
   if (!wide)
     return (
       <Dialog open onOpenChange={(v) => !v && onClose()}>

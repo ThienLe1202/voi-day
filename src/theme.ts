@@ -28,6 +28,8 @@ const resolve = (theme: Theme) =>
 function paint(theme: Theme) {
   const mode = resolve(theme)
   root.classList.toggle('dark', mode === 'dark')
+  // Thanh trạng thái của điện thoại cùng màu với nền trang.
+  document.querySelector('meta[name=theme-color]')?.setAttribute('content', mode === 'dark' ? '#111113' : '#ffffff')
   return mode
 }
 // Chạy ngay khi tải để trang không nháy nền sáng trước khi vào nền tối.

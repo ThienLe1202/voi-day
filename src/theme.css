@@ -8,6 +8,7 @@
   /* Nền và bề mặt */
   --background: #ffffff; /* nền trang */
   --sidebar: #f9f9fb; /* thanh bên */
+  --grouped: #f2f3f7; /* nền trang con trên điện thoại, các thẻ nằm trên nền này */
   --card: #ffffff; /* thẻ, khung chi tiết */
   --popover: #ffffff; /* hộp thoại, menu, chú thích biểu đồ */
   --subtle: #00005506; /* dòng đang rê chuột, ô ghi chú */
@@ -53,7 +54,10 @@
   --destructive: #e93d82; /* dấu cảnh báo, viền ô sai */
   --invalid-ring: #e93d8233;
   --warning: #925500;
-  --positive: #188554; /* mũi tên tiền vào */
+  --positive: #188554; /* tiền vào */
+  --chip-on: #e4e7fd; /* thẻ đang chọn trên điện thoại */
+  --chip-on-text: #3a40b0;
+  --money-out: #c62a2f; /* tiền ra ở danh sách trên điện thoại */
   --negative: #d03275; /* mũi tên tiền ra */
 
   /* Nhãn trạng thái */
@@ -110,6 +114,7 @@
   /* Nền và bề mặt */
   --background: #111113;
   --sidebar: #18191b;
+  --grouped: #0b0b0d;
   --card: #18191b;
   --popover: #18191b;
   --subtle: #d8f4f609;
@@ -156,6 +161,9 @@
   --invalid-ring: #e93d8266;
   --warning: #ffca16;
   --positive: #3dd68c;
+  --chip-on: #2b3166;
+  --chip-on-text: #c6cdff;
+  --money-out: #ff9592;
   --negative: #ff92ad;
 
   /* Nhãn trạng thái */

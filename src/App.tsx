@@ -51,9 +51,11 @@ import { ReturnDialog, type ReturnAsk } from './Return'
 import { gapOf, newGaps, seeGap, startShift } from './store'
 import { restartAt } from './back'
 import { sampleBook, withTraits, withWide } from './sample'
+import { sourcesOf, withSources } from './source'
 import {
   type Product,
   type Customer,
+  type Order,
   type Status,
   type Supplier,
   TEAM,
@@ -82,9 +84,17 @@ import { forget, keepSeen } from './kept'
 import { undoChange } from './undo'
 import { type Role, RoleMenu, firstRole, keepRole, onDuty, staffViewFromHash } from './role'
 import { StaffApp } from './StaffApp'
+import { AppMode, PageTabs, TabBar, useAppShell } from '@/components/mobile'
+import { OrderList } from './mobile/OrderList'
+import { OrderDetail } from './mobile/OrderDetail'
+import { CustomerList } from './mobile/CustomerList'
+import { ItemDetail } from './mobile/ItemDetail'
+import { LedgerList } from './mobile/LedgerList'
+import { ProductList } from './mobile/ProductList'
 import { useNarrow } from './Panel'
 import {
   type Book,
+  type Source,
   type Item,
   type Kind,
   type Move,
@@ -123,6 +133,9 @@ const SECTIONS = [
   { label: 'Kho hàng', Icon: WarehouseIcon, ids: ['san-pham', 'nha-cung-cap'] },
   { label: 'Tài chính', Icon: WalletIcon, ids: ['tong-quan', 'giao-dich', 'cong-no'] },
 ]
+
+/** Thứ tự tab trên điện thoại, khi khác với menu máy tính: trang hay dùng đứng trước. */
+const PHONE_ORDER: Record<string, string[]> = { 'Bán hàng': ['don-hang', 'khach-hang', 'kenh-ban', 'cua-hang'] }
 
 /** Điện thoại chỉ có một ô tìm, nên nhóm kết quả hợp với màn đang xem được đưa lên đầu. */
 const FOUND_FIRST: Record<string, Found> = {
@@ -168,7 +181,7 @@ function loadBook(): Book {
   } catch {
     /* trình duyệt chặn lưu trữ: dùng dữ liệu mẫu */
   }
-  return saved ? withTraits(withWide(setPlans(toToday(saved)))) : sampleBook()
+  return saved ? withSources(withTraits(withWide(setPlans(toToday(saved))))) : sampleBook()
 }
 /** Trang chi tiết đơn có địa chỉ riêng, ví dụ #don-hang-VD1042, để nút lùi của trình duyệt và link chép ra dùng được. */
 const ORDER_HASH = /^#don-hang-(VD\d+)$/
@@ -186,7 +199,11 @@ export function App() {
   const setBook = (next: Book | ((b: Book) => Book)) =>
     setRaw((b) => autoSync(typeof next === 'function' ? next(b) : next))
   const [role, setRole] = useState(() => firstRole(book))
+  /** chủ shop trên điện thoại: web chạy như một ứng dụng, dùng bộ component riêng */ const app =
+    narrow && role === 'owner'
+  useAppShell(app)
   const [view, setView] = useState(viewFromHash)
+  const lastView = useRef(view)
   const [preview, setPreview] = useState<Move | null>(null)
   const [adding, setAdding] = useState<Kind | null>(null)
   const [debt, setDebt] = useState<Kind>('in')
@@ -265,10 +282,15 @@ export function App() {
     return () => removeEventListener('hashchange', go)
   }, [])
   useLayoutEffect(() => {
+    // Trên điện thoại trang đơn trượt lên trên danh sách, nên danh sách bên dưới đứng yên.
+    const over = app && orderCode && lastView.current === view
+    lastView.current = view
+    if (over) return
     scrollTo(0, back.current?.y ?? 0)
     if (jump.current) document.getElementById(jump.current)?.scrollIntoView()
     jump.current = ''
     if (back.current?.focus?.isConnected) (back.current.focus as HTMLElement).focus({ preventScroll: true })
+    // Chỉ chạy khi đổi màn hoặc mở, đóng đơn; xoay máy thì giữ nguyên chỗ đang xem.
   }, [view, orderCode])
 
   /** `next` là sổ ngay sau thao tác, có nó thì thông báo có nút Hoàn tác cho riêng thao tác đó. */
@@ -504,8 +526,8 @@ export function App() {
 
   const addButton = (
     <Button
-      variant={narrow ? 'outline' : 'ghost'}
-      className="add text-sm font-medium max-[860px]:h-10 max-[860px]:border-primary max-[860px]:text-primary-text"
+      variant={narrow ? 'default' : 'ghost'}
+      className="add text-sm font-medium max-[860px]:h-10"
       onClick={onAddClick}
     >
       <PlusIcon size={15} />
@@ -536,70 +558,119 @@ export function App() {
     </>
   )
 
+  /** Đánh dấu một khoản đã thu hoặc đã trả hôm nay. */
+  const finish = (t: Item, source?: Source) =>
+    change(
+      t.kind === 'in' ? 'Đã ghi nhận tiền vào' : 'Đã ghi nhận tiền ra',
+      update(t.id, {
+        done: true,
+        date: dayAt(0),
+        ...(source && { source }),
+        ...(plan && { amount: plan.left, from: undefined }),
+      }),
+    )
+  const itemProps = (t: Item) => ({
+    item: t,
+    onClose: () => setOpenId(null),
+    onSave: (v: Omit<Item, 'id'>) => change('Đã lưu thay đổi', update(t.id, v)),
+    onDelete: () => change('Đã xoá khoản', { ...book, items: book.items.filter((x) => x.id !== t.id) }),
+    orders: book.orders.filter((o) => o.itemId === t.id || o.deposit?.itemId === t.id || o.refundItem === t.id),
+    plan,
+    purchase: book.purchases.find((o) => o.itemId === t.id || o.owedId === t.id),
+    onOpen: open,
+    onRemind: (text: string) => remind(t.id, text),
+  })
+  const listProps = { book, tab, setTab, channel, setChannel, openId, onOpen: open, onAdvance: advance }
+  const orderProps = (o: Order) => ({
+    order: o,
+    book,
+    item: book.items.find((t) => t.id === o.itemId),
+    onOpen: open,
+    onStatus: (to: Status) => advance([o.id], to),
+    onAsk: setAsking,
+    onReopen: () => save(`Đã mở lại đơn ${o.code}`, reopen(book, o.id)),
+    onPlace: (place: string) => save(`Đã lưu địa chỉ đơn ${o.code}`, setPlace(book, o.id, place)),
+    onFound: () => save('Đã gỡ báo thiếu hàng', setMissing(book, o.id)),
+    onBuy: (product: string, need: string[]) => setTask({ mode: 'in', product, need }),
+  })
+
   return (
-    <>
+    <AppMode value={app}>
       <div
         className="app"
         data-panel={opened || product || customer || supplier || bought || online || tin ? '' : undefined}
       >
-        <header className="rail">
-          <a className="brand" href="#trang-chu">
-            <svg width="24" height="24" viewBox="0 0 30 30" aria-hidden="true">
-              <path
-                d="M4 3h22v24l-3.700-2.400L18.700 27 15 24.600 11.300 27 7.700 24.600 4 27z"
-                fill="var(--logo-yellow)"
-              />
-              <path
-                d="M4 15c4-4 7-4 11 0s7 4 11 0v12l-3.700-2.400L18.700 27 15 24.600 11.300 27 7.700 24.600 4 27z"
-                fill="var(--logo-pink)"
-              />
-            </svg>
-            Vơi Đầy
-          </a>
-          <nav aria-label="Chính">
-            {link('trang-chu')}
-            {link('bao-cao')}
-            {SECTIONS.map(({ label, Icon, ids }) => (
-              <Fragment key={label}>
-                <hr />
-                <h2>{label}</h2>
-                <div className="group">
-                  {ids.map((id) => (
-                    <Fragment key={id}>{link(id)}</Fragment>
-                  ))}
-                </div>
-                <a
-                  className="narrow"
-                  href={`#${ids[0]}`}
-                  aria-current={ids.includes(view) ? 'page' : undefined}
-                  onClick={fresher(ids[0])}
-                >
-                  <Icon width="16" height="16" />
-                  {label}
-                  {label === 'Bán hàng' && todo.length > 0 && <small>{todo.length}</small>}
-                </a>
-              </Fragment>
-            ))}
-          </nav>
-          <div className="pins">
-            <h2>
-              Đã ghim
-              <BookmarkSimpleIcon size={14} />
-            </h2>
-            {pinned.map((t) => (
-              <button key={t.id} onClick={() => setOpenId(t.id)}>
-                <BookmarkSimpleIcon size={16} />
-                <span>{t.name}</span>
-                <small className="money">{millions(t.amount)}</small>
-              </button>
-            ))}
-            {!pinned.length && <p>Mở một khoản rồi bấm dấu trang để ghim.</p>}
-          </div>
-        </header>
+        {!app && (
+          <header className="rail">
+            <a className="brand" href="#trang-chu">
+              <svg width="24" height="24" viewBox="0 0 30 30" aria-hidden="true">
+                <path
+                  d="M4 3h22v24l-3.700-2.400L18.700 27 15 24.600 11.300 27 7.700 24.600 4 27z"
+                  fill="var(--logo-yellow)"
+                />
+                <path
+                  d="M4 15c4-4 7-4 11 0s7 4 11 0v12l-3.700-2.400L18.700 27 15 24.600 11.300 27 7.700 24.600 4 27z"
+                  fill="var(--logo-pink)"
+                />
+              </svg>
+              Vơi Đầy
+            </a>
+            <nav aria-label="Chính">
+              {link('trang-chu')}
+              {link('bao-cao')}
+              {SECTIONS.map(({ label, Icon, ids }) => (
+                <Fragment key={label}>
+                  <hr />
+                  <h2>{label}</h2>
+                  <div className="group">
+                    {ids.map((id) => (
+                      <Fragment key={id}>{link(id)}</Fragment>
+                    ))}
+                  </div>
+                  <a
+                    className="narrow"
+                    href={`#${ids[0]}`}
+                    aria-current={ids.includes(view) ? 'page' : undefined}
+                    onClick={fresher(ids[0])}
+                  >
+                    <Icon width="16" height="16" />
+                    {label}
+                    {label === 'Bán hàng' && todo.length > 0 && <small>{todo.length}</small>}
+                  </a>
+                </Fragment>
+              ))}
+            </nav>
+            <div className="pins">
+              <h2>
+                Đã ghim
+                <BookmarkSimpleIcon size={14} />
+              </h2>
+              {pinned.map((t) => (
+                <button key={t.id} onClick={() => setOpenId(t.id)}>
+                  <BookmarkSimpleIcon size={16} />
+                  <span>{t.name}</span>
+                  <small className="money">{millions(t.amount)}</small>
+                </button>
+              ))}
+              {!pinned.length && <p>Mở một khoản rồi bấm dấu trang để ghim.</p>}
+            </div>
+          </header>
+        )}
         <main>
           <div className="topbar">
             {narrow ? (
-              <RoleMenu role={role} book={book} onRole={(r) => pickRole(r)} settings={settings} />
+              <>
+                <RoleMenu role={role} book={book} onRole={(r) => pickRole(r)} settings={settings} />
+                <Button
+                  variant="ghost"
+                  size="icon-sm"
+                  className="tool ml-auto size-11"
+                  aria-label="Tìm đơn, khách, sản phẩm, thu chi"
+                  onClick={() => setFinding(true)}
+                >
+                  <MagnifyingGlassIcon size={17} />
+                </Button>
+              </>
             ) : (
               <>
                 <Button
@@ -632,7 +703,7 @@ export function App() {
                 <Button
                   variant="ghost"
                   size="icon-sm"
-                  className="tool max-[860px]:ml-auto max-[860px]:size-11"
+                  className="tool max-[860px]:size-11"
                   aria-label={`Thông báo, ${alerts} việc`}
                 >
                   <BellIcon size={17} />
@@ -651,6 +722,7 @@ export function App() {
                   row.scrollIntoView({ block: 'center' })
                 }}
               >
+                {app && <DropdownMenuLabel className="m-menu-title">Thông báo</DropdownMenuLabel>}
                 {fresh.length > 0 && (
                   <DropdownMenuItem onSelect={() => showOrders('new')}>
                     {fresh.length} đơn chờ xác nhận
@@ -738,22 +810,17 @@ export function App() {
             </DropdownMenu>
             {narrow ? addButton : <RoleMenu role={role} book={book} onRole={(r) => pickRole(r)} />}
           </div>
-          {narrow && (
-            <div className="findbar">
-              <button type="button" aria-label="Tìm đơn, khách, sản phẩm, thu chi" onClick={() => setFinding(true)}>
-                <MagnifyingGlassIcon size={18} />
-                Tìm đơn, khách, sản phẩm
-              </button>
-            </div>
-          )}
-          {section && (
-            <nav className="fintabs" aria-label={section.label}>
-              {section.ids.map((id) => (
-                <a key={id} href={`#${id}`} aria-current={view === id ? 'page' : undefined} onClick={fresher(id)}>
-                  {VIEWS.find((v) => v.id === id)!.label}
-                </a>
-              ))}
-            </nav>
+          {app && section && (
+            <PageTabs
+              label={section.label}
+              tabs={(PHONE_ORDER[section.label] ?? section.ids).map((id) => ({
+                label: VIEWS.find((v) => v.id === id)!.label,
+                href: `#${id}`,
+                on: view === id,
+                count: id === 'cong-no' ? late.length : 0,
+                onPress: fresher(id),
+              }))}
+            />
           )}
           {view === 'trang-chu' && (
             <HomeView
@@ -774,35 +841,12 @@ export function App() {
           )}
           {/* Danh sách chỉ được ẩn đi khi xem một đơn, để từ khoá, bộ lọc và số dòng đã mở còn nguyên lúc quay lại. */}
           {view === 'don-hang' && (
-            <div hidden={!!order}>
-              <OrdersView
-                key={listKey}
-                book={book}
-                tab={tab}
-                setTab={setTab}
-                channel={channel}
-                setChannel={setChannel}
-                openId={openId}
-                onOpen={open}
-                onAdvance={advance}
-              />
+            <div hidden={!!order && !app} inert={!!order}>
+              {app ? <OrderList key={listKey} {...listProps} /> : <OrdersView key={listKey} {...listProps} />}
             </div>
           )}
-          {order && (
-            <OrderPage
-              key={order.id}
-              order={order}
-              book={book}
-              item={book.items.find((t) => t.id === order.itemId)}
-              from={{ href: `#${source.id}`, label: source.label }}
-              onOpen={open}
-              onStatus={(to) => advance([order.id], to)}
-              onAsk={setAsking}
-              onReopen={() => save(`Đã mở lại đơn ${order.code}`, reopen(book, order.id))}
-              onPlace={(place) => save(`Đã lưu địa chỉ đơn ${order.code}`, setPlace(book, order.id, place))}
-              onFound={() => save('Đã gỡ báo thiếu hàng', setMissing(book, order.id))}
-              onBuy={(product, need) => setTask({ mode: 'in', product, need })}
-            />
+          {order && !app && (
+            <OrderPage key={order.id} {...orderProps(order)} from={{ href: `#${source.id}`, label: source.label }} />
           )}
           {view === 'kenh-ban' && (
             <ChannelsView
@@ -827,8 +871,18 @@ export function App() {
               onStaff={() => pickRole(onDuty(book), 'ca-cua-toi')}
             />
           )}
-          {view === 'san-pham' && <ProductsView book={book} openId={openId} onOpen={open} lost={lostActions} />}
-          {view === 'khach-hang' && <CustomersView book={book} openId={openId} onOpen={open} />}
+          {view === 'san-pham' &&
+            (app ? (
+              <ProductList book={book} onOpen={open} lost={lostActions} />
+            ) : (
+              <ProductsView book={book} openId={openId} onOpen={open} lost={lostActions} />
+            ))}
+          {view === 'khach-hang' &&
+            (app ? (
+              <CustomerList book={book} onOpen={open} />
+            ) : (
+              <CustomersView book={book} openId={openId} onOpen={open} />
+            ))}
           {view === 'nha-cung-cap' && (
             <SuppliersView
               book={book}
@@ -850,10 +904,42 @@ export function App() {
               onOpen={open}
             />
           )}
-          {view === 'giao-dich' && <LedgerView book={shown} openId={openId} onOpen={open} />}
+          {view === 'giao-dich' &&
+            (app ? (
+              <LedgerList book={shown} onOpen={open} />
+            ) : (
+              <LedgerView book={shown} openId={openId} onOpen={open} />
+            ))}
           {view === 'cong-no' && <DebtView kind={debt} setKind={setDebt} book={shown} openId={openId} onOpen={open} />}
         </main>
       </div>
+      {app && (
+        <TabBar
+          tabs={[
+            { href: '#trang-chu', label: 'Trang chủ', Icon: HouseIcon, on: view === 'trang-chu' },
+            ...SECTIONS.map(({ label, Icon, ids }) => ({
+              href: `#${ids[0]}`,
+              label,
+              Icon,
+              on: ids.includes(view),
+              count: label === 'Bán hàng' ? todo.length : 0,
+              onPress: fresher(ids[0]),
+            })),
+            { href: '#bao-cao', label: 'Báo cáo', Icon: PresentationChartIcon, on: view === 'bao-cao' },
+          ]}
+        />
+      )}
+      {app && order && (
+        <OrderDetail
+          key={order.id}
+          {...orderProps(order)}
+          onBack={() => {
+            // Mở thẳng từ link thì chưa có màn trước để lùi về.
+            if (origin.current) history.back()
+            else location.hash = source.id
+          }}
+        />
+      )}
       {adding && (
         <AddDialog
           kind={adding}
@@ -876,29 +962,23 @@ export function App() {
           }}
         />
       )}
-      {opened && (
-        <ItemPanel
-          key={`khoan-${opened.id}`}
-          item={opened}
-          onClose={() => setOpenId(null)}
-          onSave={(v) => change('Đã lưu thay đổi', update(opened.id, v))}
-          onDelete={() => change('Đã xoá khoản', { ...book, items: book.items.filter((t) => t.id !== opened.id) })}
-          onDone={() =>
-            change(
-              opened.kind === 'in' ? 'Đã ghi nhận tiền vào' : 'Đã ghi nhận tiền ra',
-              update(opened.id, { done: true, date: dayAt(0), ...(plan && { amount: plan.left, from: undefined }) }),
-            )
-          }
-          onPin={() => setBook(update(opened.id, { pinned: !opened.pinned }))}
-          orders={book.orders.filter(
-            (o) => o.itemId === opened.id || o.deposit?.itemId === opened.id || o.refundItem === opened.id,
-          )}
-          plan={plan}
-          purchase={book.purchases.find((o) => o.itemId === opened.id || o.owedId === opened.id)}
-          onOpen={open}
-          onRemind={(text) => remind(opened.id, text)}
-        />
-      )}
+      {opened &&
+        (app ? (
+          <ItemDetail
+            key={`khoan-${opened.id}`}
+            {...itemProps(opened)}
+            split={sourcesOf(book)({ ...opened, source: undefined })}
+            onSource={(source) => setBook(update(opened.id, { source }))}
+            onDone={(source) => finish(opened, source)}
+          />
+        ) : (
+          <ItemPanel
+            key={`khoan-${opened.id}`}
+            {...itemProps(opened)}
+            onDone={() => finish(opened)}
+            onPin={() => setBook(update(opened.id, { pinned: !opened.pinned }))}
+          />
+        ))}
       {product && (
         <ProductPanel
           key={`hang-${product.id}`}
@@ -1128,6 +1208,6 @@ export function App() {
         onPick={open}
       />
       <Toaster theme={mode} position="bottom-center" mobileOffset={{ bottom: 84 }} />
-    </>
+    </AppMode>
   )
 }

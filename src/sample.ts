@@ -1,4 +1,5 @@
 import { type Book, type Item, type Kind, balance, dayAt, setPlans, startedBy } from './data'
+import { withSources } from './source'
 import {
   type Market,
   type MarketListing,
@@ -1002,5 +1003,7 @@ export function sampleBook(): Book {
       ...book,
       orders: book.orders.map((o) => (o === slow ? { ...o, status: 'ship', received: undefined } : o)),
     }
-  return withTraits(withWide(setSync(setSync(book, 'Shopee', { at: ago(4) }), 'Web riêng', { at: ago(1) })))
+  return withSources(
+    withTraits(withWide(setSync(setSync(book, 'Shopee', { at: ago(4) }), 'Web riêng', { at: ago(1) }))),
+  )
 }

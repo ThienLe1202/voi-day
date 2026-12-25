@@ -137,7 +137,46 @@ function Place({ order: o, onSave }: { order: Order; onSave?: (place: string) =>
   )
 }
 
-type Props = {
+/** Vì sao đơn huỷ hoặc hoàn không còn thu tiền. */
+export const refundNote = (o: Order, item?: Item) =>
+  o.status === 'cancel'
+    ? 'Đơn đã huỷ nên không thu tiền.'
+    : o.status === 'back'
+      ? item?.done
+        ? 'Tiền được hoàn cho khách khi shop nhận lại hàng.'
+        : 'Khoản tiền chưa về đã rút khỏi dự báo.'
+      : o.refundBy === 'bank'
+        ? 'Khách đã hoàn hàng, shop trả tiền bằng chuyển khoản.'
+        : 'Khách đã hoàn hàng, tiền được rút khỏi sổ.'
+
+/** Những điều cần biết để xử lý một đơn, dùng chung cho trang trên máy tính và trên điện thoại. */
+export function orderFacts(book: Book, o: Order, item?: Item) {
+  const all = levels(book),
+    next = NEXT[o.status],
+    short = shortOrders(book, all).get(o.id)
+  const taken =
+    short && Object.keys(short).every((id) => all[id].on >= countOf(o.lines.filter((l) => l.variant === id)))
+  // Món thiếu nào chưa đặt thì mở Nhập hàng cho món đó, đã đặt hết thì mở đơn nhập đang về.
+  const lacking = Object.keys(short ?? {}),
+    coming = (id: string) => book.purchases.find((p) => p.status === 'wait' && p.lines.some((l) => l.variant === id)),
+    unbought = lacking.find((id) => !coming(id)),
+    arriving = lacking.length > 0 && !unbought ? coming(lacking[0]) : undefined
+  const marks = timeline(book, o, short),
+    store = o.channel === 'Cửa hàng',
+    waiting = o.status === 'new' || o.status === 'pack',
+    phone = book.customers.find((c) => c.id === o.customerId)?.phone
+  const money =
+    isOut(o.status) && item
+      ? item.done
+        ? `Tiền đã về ngày ${shortDate(item.date)}`
+        : `Tiền dự kiến về ngày ${shortDate(item.date)}`
+      : waiting
+        ? 'Tiền được đưa vào dự báo khi giao cho vận chuyển.'
+        : ''
+  return { next, short, taken, lacking, coming, unbought, arriving, marks, store, waiting, phone, money }
+}
+
+export type OrderPageProps = {
   order: Order
   book: Book
   item?: Item
@@ -163,19 +202,14 @@ export function OrderPage({
   onAsk,
   onReopen,
   onPlace,
-}: Props) {
+}: OrderPageProps) {
   const title = useRef<HTMLHeadingElement>(null)
   useEffect(() => title.current?.focus({ preventScroll: true }), [])
-  const all = levels(book),
-    next = NEXT[o.status],
-    short = shortOrders(book, all).get(o.id)
-  const taken =
-    short && Object.keys(short).every((id) => all[id].on >= countOf(o.lines.filter((l) => l.variant === id)))
-  // Món thiếu nào chưa đặt thì mở Nhập hàng cho món đó, đã đặt hết thì mở đơn nhập đang về.
-  const lacking = Object.keys(short ?? {}),
-    coming = (id: string) => book.purchases.find((p) => p.status === 'wait' && p.lines.some((l) => l.variant === id)),
-    unbought = lacking.find((id) => !coming(id)),
-    arriving = lacking.length > 0 && !unbought ? coming(lacking[0]) : undefined
+  const { next, short, taken, lacking, coming, unbought, arriving, marks, store, waiting, phone, money } = orderFacts(
+    book,
+    o,
+    item,
+  )
   const supply = unbought ? (
     <Button
       size="sm"
@@ -195,18 +229,6 @@ export function OrderPage({
       </Button>
     )
   )
-  const marks = timeline(book, o, short),
-    store = o.channel === 'Cửa hàng',
-    waiting = o.status === 'new' || o.status === 'pack',
-    phone = book.customers.find((c) => c.id === o.customerId)?.phone
-  const money =
-    isOut(o.status) && item
-      ? item.done
-        ? `Tiền đã về ngày ${shortDate(item.date)}`
-        : `Tiền dự kiến về ngày ${shortDate(item.date)}`
-      : waiting
-        ? 'Tiền được đưa vào dự báo khi giao cho vận chuyển.'
-        : ''
   return (
     <article className="order">
       <nav className="crumbs" aria-label="Vị trí trang">
@@ -350,19 +372,7 @@ export function OrderPage({
             {o.partOf && <p className="soft">Khách trả một phần của đơn {o.partOf}.</p>}
             {o.swapFor && <p className="soft">Đổi hàng từ đơn {o.swapFor}.</p>}
             {o.reason && <p className="soft">Lý do: {o.reason.toLowerCase()}.</p>}
-            {!isSale(o) && (
-              <p className="soft">
-                {o.status === 'cancel'
-                  ? 'Đơn đã huỷ nên không thu tiền.'
-                  : o.status === 'back'
-                    ? item?.done
-                      ? 'Tiền được hoàn cho khách khi shop nhận lại hàng.'
-                      : 'Khoản tiền chưa về đã rút khỏi dự báo.'
-                    : o.refundBy === 'bank'
-                      ? 'Khách đã hoàn hàng, shop trả tiền bằng chuyển khoản.'
-                      : 'Khách đã hoàn hàng, tiền được rút khỏi sổ.'}
-              </p>
-            )}
+            {!isSale(o) && <p className="soft">{refundNote(o, item)}</p>}
           </section>
           {(o.pay || money) && (
             <section>

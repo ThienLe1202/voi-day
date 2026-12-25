@@ -1,0 +1,11 @@
+/** Bộ component cho điện thoại, tách khỏi components/ui của máy tính. Kiểu dáng ở mobile.css. */
+export * from './app-bar'
+export * from './app-mode'
+export * from './chips'
+export * from './list'
+export * from './list-filter'
+export * from './page'
+export * from './page-tabs'
+export * from './screen-head'
+export * from './sheet'
+export * from './tab-bar'

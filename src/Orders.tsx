@@ -11,6 +11,7 @@ import { Select, SelectContent, SelectItem, SelectSeparator, SelectTrigger, Sele
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { MagnifyingGlassIcon, XIcon } from '@phosphor-icons/react'
+import { useApp } from '@/components/mobile'
 import { DatePicker } from './DatePicker'
 import { LeaveBar, useLeave } from './Leave'
 import { MoneyField, Thumb } from './Products'
@@ -47,12 +48,12 @@ import {
 import { PERIODS, PageHead, Row } from './views'
 
 export type OrderTab = Status | 'all' | 'short' | 'late'
-const TABS: OrderTab[] = ['all', 'new', 'pack', 'short', 'late', 'ship', 'done', 'back', 'cancel', 'return']
-const PAGE = 40
-const tabName = (t: OrderTab) =>
+export const TABS: OrderTab[] = ['all', 'new', 'pack', 'short', 'late', 'ship', 'done', 'back', 'cancel', 'return']
+export const PAGE = 40
+export const tabName = (t: OrderTab) =>
   t === 'all' ? 'Tất cả' : t === 'short' ? 'Thiếu hàng' : t === 'late' ? 'Trễ hẹn' : STATUS[t].label
 
-const StatusBadge = ({ status }: { status: Status }) => (
+export const StatusBadge = ({ status }: { status: Status }) => (
   <Badge variant={STATUS[status].badge}>{STATUS[status].label}</Badge>
 )
 export const summary = (b: Book, o: Order) => {
@@ -64,7 +65,7 @@ export const summary = (b: Book, o: Order) => {
   }
 }
 
-type Props = {
+export type OrdersProps = {
   book: Book
   tab: OrderTab
   setTab: (t: OrderTab) => void
@@ -75,20 +76,12 @@ type Props = {
   onAdvance: (ids: string[], to: Status) => void
 }
 
-export function OrdersView({ book, tab, setTab, channel, setChannel, openId, onOpen, onAdvance }: Props) {
+/** Bộ lọc và các đơn đang hiện, dùng chung cho bảng trên máy tính và danh sách trên điện thoại. */
+export function useOrderList({ book, tab, channel }: Pick<OrdersProps, 'book' | 'tab' | 'channel'>) {
   const [query, setQuery] = useState('')
   const [period, setPeriod] = useState('all')
   const [picked, setPicked] = useState<string[]>([])
   const [shown, setShown] = useState(PAGE)
-  const tabs = useRef<HTMLDivElement>(null)
-  // Trên điện thoại hàng thẻ dài hơn màn hình, nên kéo thẻ đang chọn vào tầm nhìn.
-  useEffect(() => {
-    const row = tabs.current,
-      on = row?.querySelector<HTMLElement>('[data-state=active]')
-    if (row && on)
-      row.scrollLeft +=
-        on.getBoundingClientRect().left - row.getBoundingClientRect().left - (row.clientWidth - on.offsetWidth) / 2
-  }, [tab])
   const short = shortOrders(book),
     late = lateOrders(book, short)
   const base = book.orders.filter(
@@ -121,6 +114,62 @@ export function OrdersView({ book, tab, setTab, channel, setChannel, openId, onO
   }
   const waiting = book.orders.filter((o) => o.status === 'new' || o.status === 'pack').length
   const filtered = query.trim() || channel !== 'all' || period !== 'all'
+  return {
+    query,
+    setQuery,
+    period,
+    setPeriod,
+    picked,
+    setPicked,
+    shown,
+    setShown,
+    short,
+    late,
+    inTab,
+    list,
+    rows,
+    next,
+    usable,
+    chosen,
+    free,
+    reset,
+    waiting,
+    filtered,
+  }
+}
+
+export function OrdersView(props: OrdersProps) {
+  const { book, tab, setTab, channel, setChannel, openId, onOpen, onAdvance } = props
+  const {
+    query,
+    setQuery,
+    period,
+    setPeriod,
+    setPicked,
+    shown,
+    setShown,
+    short,
+    late,
+    inTab,
+    list,
+    rows,
+    next,
+    usable,
+    chosen,
+    free,
+    reset,
+    waiting,
+    filtered,
+  } = useOrderList(props)
+  const tabs = useRef<HTMLDivElement>(null)
+  // Trên điện thoại hàng thẻ dài hơn màn hình, nên kéo thẻ đang chọn vào tầm nhìn.
+  useEffect(() => {
+    const row = tabs.current,
+      on = row?.querySelector<HTMLElement>('[data-state=active]')
+    if (row && on)
+      row.scrollLeft +=
+        on.getBoundingClientRect().left - row.getBoundingClientRect().left - (row.clientWidth - on.offsetWidth) / 2
+  }, [tab])
   return (
     <>
       <PageHead
@@ -429,10 +478,11 @@ export function OrderDialog({
           : false
   const noName = (!shop || bulk) && !customer.trim()
   const started = lines.length > 0 || !!query.trim() || customer !== (who?.name ?? '') || place !== (who?.place ?? '')
-  const guard = useLeave(started, onClose)
+  const guard = useLeave(started, onClose),
+    app = useApp()
   return (
     <Dialog open onOpenChange={(o) => !o && guard.leave()}>
-      <DialogContent className="sm:max-w-[560px]" aria-describedby={undefined}>
+      <DialogContent app="page" className="sm:max-w-[560px]" aria-describedby={undefined}>
         <DialogTitle>{counter ? 'Bán tại quầy' : 'Tạo đơn'}</DialogTitle>
         <form
           noValidate
@@ -682,10 +732,13 @@ export function OrderDialog({
             {guard.asking ? (
               <LeaveBar guard={guard} ask="Bỏ đơn đang nhập?" drop="Bỏ đơn" />
             ) : (
-              <div className="flex justify-end gap-3">
-                <Button variant="secondary" size="lg" type="button" onClick={guard.leave}>
-                  Huỷ
-                </Button>
+              <div data-actions="" className="flex justify-end gap-3">
+                {/* Trên điện thoại nút đóng nằm ở thanh đầu trang. */}
+                {!app && (
+                  <Button variant="secondary" size="lg" type="button" onClick={guard.leave}>
+                    Huỷ
+                  </Button>
+                )}
                 <Button size="lg" type="submit" disabled={closed}>
                   {bulk ? 'Nhận cọc và tạo đơn' : shop ? 'Thu tiền' : 'Tạo đơn'}
                 </Button>

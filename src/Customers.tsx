@@ -17,16 +17,16 @@ import { type Book, byDate, dong, millions, offsetOf, shortDate } from './data'
 import { type Customer, type CustomerStat, STATUS, TEAM, customerStats, totalOf } from './shop'
 import { Name, PageHead, Row, Stats } from './views'
 
-const PAGE = 40
-const SEGMENTS = {
+export const PAGE = 40
+export const SEGMENTS = {
   all: 'Mọi khách',
   bulk: 'Đội nhóm',
   back: 'Đã quay lại',
   once: 'Mua một lần',
   returned: 'Từng hoàn, huỷ',
 }
-type Segment = keyof typeof SEGMENTS
-const fits = (s: CustomerStat, g: Segment) =>
+export type Segment = keyof typeof SEGMENTS
+export const fits = (s: CustomerStat, g: Segment) =>
   g === 'all' ||
   (g === 'bulk'
     ? s.customer.kind === 'bulk'
@@ -35,7 +35,7 @@ const fits = (s: CustomerStat, g: Segment) =>
       : g === 'once'
         ? s.count === 1
         : s.returned > 0)
-const Kind = ({ s }: { s: CustomerStat }) =>
+export const Kind = ({ s }: { s: CustomerStat }) =>
   s.customer.kind === 'bulk' ? (
     <Badge variant="info">Đội nhóm</Badge>
   ) : s.count >= 5 ? (

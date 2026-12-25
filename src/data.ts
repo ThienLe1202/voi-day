@@ -3,6 +3,7 @@ import type { MarketListing, Online, Sync, WebListing } from './channels'
 import type { Shift } from './store'
 
 export type Kind = 'in' | 'out'
+export type Source = 'cash' | 'bank'
 export type Item = {
   id: string
   kind: Kind
@@ -15,6 +16,7 @@ export type Item = {
   pinned?: boolean
   /** kỳ đối soát ghép từ các đơn hàng */ settle?: boolean
   supplierId?: string
+  /** tiền mặt hay ngân hàng, trống khi chưa ghi hoặc khi đọc được từ đơn */ source?: Source
   /** khoản bán hàng dự kiến: ngày đầu kỳ, kỳ kết thúc ở `date` */ from?: string
   /** khoản hoàn tiền cho khách: danh mục của khoản thu ban đầu */ refund?: string
 }
@@ -201,6 +203,7 @@ export const dayLabel = (date: string) => {
 }
 /** Số tiền có dấu của một nhóm: dương là tiền vào nhiều hơn tiền ra. */
 export const net = (items: Item[]) => items.reduce((s, t) => s + signed(t), 0)
+export const signedDong = (n: number) => `${n > 0 ? '+' : n < 0 ? '−' : ''}${dong(Math.abs(n))}`
 export const signedMillions = (n: number) => `${n > 0 ? '+' : n < 0 ? '−' : ''}${millions(Math.abs(n))}`
 
 /** Bốn mức tuổi nợ, tính theo số ngày quá hạn. */

@@ -11,6 +11,7 @@ import { ArrowsLeftRightIcon, CashRegisterIcon, UserSwitchIcon } from '@phosphor
 import { Actions, MoneyField, Thumb } from './Products'
 import { useChanged, useLeave } from './Leave'
 import { depot, measure } from './channels'
+import { useApp } from '@/components/mobile'
 import { type Book, dayLabel, dong, millions, offsetOf, shortDate } from './data'
 import { levels, sumLevels, toBring } from './shop'
 import { STAFF, type Shift, openShift, shiftName, shiftStats } from './store'
@@ -28,6 +29,7 @@ type Props = {
 }
 
 export function StoreView({ book, openId, onOpen, onSell, onStaff, onTask }: Props) {
+  const app = useApp()
   const [shown, setShown] = useState(6)
   const all = levels(book),
     shift = openShift(book),
@@ -136,10 +138,13 @@ export function StoreView({ book, openId, onOpen, onSell, onStaff, onTask }: Pro
           <div className="mt-4 flex flex-wrap gap-2">
             {shift ? (
               <>
-                <Button size="lg" onClick={onSell}>
-                  <CashRegisterIcon size={16} />
-                  Bán tại quầy
-                </Button>
+                {/* Trên điện thoại nút này đã nằm ở thanh đầu. */}
+                {!app && (
+                  <Button size="lg" onClick={onSell}>
+                    <CashRegisterIcon size={16} />
+                    Bán tại quầy
+                  </Button>
+                )}
                 <Button variant="secondary" size="lg" onClick={onStaff}>
                   <UserSwitchIcon size={16} />
                   Xem ca của {shift.staff}

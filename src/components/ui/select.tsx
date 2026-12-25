@@ -3,8 +3,15 @@ import { cn } from '@/lib/utils'
 import { CheckIcon, CaretDownIcon, CaretUpIcon } from '@phosphor-icons/react'
 import { Select as SelectPrimitive } from 'radix-ui'
 
+import { useLayer } from '@/back'
+import { useApp } from '@/components/mobile'
+
 function Select({ ...props }: React.ComponentProps<typeof SelectPrimitive.Root>) {
-  return <SelectPrimitive.Root data-slot="select" {...props} />
+  const app = useApp(),
+    [open, setOpen] = React.useState(false)
+  // Trên điện thoại danh sách là bảng trượt, nên nút lùi đóng bảng trước.
+  useLayer(app && open, () => setOpen(false))
+  return <SelectPrimitive.Root data-slot="select" open={open} onOpenChange={setOpen} {...props} />
 }
 
 function SelectGroup({ ...props }: React.ComponentProps<typeof SelectPrimitive.Group>) {
@@ -49,10 +56,11 @@ function SelectTrigger({
 function SelectContent({
   className,
   children,
-  position = 'item-aligned',
+  position: wanted = 'item-aligned',
   align = 'center',
   ...props
 }: React.ComponentProps<typeof SelectPrimitive.Content>) {
+  const position = useApp() ? 'popper' : wanted
   return (
     <SelectPrimitive.Portal>
       <SelectPrimitive.Content

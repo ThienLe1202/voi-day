@@ -109,8 +109,7 @@
     display: grid;
     gap: 4px;
   }
-  .rail nav > .narrow,
-  .fintabs {
+  .rail nav > .narrow {
     display: none;
   }
   .rail nav svg,
@@ -1443,28 +1442,6 @@
     .rail nav > .narrow {
       display: flex;
     }
-    .fintabs {
-      display: flex;
-      gap: 4px;
-      margin: 0 0 16px;
-      padding: 3px;
-      border-radius: 8px;
-      background: var(--muted);
-    }
-    .fintabs a {
-      flex: 1 1 auto;
-      display: grid;
-      place-items: center;
-      min-height: 34px;
-      border-radius: 6px;
-      color: var(--muted-foreground);
-    }
-    .fintabs a[aria-current] {
-      font-weight: 600;
-      background: var(--selected);
-      color: var(--foreground);
-      box-shadow: 0 1px 2px var(--shadow-strong);
-    }
     .rail nav small {
       position: absolute;
       top: 2px;
@@ -1477,48 +1454,7 @@
       gap: 4px;
       margin-bottom: 16px;
     }
-    .topbar:has(+ .findbar) {
-      gap: 8px;
-      height: 56px;
-      margin-bottom: 0;
-    }
-    /* Ảnh đại diện thẳng mép trái với ô tìm, vùng bấm vẫn đủ rộng. */
-    .topbar:has(+ .findbar) .rolepick {
-      margin-left: -6px;
-      padding: 0 6px;
-    }
-    /* Thanh trên cuộn đi, ô tìm dính lại ở đầu màn hình. */
-    .findbar {
-      position: sticky;
-      top: 0;
-      z-index: 2;
-      margin: 0 -16px 8px;
-      padding: 8px 16px;
-      background: var(--background);
-    }
-    .findbar button {
-      display: flex;
-      align-items: center;
-      gap: 10px;
-      width: 100%;
-      height: 44px;
-      padding: 0 12px;
-      border: 1px solid var(--input);
-      border-radius: 8px;
-      background: var(--field);
-      color: var(--muted-foreground);
-      font-size: 16px;
-      text-align: left;
-      cursor: pointer;
-    }
-    .findbar button:focus-visible {
-      outline: 2px solid var(--ring);
-      outline-offset: 2px;
-    }
-    html:has(.findbar) {
-      scroll-padding-top: 68px;
-    }
-    /* Đã có ô tìm chung thì bỏ ô tìm trong danh sách, trừ khi đang có từ khoá gõ từ lúc màn còn rộng. */
+    /* Đã có tìm kiếm chung ở thanh đầu thì bỏ ô tìm trong danh sách, trừ khi đang có từ khoá gõ từ lúc màn còn rộng. */
     .filters > .listfind:has(input:placeholder-shown):not(:focus-within) {
       display: none !important;
     }
@@ -2069,11 +2005,6 @@
     .listing[data-side='edit'] .preview,
     .listing[data-side='view'] .edit {
       display: none;
-    }
-    .fintabs a {
-      padding: 0 4px;
-      font-size: 14px;
-      text-align: center;
     }
   }
 }

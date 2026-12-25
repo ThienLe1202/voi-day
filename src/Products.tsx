@@ -1,3 +1,4 @@
+import { useApp } from '@/components/mobile'
 import { useState } from 'react'
 import { cn, matches } from '@/lib/utils'
 import { Badge } from '@/components/ui/badge'
@@ -67,8 +68,8 @@ export const Thumb = ({ p, color }: { p: Product; color?: string }) => {
   )
 }
 
-const COLOR = { out: 'danger', low: 'warning', slow: 'default', ok: 'success' } as const
-const FILTERS: [Health | 'all', string][] = [
+export const COLOR = { out: 'danger', low: 'warning', slow: 'default', ok: 'success' } as const
+export const FILTERS: [Health | 'all', string][] = [
   ['all', 'Mọi tình trạng'],
   ['out', 'Có loại hết hàng'],
   ['low', 'Sắp hết'],
@@ -77,17 +78,8 @@ const FILTERS: [Health | 'all', string][] = [
 ]
 const left = (n: number | null) => (n === null ? 'Chưa bán' : n > 90 ? 'Hơn 90 ngày' : n ? `${n} ngày` : 'Hết')
 
-export function ProductsView({
-  book,
-  openId,
-  onOpen,
-  lost,
-}: {
-  book: Book
-  openId: string | null
-  onOpen: (id: string) => void
-  lost: LostActions
-}) {
+/** Bộ lọc và các sản phẩm đang hiện, dùng chung cho bảng trên máy tính và danh sách trên điện thoại. */
+export function useProductList(book: Book) {
   const [query, setQuery] = useState('')
   const [group, setGroup] = useState('all')
   const [brand, setBrand] = useState('all')
@@ -105,6 +97,22 @@ export function ProductsView({
     out = variants.filter((h) => h === 'out').length,
     low = variants.filter((h) => h === 'low').length
   const filtered = query.trim() || group !== 'all' || brand !== 'all' || state !== 'all'
+  return { query, setQuery, group, setGroup, brand, setBrand, state, setState, rows, list, out, low, filtered }
+}
+
+export function ProductsView({
+  book,
+  openId,
+  onOpen,
+  lost,
+}: {
+  book: Book
+  openId: string | null
+  onOpen: (id: string) => void
+  lost: LostActions
+}) {
+  const { query, setQuery, group, setGroup, brand, setBrand, state, setState, rows, list, out, low, filtered } =
+    useProductList(book)
   return (
     <>
       <PageHead
@@ -476,19 +484,24 @@ export const MoneyField = ({
     {error && <span className="text-meta text-danger">{error}</span>}
   </div>
 )
-export const Actions = ({ guard, label }: { guard: Leave; label: string }) =>
-  guard.asking ? (
+export const Actions = ({ guard, label }: { guard: Leave; label: string }) => {
+  const app = useApp()
+  return guard.asking ? (
     <LeaveBar guard={guard} />
   ) : (
-    <div className="flex justify-end gap-3">
-      <Button variant="secondary" size="lg" type="button" onClick={guard.leave}>
-        Huỷ
-      </Button>
+    <div data-actions="" className="flex justify-end gap-3">
+      {/* Trên điện thoại bảng và trang đã có nút đóng. */}
+      {!app && (
+        <Button variant="secondary" size="lg" type="button" onClick={guard.leave}>
+          Huỷ
+        </Button>
+      )}
       <Button size="lg" type="submit">
         {label}
       </Button>
     </div>
   )
+}
 
 /** Nhập hàng hoặc kiểm kho cho từng phân loại. */
 export function StockDialog({
@@ -552,7 +565,7 @@ export function StockDialog({
   const guard = useLeave(useChanged([Object.entries(qty).filter(([, n]) => n), costs, newName]), onClose)
   return (
     <Dialog open onOpenChange={(o) => !o && guard.leave()}>
-      <DialogContent className="sm:max-w-[520px]" aria-describedby={undefined}>
+      <DialogContent app="page" className="sm:max-w-[520px]" aria-describedby={undefined}>
         <DialogTitle>{isIn ? 'Nhập hàng' : 'Kiểm kho'}</DialogTitle>
         <form
           noValidate
@@ -796,7 +809,7 @@ export function ProductDialog({
   )
   return (
     <Dialog open onOpenChange={(o) => !o && guard.leave()}>
-      <DialogContent className="sm:max-w-[520px]" aria-describedby={undefined}>
+      <DialogContent app="page" className="sm:max-w-[520px]" aria-describedby={undefined}>
         <DialogTitle>{product ? 'Sửa sản phẩm' : 'Thêm sản phẩm'}</DialogTitle>
         <form
           noValidate

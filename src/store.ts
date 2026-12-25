@@ -87,6 +87,7 @@ export function closeShift(b: Book, id: string, v: { counted: number; kept: numb
         amount: Math.abs(diff),
         date: dayAt(0),
         done: true,
+        source: 'cash',
       })
     : next
 }

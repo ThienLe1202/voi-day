@@ -18,6 +18,7 @@ import {
 } from '@/components/ui/select'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
+import { ScreenHead, useApp } from '@/components/mobile'
 import { MagnifyingGlassIcon, XIcon } from '@phosphor-icons/react'
 import { Chart } from './Chart'
 import {
@@ -34,6 +35,7 @@ import {
   byDate,
   dayAt,
   dayLabel,
+  dong,
   dueSoon,
   forecast,
   heldItems,
@@ -43,6 +45,7 @@ import {
   net,
   offsetOf,
   shortDate,
+  signedDong,
   signedMillions,
   slotOf,
   suggestFixes,
@@ -52,12 +55,21 @@ import { Toggle } from '@/components/ui/toggle'
 
 type ViewProps = { book: Book; openId: string | null; onOpen: (id: string) => void }
 
-const Money = ({ t }: { t: Item }) => (
-  <span className={cn('money font-semibold', t.kind === 'in' ? 'text-brand' : '')}>
-    {t.kind === 'in' ? '+' : '−'}
-    {millions(t.amount)}
+/** Số tiền có dấu trên điện thoại, ghi đủ. Quy ước màu: dương xanh lá, âm đỏ, bằng 0 màu chữ thường. */
+export const SignedMoney = ({ n }: { n: number }) => (
+  <span className="money m-money" data-sign={Math.sign(n)}>
+    {signedDong(n)}
   </span>
 )
+export const Money = ({ t }: { t: Item }) =>
+  useApp() ? (
+    <SignedMoney n={t.kind === 'in' ? t.amount : -t.amount} />
+  ) : (
+    <span className={cn('money font-semibold', t.kind === 'in' ? 'text-brand' : '')}>
+      {t.kind === 'in' ? '+' : '−'}
+      {millions(t.amount)}
+    </span>
+  )
 
 /** Câu tiêu đề chia theo mức quan trọng: 1 con số hoặc tên cần chú ý, 2 việc cần làm hay tình trạng, 3 đối tượng, 4 từ nối. */
 export type Phrase = [level: 1 | 2 | 3 | 4, text: string][]
@@ -74,12 +86,17 @@ export const Weighted = ({ parts }: { parts: Phrase }) => (
   </span>
 )
 
-export const PageHead = ({ title, note }: { title: string | Phrase; note: string }) => (
-  <div className="mb-6">
-    <h1 className="text-title text-balance">{typeof title === 'string' ? title : <Weighted parts={title} />}</h1>
-    <p className="mt-1 text-sm text-muted-foreground">{note}</p>
-  </div>
-)
+export const PageHead = ({ title, note }: { title: string | Phrase; note?: string }) => {
+  const app = useApp(),
+    text = typeof title === 'string' ? title : <Weighted parts={title} />
+  if (app) return <ScreenHead title={text} note={note} />
+  return (
+    <div className="mb-6">
+      <h1 className="text-title text-balance">{text}</h1>
+      <p className="mt-1 text-sm text-muted-foreground">{note}</p>
+    </div>
+  )
+}
 
 export const Stats = ({ items }: { items: [label: string, value: string, alert?: boolean][] }) => (
   <div className="stats">
@@ -308,6 +325,9 @@ export const PERIODS: Record<string, string> = {
   30: '30 ngày qua',
 }
 
+/** Khoá số luôn đứng trước trong object, nên thứ tự hiển thị ghi riêng ở đây. */
+export const PERIOD_CHIPS = ['all', '7', '14', '30'].map((id) => ({ id, label: PERIODS[id] }))
+
 export function LedgerView({ book, openId, onOpen }: ViewProps) {
   const [query, setQuery] = useState('')
   const [kind, setKind] = useState('all')
@@ -452,6 +472,7 @@ export function DebtView({
   kind,
   setKind,
 }: ViewProps & { kind: Kind; setKind: (k: Kind) => void }) {
+  const app = useApp()
   const [age, setAge] = useState<number | null>(null)
   const open = book.items.filter((t) => !t.done && t.kind === kind).sort(byDate)
   const isLate = (t: Item) => offsetOf(t.date) < 0
@@ -552,7 +573,7 @@ export function DebtView({
                       </div>
                     </TableCell>
                     <TableCell className="text-right">
-                      <span className="money font-semibold">{millions(t.amount)}</span>
+                      <span className="money font-semibold">{app ? dong(t.amount) : millions(t.amount)}</span>
                     </TableCell>
                   </Row>
                 ))}

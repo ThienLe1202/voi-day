@@ -118,7 +118,7 @@ export function ListingDialog({
   const guard = useLeave(JSON.stringify(v) !== JSON.stringify(saved ?? blank(p)), onClose)
   return (
     <Dialog open onOpenChange={(o) => !o && guard.leave()}>
-      <DialogContent className="sm:max-w-[1000px]" aria-describedby={undefined}>
+      <DialogContent app="page" className="sm:max-w-[1000px]" aria-describedby={undefined}>
         <div className="flex items-center gap-3 pr-8">
           <DialogTitle className="pr-0">{saved ? 'Sửa trang bán trên web' : 'Đăng lên web của shop'}</DialogTitle>
           {saved && <ListingBadge state={saved.state} />}

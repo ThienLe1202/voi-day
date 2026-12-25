@@ -142,7 +142,7 @@ export function ReturnDialog({
           <p id="r-note" className="text-sm text-muted-foreground">
             {note}
           </p>
-          <div className="flex justify-end gap-3">
+          <div data-actions="" className="flex justify-end gap-3">
             <Button variant="secondary" size="lg" onClick={onClose}>
               {ask === 'cancel' ? 'Giữ đơn' : 'Đóng'}
             </Button>

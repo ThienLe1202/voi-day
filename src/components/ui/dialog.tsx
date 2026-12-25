@@ -5,6 +5,7 @@ import { Dialog as DialogPrimitive } from 'radix-ui'
 
 import { Button } from '@/components/ui/button'
 import { useLayer } from '@/back'
+import { PageContent, SheetContent, useApp } from '@/components/mobile'
 
 function Dialog({ ...props }: React.ComponentProps<typeof DialogPrimitive.Root>) {
   useLayer(!!props.open, () => props.onOpenChange?.(false))
@@ -40,10 +41,26 @@ function DialogContent({
   className,
   children,
   showCloseButton = true,
+  app = 'sheet',
   ...props
 }: React.ComponentProps<typeof DialogPrimitive.Content> & {
   showCloseButton?: boolean
+  /** hình thức trên điện thoại của chủ shop: bảng trượt, trang phủ cho biểu mẫu dài, hoặc trang tìm kiếm */
+  app?: 'sheet' | 'page' | 'search'
 }) {
+  const mobile = useApp()
+  if (mobile && app === 'sheet')
+    return (
+      <SheetContent showClose={showCloseButton} {...props}>
+        {children}
+      </SheetContent>
+    )
+  if (mobile)
+    return (
+      <PageContent bare={app === 'search'} {...props}>
+        {children}
+      </PageContent>
+    )
   return (
     <DialogPortal data-slot="dialog-portal">
       <DialogOverlay />

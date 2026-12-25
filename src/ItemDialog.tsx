@@ -14,8 +14,10 @@ import { BookmarkSimpleIcon, CopyIcon } from '@phosphor-icons/react'
 import { DatePicker } from './DatePicker'
 import { LeaveBar, useChanged, useLeave } from './Leave'
 import { Panel } from './Panel'
+import { useApp } from '@/components/mobile'
 import { type Order, type Purchase, TEAM, countOf, totalOf } from './shop'
-import { type Item, type Kind, CATEGORIES, SALES, dayAt, dong, offsetOf, shortDate } from './data'
+import { SOURCE } from './source'
+import { type Item, type Kind, type Source, CATEGORIES, SALES, dayAt, dong, offsetOf, shortDate } from './data'
 
 type Save = (v: Omit<Item, 'id'>, plan?: boolean) => void
 type FormProps = {
@@ -28,6 +30,14 @@ type FormProps = {
   /** nơi để hộp bên ngoài lấy cách đóng có hỏi lại */ bind?: RefObject<() => void>
   /** số tiền tính từ đơn nên chỉ đổi được ngày hẹn */ locked?: boolean
 }
+
+/** Chọn nguồn tiền. Mới có trên điện thoại. */
+export const SourceField = ({ value, onChange }: { value?: Source; onChange: (s: Source) => void }) => (
+  <Segmented value={value ?? ''} onValueChange={(v) => onChange(v as Source)}>
+    <SegmentedItem value="cash">{SOURCE.cash}</SegmentedItem>
+    <SegmentedItem value="bank">{SOURCE.bank}</SegmentedItem>
+  </Segmented>
+)
 
 function ItemForm({
   item,
@@ -49,6 +59,9 @@ function ItemForm({
   const [category, setCategory] = useState(item?.category ?? firstOf(initialKind))
   const [tried, setTried] = useState(false)
   const [plan, setPlan] = useState(true)
+  const app = useApp(),
+    [source, setSource] = useState<Source>('bank'),
+    asksSource = app && !item && done
   const canPlan = !item && !owed && !done && kind === 'in' && SALES.includes(category) && !!date && offsetOf(date) > 0
   const verb = kind === 'in' ? 'thu' : 'trả'
   const errors = {
@@ -73,7 +86,7 @@ function ItemForm({
     setDate(v)
     if (!item && offsetOf(v) > 0) setDone(false)
   }
-  const guard = useLeave(useChanged([kind, name, amount, date, done, category]), onClose)
+  const guard = useLeave(useChanged([kind, name, amount, date, done, category, source]), onClose)
   // Hộp Thêm khoản nằm ngoài form này nên cần biết cách đóng có hỏi lại.
   useEffect(() => {
     if (bind) bind.current = guard.leave
@@ -92,7 +105,10 @@ function ItemForm({
         e.preventDefault()
         setTried(true)
         if (!errors.name && !errors.amount && !errors.date)
-          onSave({ kind, name: name.trim(), amount, date, category, done }, canPlan && plan)
+          onSave(
+            { kind, name: name.trim(), amount, date, category, done, ...(asksSource && { source }) },
+            canPlan && plan,
+          )
       }}
     >
       <div className="flex flex-col gap-4">
@@ -180,6 +196,12 @@ function ItemForm({
             </Select>
           </div>
         )}
+        {asksSource && (
+          <div className="field">
+            <span className="text-sm font-medium">Nguồn tiền</span>
+            <SourceField value={source} onChange={setSource} />
+          </div>
+        )}
         {canPlan && (
           <label className="flex items-start gap-2 text-sm">
             <Checkbox className="mt-0.5" checked={plan} onCheckedChange={(v) => setPlan(v === true)} />
@@ -235,7 +257,31 @@ export function AddDialog({
   )
 }
 
-const reminder = (t: Item, deposit?: number) =>
+/** Sửa một khoản trên điện thoại. Máy tính sửa ngay trong khung chi tiết. */
+export function EditDialog({ onClose, ...form }: Omit<FormProps, 'initialKind' | 'owed' | 'bind'>) {
+  const leave = useRef(onClose)
+  return (
+    <Dialog open onOpenChange={(o) => !o && leave.current()}>
+      <DialogContent aria-describedby={undefined}>
+        <DialogTitle>{form.locked ? 'Đổi ngày hẹn' : 'Sửa khoản'}</DialogTitle>
+        <ItemForm {...form} onClose={onClose} bind={leave} />
+      </DialogContent>
+    </Dialog>
+  )
+}
+
+export function itemStatus(item: Item) {
+  const o = offsetOf(item.date)
+  return item.done
+    ? `Đã ${item.kind === 'in' ? 'thu' : 'trả'} ngày ${shortDate(item.date)}`
+    : o < 0
+      ? `Quá hạn ${-o} ngày`
+      : o
+        ? `Đến hạn ${shortDate(item.date)}, còn ${o} ngày`
+        : 'Đến hạn hôm nay'
+}
+
+export const reminder = (t: Item, deposit?: number) =>
   `Chào ${t.name}, Sân Nhà Sport xin nhắc ${deposit ? `phần còn lại ${dong(t.amount)} (đã đặt cọc ${dong(deposit)})` : `khoản ${dong(t.amount)}`} hẹn ngày ${shortDate(t.date)}. Mình cho shop xin ngày chuyển khoản dự kiến nhé. Cảm ơn bạn!`
 
 type PanelProps = Required<Omit<FormProps, 'item' | 'initialKind' | 'owed' | 'bind' | 'locked'>> & {
@@ -267,13 +313,7 @@ export function ItemPanel({
   const [text, setText] = useState(() => reminder(item, deposit))
   const o = offsetOf(item.date),
     late = !item.done && o < 0
-  const status = item.done
-    ? `Đã ${item.kind === 'in' ? 'thu' : 'trả'} ngày ${shortDate(item.date)}`
-    : late
-      ? `Quá hạn ${-o} ngày`
-      : o
-        ? `Đến hạn ${shortDate(item.date)}, còn ${o} ngày`
-        : 'Đến hạn hôm nay'
+  const status = itemStatus(item)
   /** Khoản tính từ đơn mà sửa hay xoá ở đây thì sổ lệch với doanh thu và kho. */
   const fixed =
     orders.length > 0

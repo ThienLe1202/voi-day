@@ -3,8 +3,15 @@ import { cn } from '@/lib/utils'
 import { CheckIcon, CaretRightIcon, CircleIcon } from '@phosphor-icons/react'
 import { DropdownMenu as DropdownMenuPrimitive } from 'radix-ui'
 
+import { useLayer } from '@/back'
+import { useApp } from '@/components/mobile'
+
 function DropdownMenu({ ...props }: React.ComponentProps<typeof DropdownMenuPrimitive.Root>) {
-  return <DropdownMenuPrimitive.Root data-slot="dropdown-menu" {...props} />
+  const app = useApp(),
+    [open, setOpen] = React.useState(false)
+  // Trên điện thoại menu là bảng trượt, nên nút lùi đóng bảng trước.
+  useLayer(app && open, () => setOpen(false))
+  return <DropdownMenuPrimitive.Root data-slot="dropdown-menu" open={open} onOpenChange={setOpen} {...props} />
 }
 
 function DropdownMenuPortal({ ...props }: React.ComponentProps<typeof DropdownMenuPrimitive.Portal>) {
