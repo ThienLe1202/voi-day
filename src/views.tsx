@@ -18,7 +18,7 @@ import {
 } from '@/components/ui/select'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
-import { ScreenHead, useApp } from '@/components/mobile'
+import { Cell, Dash, ListEmpty, ListGroup, ScreenHead, useApp } from '@/components/mobile'
 import { MagnifyingGlassIcon, XIcon } from '@phosphor-icons/react'
 import { Chart } from './Chart'
 import {
@@ -136,6 +136,7 @@ type ForecastProps = ViewProps & {
 }
 
 export function ForecastView({ book, preview, setPreview, onMove, openId, onOpen }: ForecastProps) {
+  const app = useApp()
   const curve = forecast(book),
     low = lowestDay(curve),
     value = curve[low],
@@ -165,7 +166,7 @@ export function ForecastView({ book, preview, setPreview, onMove, openId, onOpen
   const trying = preview && fixes.find((f) => f.id === preview.id && f.offset === preview.offset)
 
   return (
-    <>
+    <Dash>
       <PageHead title={title} note={note} />
       <Card className="copies block p-6 shadow-(--copies)">
         <div className="split">
@@ -246,7 +247,23 @@ export function ForecastView({ book, preview, setPreview, onMove, openId, onOpen
             <h2 className="text-heading">14 ngày tới</h2>
             <span className="text-meta text-muted-foreground">{soon.length} khoản</span>
           </div>
-          {soon.length ? (
+          {soon.length && app ? (
+            <ListGroup>
+              {soon.map((t) => (
+                <Cell
+                  key={t.id}
+                  title={t.name}
+                  value={<Money t={t} />}
+                  note={
+                    <span>
+                      {shortDate(t.date)}, {t.category}
+                    </span>
+                  }
+                  onPress={() => onOpen(t.id)}
+                />
+              ))}
+            </ListGroup>
+          ) : soon.length ? (
             <Table>
               <TableBody>
                 {soon.map((t) => (
@@ -314,7 +331,7 @@ export function ForecastView({ book, preview, setPreview, onMove, openId, onOpen
           )}
         </section>
       </div>
-    </>
+    </Dash>
   )
 }
 
@@ -545,7 +562,31 @@ export function DebtView({
               </div>
             </>
           )}
-          {list.length ? (
+          {app ? (
+            list.length ? (
+              <ListGroup title={shown === null ? `${list.length} khoản` : `${list.length} khoản, ${AGES[shown]}`}>
+                {list.map((t) => (
+                  <Cell
+                    key={t.id}
+                    title={t.name}
+                    value={dong(t.amount)}
+                    note={<span>{t.category}</span>}
+                    noteEnd={
+                      isLate(t) ? (
+                        <Badge variant="danger">Quá {-offsetOf(t.date)} ngày</Badge>
+                      ) : (
+                        <span className="m-cell-note">Hẹn {shortDate(t.date)}</span>
+                      )
+                    }
+                    foot={t.reminded && `Đã nhắc ${shortDate(t.reminded)}`}
+                    onPress={() => onOpen(t.id)}
+                  />
+                ))}
+              </ListGroup>
+            ) : (
+              <ListEmpty text="Không còn khoản nào." />
+            )
+          ) : list.length ? (
             <Table>
               <TableHeader>
                 <TableRow>
@@ -573,7 +614,7 @@ export function DebtView({
                       </div>
                     </TableCell>
                     <TableCell className="text-right">
-                      <span className="money font-semibold">{app ? dong(t.amount) : millions(t.amount)}</span>
+                      <span className="money font-semibold">{millions(t.amount)}</span>
                     </TableCell>
                   </Row>
                 ))}

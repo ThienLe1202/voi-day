@@ -13,6 +13,7 @@ import { type Book, dong } from './data'
 import { barcodeOf } from './scanner'
 import { GROUPS, type Product, levels, sumLevels } from './shop'
 import { PageHead, Row } from './views'
+import { Cell, ListEmpty, ListFilter, ListGroup, ScreenHead, SearchField, useApp } from '@/components/mobile'
 
 /** Tồn kho cho nhân viên: hàng ở đâu, còn bao nhiêu, giá bán. Không có giá vốn, doanh số hay nhà cung cấp. */
 export function StaffStockView({
@@ -24,17 +25,89 @@ export function StaffStockView({
   openId: string | null
   onOpen: (id: string) => void
 }) {
+  const app = useApp()
   const [query, setQuery] = useState('')
   const [brand, setBrand] = useState('all')
   const [group, setGroup] = useState('all')
   const all = levels(book)
-  const list = book.products.filter(
-    (p) =>
-      (group === 'all' || p.group === group) &&
-      (brand === 'all' || p.brand === brand) &&
-      (!query.trim() ||
-        p.variants.some((v) => matches(`${p.sku} ${p.brand} ${p.name} ${v.name} ${barcodeOf(v.id)}`, query))),
-  )
+  const hits = book.products.filter(
+      (p) =>
+        (brand === 'all' || p.brand === brand) &&
+        (!query.trim() ||
+          p.variants.some((v) => matches(`${p.sku} ${p.brand} ${p.name} ${v.name} ${barcodeOf(v.id)}`, query))),
+    ),
+    list = hits.filter((p) => group === 'all' || p.group === group)
+  if (app)
+    return (
+      <>
+        <ScreenHead title="Tồn kho" />
+        <SearchField
+          placeholder="Tìm tên, màu, size hoặc quét mã"
+          aria-label="Tìm sản phẩm"
+          value={query}
+          onSearch={setQuery}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter' && query.trim() && list[0]) onOpen(list[0].id)
+          }}
+        />
+        <ListFilter
+          title="Lọc sản phẩm"
+          result={`${list.length} sản phẩm`}
+          main={{
+            label: 'Nhóm hàng',
+            items: ['all', ...GROUPS].map((g) => ({
+              id: g,
+              label: g === 'all' ? 'Tất cả' : g,
+              count: g === 'all' ? hits.length : hits.filter((p) => p.group === g).length,
+            })),
+            value: group,
+            onChange: setGroup,
+          }}
+          more={[
+            {
+              label: 'Brand',
+              items: [
+                { id: 'all', label: 'Mọi brand' },
+                ...[...new Set(book.products.map((p) => p.brand))].sort().map((b) => ({ id: b, label: b })),
+              ],
+              value: brand,
+              onChange: setBrand,
+            },
+          ]}
+        />
+        {list.length ? (
+          <ListGroup>
+            {list.map((p) => {
+              const t = sumLevels(p, all)
+              return (
+                <Cell
+                  key={p.id}
+                  media={<Thumb p={p} />}
+                  title={p.name}
+                  note={<span className="money">{dong(p.price)}</span>}
+                  foot={<span>Trong kho {depot(t)}</span>}
+                  badges={
+                    <span className="m-stock">
+                      <b data-state={t.shop ? undefined : 'out'}>{t.shop}</b> tại quầy
+                    </span>
+                  }
+                  onPress={() => onOpen(p.id)}
+                />
+              )
+            })}
+          </ListGroup>
+        ) : (
+          <ListEmpty
+            text="Không tìm thấy sản phẩm nào."
+            onClear={() => {
+              setQuery('')
+              setBrand('all')
+              setGroup('all')
+            }}
+          />
+        )}
+      </>
+    )
   return (
     <>
       <PageHead title="Tồn kho" note="Xem món khách hỏi còn ở cửa hàng hay trong kho." />

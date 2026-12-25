@@ -35,6 +35,7 @@ import {
 import { barcodeOf, findBarcode, isBarcode, useScanner } from './scanner'
 import type { Shift } from './store'
 import { PageHead } from './views'
+import { ScreenHead, useApp } from '@/components/mobile'
 
 /** Đơn đang nhập ở quầy. Giữ nguyên khi nhân viên sang màn khác để tra hàng. */
 export type Cart = { lines: Line[]; customer: string; customerId?: string; pay: Exclude<Pay, 'later'>; given: number }
@@ -347,7 +348,7 @@ export function VariantDialog({
               {stockText(p, all[v.id], lines.find((l) => l.variant === v.id)?.qty ?? 0)}
             </span>
           </p>
-          <div className="flex justify-end gap-3">
+          <div data-actions="" className="flex justify-end gap-3">
             <Button variant="secondary" size="lg" type="button" onClick={onClose}>
               Huỷ
             </Button>
@@ -516,9 +517,11 @@ function Checkout({
         {!cash && (
           <p className="text-meta text-muted-foreground">Kiểm tra tiền đã vào tài khoản rồi mới bấm Thu tiền.</p>
         )}
-        <Button size="lg" type="submit" disabled={over}>
-          Thu tiền
-        </Button>
+        <div data-actions="" className="grid">
+          <Button size="lg" type="submit" disabled={over}>
+            Thu tiền
+          </Button>
+        </div>
       </form>
     </>
   )
@@ -564,7 +567,8 @@ export function SellView({ book, shift, cart, setCart, onPay, onDrop, onScan }: 
   const [filters, setFilters] = useState(NO_FILTERS)
   const [picking, setPicking] = useState<Product | null>(null)
   const [viewing, setViewing] = useState(false)
-  const wide = useWide(),
+  const app = useApp(),
+    wide = useWide(),
     all = levels(book)
   const list = book.products.filter((p) => passes(p, filters, query, all)),
     countIf = (f: Filters) => book.products.filter((p) => passes(p, f, query, all)).length
@@ -607,7 +611,18 @@ export function SellView({ book, shift, cart, setCart, onPay, onDrop, onScan }: 
   }
   return (
     <>
-      <PageHead title="Bán tại quầy" note={`${shift.name} của ${shift.staff}, mở từ ${shift.from}.`} />
+      {app ? (
+        <ScreenHead
+          title="Bán tại quầy"
+          end={
+            <a className="m-text" href="#doi-tra">
+              Đổi, trả hàng
+            </a>
+          }
+        />
+      ) : (
+        <PageHead title="Bán tại quầy" note={`${shift.name} của ${shift.staff}, mở từ ${shift.from}.`} />
+      )}
       <div className="sell">
         <div className="min-w-0">
           <div className="filters">
@@ -630,12 +645,14 @@ export function SellView({ book, shift, cart, setCart, onPay, onDrop, onScan }: 
                 <MagnifyingGlassIcon size={16} />
               </InputGroupAddon>
             </InputGroup>
-            <Button variant="secondary" size="lg" className="max-[560px]:w-full" asChild>
-              <a href="#doi-tra">
-                <ArrowsLeftRightIcon size={16} />
-                Đổi, trả hàng
-              </a>
-            </Button>
+            {!app && (
+              <Button variant="secondary" size="lg" className="max-[560px]:w-full" asChild>
+                <a href="#doi-tra">
+                  <ArrowsLeftRightIcon size={16} />
+                  Đổi, trả hàng
+                </a>
+              </Button>
+            )}
           </div>
           <CategoryBar
             groups={categoriesOf(book)}
@@ -748,7 +765,7 @@ export function DropDialog({ cart, onStay, onDrop }: { cart: Cart; onStay: () =>
             ? `Giỏ hàng có ${countOf(cart.lines)} món, ${dong(totalOf(cart.lines))}, chưa thu tiền. Bỏ đơn thì các món này được trả lại kệ.`
             : 'Thông tin khách vừa nhập sẽ bị xoá.'}
         </p>
-        <div className="flex justify-end gap-3">
+        <div data-actions="" className="flex justify-end gap-3">
           <Button variant="destructive" size="lg" onClick={onDrop}>
             Bỏ đơn
           </Button>
@@ -793,7 +810,7 @@ export function PaidDialog({
             </>
           )}
         </dl>
-        <div className="flex justify-end gap-3">
+        <div data-actions="" className="flex justify-end gap-3">
           <Button variant="secondary" size="lg" onClick={onPrint}>
             In hoá đơn
           </Button>

@@ -13,6 +13,7 @@ import { type Book, dayLabel, dong, offsetOf, shortDate } from './data'
 import { type Order, cashIn, countOf, isSale, payName, totalOf } from './shop'
 import { type Shift, gapOf, shiftName, shiftStats } from './store'
 import { PageHead, Stats } from './views'
+import { Cell, ListGroup, useApp } from '@/components/mobile'
 
 const GapBadge = ({ gap }: { gap: number }) =>
   gap ? (
@@ -73,7 +74,7 @@ export const OthersShift = ({ shift, packing, onSwitch }: { shift: Shift; packin
       ]}
       note={`Khi ${shift.staff} chốt ca, bạn mở ca của mình rồi bán tại quầy. Trong lúc chờ, bạn vẫn đóng gói và tra tồn kho được.`}
     />
-    <div className="flex flex-wrap gap-2">
+    <div className="m-stack flex flex-wrap gap-2">
       <Button size="lg" asChild>
         <a href="#dong-goi">
           <PackageIcon size={16} />
@@ -97,35 +98,91 @@ export const OthersShift = ({ shift, packing, onSwitch }: { shift: Shift; packin
 const paidOf = (o: Order) => o.deposit?.amount ?? totalOf(o.lines)
 
 export function MyShift({ shift, book, onClose }: { shift: Shift; book: Book; onClose: () => void }) {
+  const app = useApp()
   const orders = book.orders.filter((o) => o.shiftId === shift.id && isSale(o))
   /** Đơn khách trả lại: đơn của ca trước lấy tiền từ két ca này, đơn của chính ca này thì không còn tính là đã bán. */
   const returns = book.orders.filter(
     (o) => o.status === 'return' && (o.refundShift === shift.id || o.shiftId === shift.id),
   )
+  const tillNote = (o: Order) =>
+    o.refundShift === shift.id
+      ? `Bớt ${dong(cashIn(o))}, đơn bán ở ca trước`
+      : !cashIn(o)
+        ? 'Không đổi, hoàn bằng chuyển khoản'
+        : o.refundBy === 'bank'
+          ? `Vẫn giữ ${dong(cashIn(o))}, hoàn bằng chuyển khoản`
+          : 'Không tính nữa, đơn bán trong ca này'
+  const head = (
+    <PageHead
+      title={[
+        [3, shift.name],
+        [2, 'đang mở'],
+        [4, 'từ'],
+        [1, shift.from],
+      ]}
+      note={`${shift.staff} đứng ca, ${offsetOf(shift.date) ? `ngày ${shortDate(shift.date)}` : `hôm nay, ${shortDate(shift.date)}`}.`}
+    />
+  )
+  const stats = (
+    <Stats
+      items={[
+        ['Đơn đã bán', String(orders.length)],
+        ['Món đã bán', String(orders.reduce((n, o) => n + countOf(o.lines), 0))],
+        ['Tiền lẻ đầu ca', dong(shift.float)],
+      ]}
+    />
+  )
+  if (app)
+    return (
+      <>
+        {head}
+        {stats}
+        <ListGroup card title="Đơn trong ca này">
+          {orders.map((o) => {
+            const s = summary(book, o)
+            return (
+              <Cell
+                key={o.id}
+                title={o.customer}
+                value={dong(totalOf(o.lines))}
+                note={
+                  <span>
+                    {s.text}
+                    {o.lines.length > 1 && ` ${s.more}`}
+                  </span>
+                }
+                foot={`${o.code}, ${(payName(o) ?? '').toLowerCase()}${o.swapFor ? `, đổi từ ${o.swapFor}` : ''}`}
+                badges={o.byOwner && <Badge>Chủ shop bán</Badge>}
+              />
+            )
+          })}
+          {!orders.length && <Cell title="Chưa bán đơn nào" note="Đơn bán tại quầy sẽ hiện ở đây." />}
+        </ListGroup>
+        {returns.length > 0 && (
+          <ListGroup card title="Khách trả hàng">
+            {returns.map((o) => (
+              <Cell
+                key={o.id}
+                title={o.customer}
+                value={dong(paidOf(o))}
+                note={<span>{o.partOf ? `${o.code}, một phần đơn ${o.partOf}` : o.code}</span>}
+                foot={<span>Két: {tillNote(o)}</span>}
+              />
+            ))}
+          </ListGroup>
+        )}
+      </>
+    )
   return (
     <>
       <div className="reporthead">
-        <PageHead
-          title={[
-            [3, shift.name],
-            [2, 'đang mở'],
-            [4, 'từ'],
-            [1, shift.from],
-          ]}
-          note={`${shift.staff} đứng ca, ${offsetOf(shift.date) ? `ngày ${shortDate(shift.date)}` : `hôm nay, ${shortDate(shift.date)}`}.`}
-        />
+        {head}
         <Button size="lg" className="mb-6 max-[560px]:w-full" onClick={onClose}>
           <LockKeyIcon size={16} />
           Chốt ca
         </Button>
       </div>
-      <Stats
-        items={[
-          ['Đơn đã bán', String(orders.length)],
-          ['Món đã bán', String(orders.reduce((n, o) => n + countOf(o.lines), 0))],
-          ['Tiền lẻ đầu ca', dong(shift.float)],
-        ]}
-      />
+      {stats}
       <h2 className="mb-3 text-heading">Đơn trong ca này</h2>
       {orders.length ? (
         <Table>
@@ -188,15 +245,7 @@ export function MyShift({ shift, book, onClose }: { shift: Shift; book: Book; on
                     </div>
                   </TableHead>
                   <TableCell className="whitespace-normal">
-                    <span className="text-muted-foreground">
-                      {o.refundShift === shift.id
-                        ? `Bớt ${dong(cashIn(o))}, đơn bán ở ca trước`
-                        : !cashIn(o)
-                          ? 'Không đổi, hoàn bằng chuyển khoản'
-                          : o.refundBy === 'bank'
-                            ? `Vẫn giữ ${dong(cashIn(o))}, hoàn bằng chuyển khoản`
-                            : 'Không tính nữa, đơn bán trong ca này'}
-                    </span>
+                    <span className="text-muted-foreground">{tillNote(o)}</span>
                   </TableCell>
                   <TableCell className="money text-right font-semibold">{dong(paidOf(o))}</TableCell>
                 </TableRow>
@@ -211,7 +260,35 @@ export function MyShift({ shift, book, onClose }: { shift: Shift; book: Book; on
 
 export function PastShifts({ me, book }: { me: string; book: Book }) {
   const [shown, setShown] = useState(5)
+  const app = useApp()
   const mine = book.shifts.filter((s) => s.to && s.staff === me)
+  if (app)
+    return (
+      <ListGroup card title="Ca trước của tôi">
+        {mine.slice(0, shown).map((s) => (
+          <Cell
+            key={s.id}
+            title={s.name}
+            value={`${shiftStats(book, s).count} đơn`}
+            note={
+              <span>
+                {dayLabel(s.date)}, {s.from} đến {s.to}
+              </span>
+            }
+            noteEnd={<GapBadge gap={gapOf(book, s)} />}
+            foot={s.note && <span>{s.note}</span>}
+          />
+        ))}
+        {!mine.length && <Cell title="Chưa có ca nào đã chốt" />}
+        {mine.length > shown && (
+          <li>
+            <button type="button" className="m-more" onClick={() => setShown(shown + 10)}>
+              Xem ca cũ hơn
+            </button>
+          </li>
+        )}
+      </ListGroup>
+    )
   return (
     <section className="mt-10">
       <h2 className="mb-3 text-heading">Ca trước của tôi</h2>
@@ -343,7 +420,7 @@ export function CloseShift({
             {guard.asking ? (
               leaving
             ) : (
-              <div className="flex justify-end gap-3">
+              <div data-actions="" className="flex justify-end gap-3">
                 <Button variant="secondary" size="lg" type="button" onClick={() => setDone(false)}>
                   Đếm lại
                 </Button>
@@ -420,7 +497,7 @@ export function CloseShift({
             {guard.asking ? (
               leaving
             ) : (
-              <div className="flex justify-end gap-3">
+              <div data-actions="" className="flex justify-end gap-3">
                 <Button variant="secondary" size="lg" type="button" onClick={guard.leave}>
                   Huỷ
                 </Button>

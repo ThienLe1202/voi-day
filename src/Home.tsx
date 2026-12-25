@@ -7,13 +7,13 @@ import {
   DropdownMenuLabel,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
-import { useApp } from '@/components/mobile'
+import { Cell, Dash, ListGroup, QuickActions, ScreenHead, useApp } from '@/components/mobile'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { SalesPlot, salesByDay } from './Bars'
 import { Figure, Short } from './Figure'
 import { Thumb } from './Products'
 import type { OrderTab } from './Orders'
-import { Weighted } from './views'
+import { type Phrase, Weighted } from './views'
 import {
   type Health,
   type Level,
@@ -40,6 +40,7 @@ import {
   PlusIcon,
   ShieldCheckIcon,
   ShieldWarningIcon,
+  SlidersHorizontalIcon,
   TableIcon,
 } from '@phosphor-icons/react'
 import {
@@ -227,122 +228,64 @@ export function HomeView({
     .filter((x) => x.h !== 'ok')
     .sort((x, y) => (daysLeft(x.l) ?? 999) - (daysLeft(y.l) ?? 999) || x.l.free - y.l.free)
 
-  return (
-    <div className="home">
-      <section className="banner">
-        <button aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>
-          <span>
-            {waiting.length || restock.length ? (
-              <Weighted
-                parts={[
-                  [4, 'Hôm nay có'],
-                  [1, String(waiting.length)],
-                  [3, 'đơn'],
-                  [4, 'cần'],
-                  [2, 'xử lý,'],
-                  [1, String(restock.length)],
-                  [3, 'phân loại'],
-                  [4, 'cần'],
-                  [2, 'nhập'],
-                ]}
-              />
-            ) : (
-              'Hôm nay không có việc tồn đọng'
-            )}
-            <InfoIcon size={15} />
-          </span>
-          <span className="more">
-            {expanded ? 'Thu gọn' : 'Xem'}
-            <CaretDownIcon size={14} />
-          </span>
-        </button>
-        {expanded && (
-          <ul>
-            <li>
-              <button onClick={() => onOrders(lacking ? 'short' : 'new')}>
-                {lacking ? `${lacking} đơn đang chờ bị thiếu hàng trong kho` : 'Mọi đơn đang chờ đều đủ hàng'}
-                <CaretRightIcon size={14} />
-              </button>
-            </li>
-            {off > 0 && (
-              <li>
-                <a href="#kenh-ban">
-                  {off} phân loại cần tắt trên sàn vì không tìm thấy hàng
-                  <CaretRightIcon size={14} />
-                </a>
-              </li>
-            )}
-            {wrong.map(({ c, n }) => (
-              <li key={c}>
-                <a href="#kenh-ban">
-                  {c} đang hiện nhiều hơn số còn bán được ở {n} phân loại
-                  <CaretRightIcon size={14} />
-                </a>
-              </li>
-            ))}
-            <li>
-              <a href="#tong-quan">
-                {danger
-                  ? `Ngày ${date} quỹ chỉ còn ${millions(curve[low])}, dưới mức an toàn ${millions(SAFE)}`
-                  : 'Quỹ đủ dùng trong 30 ngày tới'}
-                <CaretRightIcon size={14} />
-              </a>
-            </li>
-            {late > 0 && (
-              <li>
-                <button onClick={() => onDebt('in')}>
-                  {millions(late)} đang quá hạn thu
-                  <CaretRightIcon size={14} />
-                </button>
-              </li>
-            )}
-          </ul>
-        )}
-      </section>
-      <h1>Chào Sân Nhà Sport</h1>
-      <div className="quick">
-        {/* Trên điện thoại nút này đã nằm ở thanh đầu. */}
-        {!app && (
-          <Button size="lg" onClick={onNewOrder}>
-            <PackageIcon size={14} />
-            Tạo đơn
-          </Button>
-        )}
-        <Button variant="secondary" size="lg" onClick={() => onReceive(restock[0]?.p.id ?? book.products[0].id)}>
-          <DownloadSimpleIcon size={14} />
-          Nhập hàng
-        </Button>
-        <Button variant="secondary" size="lg" onClick={() => onAdd('in')}>
-          <PlusIcon size={14} />
-          Ghi thu
-        </Button>
-        <Button variant="secondary" size="lg" onClick={() => onAdd('out')}>
-          <MinusIcon size={14} />
-          Ghi chi
-        </Button>
-        <DropdownMenu>
-          <DropdownMenuTrigger asChild>
-            <Button variant="ghost" size="lg" className="-mr-1 ml-auto max-[560px]:ml-0">
-              <DotsThreeVerticalIcon />
-              Tuỳ chỉnh
-            </Button>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="end">
-            <DropdownMenuLabel>Hiện trên trang chủ</DropdownMenuLabel>
-            {(Object.keys(CARDS) as CardId[]).map((id) => (
-              <DropdownMenuCheckboxItem
-                key={id}
-                checked={show(id)}
-                onSelect={(e) => e.preventDefault()}
-                onCheckedChange={(on) => setHidden(on ? hidden.filter((x) => x !== id) : [...hidden, id])}
-              >
-                {CARDS[id]}
-              </DropdownMenuCheckboxItem>
-            ))}
-          </DropdownMenuContent>
-        </DropdownMenu>
-      </div>
-      <Figures book={book} low={danger ? { date, left: curve[low] } : null} onHeld={onHeld} onDebt={onDebt} />
+  /** `calm` là dòng báo không có gì phải làm, trên điện thoại không hiện. */
+  const todo: { text: string; href?: string; onPress?: () => void; calm?: boolean }[] = [
+    {
+      text: lacking ? `${lacking} đơn đang chờ bị thiếu hàng trong kho` : 'Mọi đơn đang chờ đều đủ hàng',
+      onPress: () => onOrders(lacking ? 'short' : 'new'),
+      calm: !lacking,
+    },
+    ...(off ? [{ text: `${off} phân loại cần tắt trên sàn vì không tìm thấy hàng`, href: '#kenh-ban' }] : []),
+    ...wrong.map(({ c, n }) => ({
+      text: `${c} đang hiện nhiều hơn số còn bán được ở ${n} phân loại`,
+      href: '#kenh-ban',
+    })),
+    {
+      text: danger
+        ? `Ngày ${date} quỹ chỉ còn ${millions(curve[low])}, dưới mức an toàn ${millions(SAFE)}`
+        : 'Quỹ đủ dùng trong 30 ngày tới',
+      href: '#tong-quan',
+      calm: !danger,
+    },
+    ...(late ? [{ text: `${millions(late)} đang quá hạn thu`, onPress: () => onDebt('in') }] : []),
+  ]
+  const greeting: Phrase = [
+    [4, 'Hôm nay có'],
+    [1, String(waiting.length)],
+    [3, 'đơn'],
+    [4, 'cần'],
+    [2, 'xử\u00a0lý,'],
+    [1, String(restock.length)],
+    [3, 'phân loại'],
+    [4, 'cần'],
+    [2, 'nhập'],
+  ]
+  const summary = waiting.length || restock.length ? <Weighted parts={greeting} /> : 'Hôm nay không có việc tồn đọng'
+  const receive = () => onReceive(restock[0]?.p.id ?? book.products[0].id)
+  const picker = (trigger: ReactNode) => (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>{trigger}</DropdownMenuTrigger>
+      <DropdownMenuContent align="end">
+        <DropdownMenuLabel>Hiện trên trang chủ</DropdownMenuLabel>
+        {(Object.keys(CARDS) as CardId[]).map((id) => (
+          <DropdownMenuCheckboxItem
+            key={id}
+            checked={show(id)}
+            onSelect={(e) => e.preventDefault()}
+            onCheckedChange={(on) => setHidden(on ? hidden.filter((x) => x !== id) : [...hidden, id])}
+          >
+            {CARDS[id]}
+          </DropdownMenuCheckboxItem>
+        ))}
+      </DropdownMenuContent>
+    </DropdownMenu>
+  )
+  const figures = (
+    <Figures book={book} low={danger ? { date, left: curve[low] } : null} onHeld={onHeld} onDebt={onDebt} />
+  )
+  const urgent = todo.filter((t) => !t.calm)
+  const cards = (
+    <>
       <div className="tiles">
         {show('sales') && <SalesCard book={book} />}
         {show('todo') && <TodoCard book={book} onOrders={onOrders} onNew={onNewOrder} />}
@@ -357,6 +300,102 @@ export function HomeView({
         {show('in') && <DebtCard book={book} kind="in" onAdd={onAdd} onDebt={onDebt} onOpen={onOpen} />}
       </div>
       {show('months') && <Months book={book} />}
+    </>
+  )
+
+  if (app)
+    return (
+      <Dash>
+        <div className="home">
+          <ScreenHead title={summary} />
+          <QuickActions
+            items={[
+              { label: 'Nhập hàng', icon: <DownloadSimpleIcon size={22} />, onPress: receive },
+              { label: 'Ghi thu', icon: <PlusIcon size={22} />, onPress: () => onAdd('in') },
+              { label: 'Ghi chi', icon: <MinusIcon size={22} />, onPress: () => onAdd('out') },
+            ]}
+            end={picker(
+              <button type="button">
+                <span>
+                  <SlidersHorizontalIcon size={22} />
+                </span>
+                Tuỳ chỉnh
+              </button>,
+            )}
+          />
+          {urgent.length > 0 && (
+            <ListGroup card title="Cần chú ý">
+              {urgent.map(({ text, href, onPress }) => (
+                <Cell key={text} title={text} href={href} onPress={onPress} chevron />
+              ))}
+            </ListGroup>
+          )}
+          {figures}
+          {cards}
+        </div>
+      </Dash>
+    )
+
+  return (
+    <div className="home">
+      <section className="banner">
+        <button aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>
+          <span>
+            {summary}
+            <InfoIcon size={15} />
+          </span>
+          <span className="more">
+            {expanded ? 'Thu gọn' : 'Xem'}
+            <CaretDownIcon size={14} />
+          </span>
+        </button>
+        {expanded && (
+          <ul>
+            {todo.map(({ text, href, onPress }) => (
+              <li key={text}>
+                {href ? (
+                  <a href={href}>
+                    {text}
+                    <CaretRightIcon size={14} />
+                  </a>
+                ) : (
+                  <button onClick={onPress}>
+                    {text}
+                    <CaretRightIcon size={14} />
+                  </button>
+                )}
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+      <h1>Chào Sân Nhà Sport</h1>
+      <div className="quick">
+        <Button size="lg" onClick={onNewOrder}>
+          <PackageIcon size={14} />
+          Tạo đơn
+        </Button>
+        <Button variant="secondary" size="lg" onClick={receive}>
+          <DownloadSimpleIcon size={14} />
+          Nhập hàng
+        </Button>
+        <Button variant="secondary" size="lg" onClick={() => onAdd('in')}>
+          <PlusIcon size={14} />
+          Ghi thu
+        </Button>
+        <Button variant="secondary" size="lg" onClick={() => onAdd('out')}>
+          <MinusIcon size={14} />
+          Ghi chi
+        </Button>
+        {picker(
+          <Button variant="ghost" size="lg" className="-mr-1 ml-auto max-[560px]:ml-0">
+            <DotsThreeVerticalIcon />
+            Tuỳ chỉnh
+          </Button>,
+        )}
+      </div>
+      {figures}
+      {cards}
     </div>
   )
 }
@@ -366,32 +405,45 @@ const Tile = ({
   onAdd,
   addLabel,
   menu,
+  onMore,
   children,
 }: {
   title: string
   onAdd: () => void
   addLabel: string
   menu: ReactNode
+  /** mở màn đầy đủ; trên điện thoại nút này thay cho nút thêm và menu */ onMore: () => void
   children: ReactNode
-}) => (
-  <section className="tile">
-    <header>
-      <h2>{title}</h2>
-      <Button variant="secondary" size="icon" aria-label={addLabel} onClick={onAdd}>
-        <PlusIcon size={16} />
-      </Button>
-      <DropdownMenu>
-        <DropdownMenuTrigger asChild>
-          <Button variant="ghost" size="icon" aria-label={`Thêm lựa chọn cho ${title}`}>
-            <DotsThreeVerticalIcon size={16} />
-          </Button>
-        </DropdownMenuTrigger>
-        <DropdownMenuContent align="end">{menu}</DropdownMenuContent>
-      </DropdownMenu>
-    </header>
-    {children}
-  </section>
-)
+}) => {
+  const app = useApp()
+  return (
+    <section className="tile">
+      <header>
+        <h2>{title}</h2>
+        {app ? (
+          <button type="button" className="m-text" aria-label={`Xem ${title}`} onClick={onMore}>
+            Xem
+          </button>
+        ) : (
+          <>
+            <Button variant="secondary" size="icon" aria-label={addLabel} onClick={onAdd}>
+              <PlusIcon size={16} />
+            </Button>
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button variant="ghost" size="icon" aria-label={`Thêm lựa chọn cho ${title}`}>
+                  <DotsThreeVerticalIcon size={16} />
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end">{menu}</DropdownMenuContent>
+            </DropdownMenu>
+          </>
+        )}
+      </header>
+      {children}
+    </section>
+  )
+}
 
 type Restock = { p: Product; v: Variant; l: Level; h: Health }
 
@@ -438,6 +490,7 @@ function TodoCard({ book, onOrders, onNew }: { book: Book; onOrders: (t: OrderTa
   return (
     <Tile
       title="Tình trạng đơn"
+      onMore={() => onOrders('all')}
       addLabel="Tạo đơn"
       onAdd={onNew}
       menu={<DropdownMenuItem onSelect={() => onOrders('all')}>Mở mọi đơn hàng</DropdownMenuItem>}
@@ -478,7 +531,7 @@ function CompareCard({ book }: { book: Book }) {
         <Button asChild variant="link" className="px-0 text-sm font-medium has-[>svg]:px-0">
           <a href="#kenh-ban">
             Xem
-            <CaretRightIcon size={14} />
+            <CaretRightIcon size={14} className="max-[860px]:hidden" />
           </a>
         </Button>
       </header>
@@ -531,6 +584,7 @@ function StoreCard({
   return (
     <Tile
       title="Cửa hàng hôm nay"
+      onMore={() => (location.hash = 'cua-hang')}
       addLabel="Bán tại quầy"
       onAdd={onSell}
       menu={
@@ -581,7 +635,7 @@ function StoreCard({
                   {v.name}, cửa hàng hết, kho còn {all[v.id].on}
                 </small>
               </span>
-              <b>Chuyển ra</b>
+              <b className="max-[860px]:text-brand">Chuyển ra</b>
             </button>
           </li>
         ))}
@@ -604,6 +658,7 @@ function StockCard({
   return (
     <Tile
       title="Cần nhập thêm"
+      onMore={() => (location.hash = 'san-pham')}
       addLabel="Nhập hàng"
       onAdd={() => rows[0] && onReceive(rows[0].p.id)}
       menu={
@@ -884,6 +939,7 @@ function ChannelCard({
   return (
     <Tile
       title="Tiền chưa về túi"
+      onMore={() => onDebt('in')}
       addLabel="Thêm khoản thu"
       onAdd={onAdd}
       menu={<DropdownMenuItem onSelect={() => onDebt('in')}>Mở danh sách phải thu</DropdownMenuItem>}
@@ -938,6 +994,7 @@ function DebtCard({
   return (
     <Tile
       title={kind === 'in' ? 'Phải thu' : 'Phải trả'}
+      onMore={() => onDebt(kind)}
       addLabel={kind === 'in' ? 'Thêm khoản thu' : 'Thêm khoản chi'}
       onAdd={() => onAdd(kind)}
       menu={
@@ -963,7 +1020,11 @@ function DebtCard({
             <p>Không có khoản nào</p>
           )}
         </div>
-        <Button variant="link" className="px-0 text-sm font-medium has-[>svg]:px-0" onClick={() => onDebt(kind)}>
+        <Button
+          variant="link"
+          className="px-0 max-[860px]:hidden text-sm font-medium has-[>svg]:px-0"
+          onClick={() => onDebt(kind)}
+        >
           Xem
           <CaretRightIcon size={14} />
         </Button>

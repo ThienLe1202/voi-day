@@ -11,7 +11,7 @@ import { ArrowsLeftRightIcon, CashRegisterIcon, UserSwitchIcon } from '@phosphor
 import { Actions, MoneyField, Thumb } from './Products'
 import { useChanged, useLeave } from './Leave'
 import { depot, measure } from './channels'
-import { useApp } from '@/components/mobile'
+import { Cell, Dash, ListGroup, useApp } from '@/components/mobile'
 import { type Book, dayLabel, dong, millions, offsetOf, shortDate } from './data'
 import { levels, sumLevels, toBring } from './shop'
 import { STAFF, type Shift, openShift, shiftName, shiftStats } from './store'
@@ -31,6 +31,7 @@ type Props = {
 export function StoreView({ book, openId, onOpen, onSell, onStaff, onTask }: Props) {
   const app = useApp()
   const [shown, setShown] = useState(6)
+  const [allStock, setAllStock] = useState(false)
   const all = levels(book),
     shift = openShift(book),
     stats = shift && shiftStats(book, shift),
@@ -49,7 +50,7 @@ export function StoreView({ book, openId, onOpen, onSell, onStaff, onTask }: Pro
     if (o.channel === 'Cửa hàng' && o.status === 'done' && -offsetOf(o.date) < 14)
       for (const l of o.lines) sold.set(l.variant, (sold.get(l.variant) ?? 0) + l.qty)
   const past = book.shifts.filter((s) => s.to)
-  return (
+  const head = (
     <>
       <PageHead
         title={
@@ -76,60 +77,168 @@ export function StoreView({ book, openId, onOpen, onSell, onStaff, onTask }: Pro
           ['Hàng tại cửa hàng', `${Object.values(all).reduce((s, l) => s + l.shop, 0)} món`],
         ]}
       />
+    </>
+  )
+  const shiftSums = shift && stats && (
+    <dl className="result">
+      <dt>Tiền lẻ đầu ca</dt>
+      <dd className="money">{dong(shift.float)}</dd>
+      <dt>
+        Khách trả tiền mặt<small>{stats.cashCount} đơn</small>
+      </dt>
+      <dd className="money">+{dong(stats.cash)}</dd>
+      {!!stats.stay && (
+        <>
+          <dt>
+            Tiền mặt của đơn đã hoàn<small>Hoàn cho khách bằng chuyển khoản</small>
+          </dt>
+          <dd className="money">+{dong(stats.stay)}</dd>
+        </>
+      )}
+      {!!stats.swap && (
+        <>
+          <dt>
+            Phần chênh khi đổi hàng<small>Tính vào tiền mặt</small>
+          </dt>
+          <dd className="money">
+            {stats.swap > 0 ? '+' : '−'}
+            {dong(Math.abs(stats.swap))}
+          </dd>
+        </>
+      )}
+      {stats.refund > 0 && (
+        <>
+          <dt>Trả lại khách hoàn hàng</dt>
+          <dd className="money">−{dong(stats.refund)}</dd>
+        </>
+      )}
+      <dt className="total">Két phải có</dt>
+      <dd className="total money">{dong(stats.expected)}</dd>
+      <dt>
+        Khách chuyển khoản<small>Vào thẳng tài khoản, không qua két</small>
+      </dt>
+      <dd className="money">{dong(stats.bank)}</dd>
+      {!!stats.swap && (
+        <>
+          <dt>
+            Phần chênh khi đổi hàng<small>Tính vào chuyển khoản</small>
+          </dt>
+          <dd className="money">
+            {stats.swap < 0 ? '+' : '−'}
+            {dong(Math.abs(stats.swap))}
+          </dd>
+        </>
+      )}
+    </dl>
+  )
+  if (app)
+    return (
+      <Dash>
+        {head}
+        <section className="tile">
+          <h2>{shift ? 'Ca đang mở' : 'Ca bán'}</h2>
+          {shiftSums || <p>Ca trước để lại {dong(last?.kept ?? 0)} tiền lẻ trong két.</p>}
+          {shift ? (
+            <Button variant="secondary" size="lg" className="mt-4 h-12 w-full" onClick={onStaff}>
+              <UserSwitchIcon size={18} />
+              Xem ca của {shift.staff}
+            </Button>
+          ) : (
+            <Button size="lg" className="mt-4 h-12 w-full" onClick={() => onTask({ kind: 'open' })}>
+              Mở ca
+            </Button>
+          )}
+        </section>
+        {gone.length > 0 && (
+          <ListGroup card title="Cần mang ra cửa hàng">
+            {gone.slice(0, 5).map(({ p, v, left }) => (
+              <Cell
+                key={v.id}
+                media={<Thumb p={p} color={v.name} />}
+                title={p.name}
+                note={
+                  <span>
+                    {v.name}, kho còn {left}
+                  </span>
+                }
+                chevron
+                onPress={() => onTask({ kind: 'move', product: p.id, variant: v.id })}
+              />
+            ))}
+          </ListGroup>
+        )}
+        <ListGroup card title="Doanh thu theo ca">
+          {past.slice(0, shown).map((s) => {
+            const t = shiftStats(book, s),
+              diff = (s.counted ?? 0) - t.expected
+            return (
+              <Cell
+                key={s.id}
+                id={`ca-${s.id}`}
+                title={s.name}
+                value={dong(t.revenue)}
+                note={
+                  <span>
+                    {dayLabel(s.date)}, {s.staff}
+                  </span>
+                }
+                noteEnd={
+                  diff ? (
+                    <Badge variant={diff < 0 ? 'danger' : 'warning'}>
+                      {diff < 0 ? 'Thiếu' : 'Dư'} {dong(Math.abs(diff))}
+                    </Badge>
+                  ) : (
+                    <Badge variant="success">Khớp két</Badge>
+                  )
+                }
+                foot={(diff !== 0 || s.note) && <span>{s.note || 'Chưa ghi lý do'}</span>}
+              />
+            )
+          })}
+          {past.length > shown && (
+            <li>
+              <button type="button" className="m-more" onClick={() => setShown(shown + 14)}>
+                Xem ca cũ hơn
+              </button>
+            </li>
+          )}
+        </ListGroup>
+        <ListGroup card title="Tồn tại cửa hàng">
+          {book.products.slice(0, allStock ? undefined : 6).map((p) => {
+            const t = sumLevels(p, all)
+            return (
+              <Cell
+                key={p.id}
+                media={<Thumb p={p} />}
+                title={p.name}
+                note={<span>Trong kho {t.on - t.shop}</span>}
+                noteEnd={
+                  <span className="m-stock">
+                    <b>{t.shop}</b> tại quầy
+                  </span>
+                }
+                onPress={() => onOpen(p.id)}
+              />
+            )
+          })}
+          {!allStock && book.products.length > 6 && (
+            <li>
+              <button type="button" className="m-more" onClick={() => setAllStock(true)}>
+                Xem đủ {book.products.length} sản phẩm
+              </button>
+            </li>
+          )}
+        </ListGroup>
+      </Dash>
+    )
+  return (
+    <>
+      {head}
       <div className="pair mb-10">
         <section>
           <h2 className="text-heading">{shift ? 'Ca đang mở' : 'Ca bán'}</h2>
           {shift && stats ? (
-            <dl className="result">
-              <dt>Tiền lẻ đầu ca</dt>
-              <dd className="money">{dong(shift.float)}</dd>
-              <dt>
-                Khách trả tiền mặt<small>{stats.cashCount} đơn</small>
-              </dt>
-              <dd className="money">+{dong(stats.cash)}</dd>
-              {!!stats.stay && (
-                <>
-                  <dt>
-                    Tiền mặt của đơn đã hoàn<small>Hoàn cho khách bằng chuyển khoản</small>
-                  </dt>
-                  <dd className="money">+{dong(stats.stay)}</dd>
-                </>
-              )}
-              {!!stats.swap && (
-                <>
-                  <dt>
-                    Phần chênh khi đổi hàng<small>Tính vào tiền mặt</small>
-                  </dt>
-                  <dd className="money">
-                    {stats.swap > 0 ? '+' : '−'}
-                    {dong(Math.abs(stats.swap))}
-                  </dd>
-                </>
-              )}
-              {stats.refund > 0 && (
-                <>
-                  <dt>Trả lại khách hoàn hàng</dt>
-                  <dd className="money">−{dong(stats.refund)}</dd>
-                </>
-              )}
-              <dt className="total">Két phải có</dt>
-              <dd className="total money">{dong(stats.expected)}</dd>
-              <dt>
-                Khách chuyển khoản<small>Vào thẳng tài khoản, không qua két</small>
-              </dt>
-              <dd className="money">{dong(stats.bank)}</dd>
-              {!!stats.swap && (
-                <>
-                  <dt>
-                    Phần chênh khi đổi hàng<small>Tính vào chuyển khoản</small>
-                  </dt>
-                  <dd className="money">
-                    {stats.swap < 0 ? '+' : '−'}
-                    {dong(Math.abs(stats.swap))}
-                  </dd>
-                </>
-              )}
-            </dl>
+            shiftSums
           ) : (
             <p className="mt-3 text-meta text-muted-foreground">
               Ca trước để lại {dong(last?.kept ?? 0)} tiền lẻ trong két.
@@ -138,13 +247,10 @@ export function StoreView({ book, openId, onOpen, onSell, onStaff, onTask }: Pro
           <div className="mt-4 flex flex-wrap gap-2">
             {shift ? (
               <>
-                {/* Trên điện thoại nút này đã nằm ở thanh đầu. */}
-                {!app && (
-                  <Button size="lg" onClick={onSell}>
-                    <CashRegisterIcon size={16} />
-                    Bán tại quầy
-                  </Button>
-                )}
+                <Button size="lg" onClick={onSell}>
+                  <CashRegisterIcon size={16} />
+                  Bán tại quầy
+                </Button>
                 <Button variant="secondary" size="lg" onClick={onStaff}>
                   <UserSwitchIcon size={16} />
                   Xem ca của {shift.staff}

@@ -1,6 +1,7 @@
 import { type ReactNode, useRef, useState } from 'react'
 import { cn } from '@/lib/utils'
 import { Button } from '@/components/ui/button'
+import { Cell as ListCell, Chips, ListGroup, Sheet, useApp } from '@/components/mobile'
 import { Segmented, SegmentedItem } from '@/components/ui/segmented'
 import { ArrowsClockwiseIcon, CaretDownIcon, CheckCircleIcon } from '@phosphor-icons/react'
 import { ChannelIcon } from './Channels'
@@ -110,6 +111,7 @@ export function StockList({ book, gaps, onOpen, onSync }: Props) {
   const [show, setShow] = useState('todo'),
     [opened, setOpened] = useState<string | null>(null),
     heading = useRef<HTMLHeadingElement>(null)
+  const app = useApp()
   const all = levels(book),
     entries = entriesOf(book, gaps, all),
     todo = entries.filter((e) => e.issues.length),
@@ -120,6 +122,106 @@ export function StockList({ book, gaps, onOpen, onSync }: Props) {
     onSync(p)
     heading.current?.focus({ preventScroll: true })
   }
+  const done = (
+    <div className="stockdone">
+      <CheckCircleIcon size={24} weight="fill" />
+      <p>Mọi kênh đang hiện đúng số tồn</p>
+      <Button variant="ghost" size="sm" onClick={() => setShow('all')}>
+        Xem tất cả sản phẩm
+      </Button>
+    </div>
+  )
+  const picked = entries.find((e) => e.p.id === opened)
+  if (app)
+    return (
+      <section className="tile" aria-labelledby="stock-title">
+        <header>
+          <h2 id="stock-title" ref={heading} tabIndex={-1} className="outline-none">
+            Tồn trên các kênh
+          </h2>
+          {drifted > 1 && (
+            <button type="button" className="m-text" onClick={() => sync()}>
+              Đồng bộ cả {drifted}
+            </button>
+          )}
+        </header>
+        <div className="my-3">
+          <Chips
+            label="Lọc sản phẩm"
+            items={[
+              { id: 'todo', label: 'Cần xử lý', count: todo.length },
+              { id: 'all', label: 'Tất cả', count: entries.length },
+            ]}
+            value={show}
+            onChange={setShow}
+          />
+        </div>
+        {rows.length ? (
+          <ListGroup>
+            {rows.map(({ p, free, issues }) => (
+              <ListCell
+                key={p.id}
+                media={<Thumb p={p} />}
+                title={p.name}
+                note={
+                  issues.length ? (
+                    <span className={issues[0].tone === 'danger' ? 'text-danger' : 'text-warning'}>
+                      {issues[0].text}
+                      {issues.length > 1 && ` và ${issues.length - 1} lỗi khác`}
+                    </span>
+                  ) : (
+                    <span>Các kênh đều ổn</span>
+                  )
+                }
+                foot={`Còn bán được ${free}`}
+                chevron
+                onPress={() => setOpened(p.id)}
+              />
+            ))}
+          </ListGroup>
+        ) : (
+          done
+        )}
+        {picked && (
+          <Sheet title={picked.p.name} onClose={() => setOpened(null)}>
+            {picked.issues.map((x) => (
+              <div key={x.key} className="mb-3">
+                <p className={cn('font-medium', x.tone === 'danger' ? 'text-danger' : 'text-warning')}>{x.text}</p>
+                {x.details.map((d) => (
+                  <p key={d} className="text-meta text-muted-foreground">
+                    {d}
+                  </p>
+                ))}
+              </div>
+            ))}
+            <div className="stock">
+              <ChannelNumbers entry={picked} book={book} all={all} gaps={gaps} />
+            </div>
+            <div data-actions="" className="flex gap-3">
+              <Button
+                variant="secondary"
+                onClick={() => {
+                  setOpened(null)
+                  onOpen(picked.p.id)
+                }}
+              >
+                Xem sản phẩm
+              </Button>
+              {picked.drift.length > 0 && (
+                <Button
+                  onClick={() => {
+                    setOpened(null)
+                    sync(picked.p)
+                  }}
+                >
+                  Đồng bộ
+                </Button>
+              )}
+            </div>
+          </Sheet>
+        )}
+      </section>
+    )
   return (
     <section className="mt-10" aria-labelledby="stock-title">
       <h2 id="stock-title" ref={heading} tabIndex={-1} className="text-heading outline-none">
@@ -161,20 +263,49 @@ export function StockList({ book, gaps, onOpen, onSync }: Props) {
           ))}
         </ul>
       ) : (
-        <div className="stockdone">
-          <CheckCircleIcon size={24} weight="fill" />
-          <p>Mọi kênh đang hiện đúng số tồn</p>
-          <Button variant="ghost" size="sm" onClick={() => setShow('all')}>
-            Xem tất cả sản phẩm
-          </Button>
-        </div>
+        done
       )}
     </section>
   )
 }
 
+/** Số đang hiện ở từng kênh của một sản phẩm. */
+const ChannelNumbers = ({
+  entry: { p, free },
+  book,
+  all,
+  gaps,
+}: {
+  entry: Entry
+  book: Book
+  all: Levels
+  gaps: Record<Online, Gap[]>
+}) => (
+  <dl>
+    <Cell c="Cửa hàng" n={onSale(book, 'Cửa hàng', p, all)}>
+      Đang bày
+    </Cell>
+    {ONLINE.map((c) => {
+      const n = onSale(book, c, p, all),
+        own = issuesOf(p, c, gaps[c], all),
+        kept = free - (n ?? 0)
+      return (
+        <Cell key={c} c={c} n={n} tone={own[0]?.tone}>
+          {n === null
+            ? 'Chưa bán'
+            : own.length
+              ? own.map((x) => `${capital(x.text.replace(`${c} hiện `, ''))} ở ${x.where}`).join('. ')
+              : kept > 0
+                ? `Ổn, giữ lại ${kept}`
+                : 'Ổn'}
+        </Cell>
+      )
+    })}
+  </dl>
+)
+
 function StockRow({
-  entry: { p, free, issues, drift },
+  entry,
   book,
   all,
   gaps,
@@ -192,6 +323,7 @@ function StockRow({
   onOpen: () => void
   onSync: () => void
 }) {
+  const { p, free, issues, drift } = entry
   const absent = ONLINE.filter((c) => onSale(book, c, p, all) === null),
     detail = `stock-${p.id}`
   return (
@@ -245,27 +377,7 @@ function StockRow({
       </div>
       {open && (
         <div id={detail} className="each">
-          <dl>
-            <Cell c="Cửa hàng" n={onSale(book, 'Cửa hàng', p, all)}>
-              Đang bày
-            </Cell>
-            {ONLINE.map((c) => {
-              const n = onSale(book, c, p, all),
-                own = issuesOf(p, c, gaps[c], all),
-                kept = free - (n ?? 0)
-              return (
-                <Cell key={c} c={c} n={n} tone={own[0]?.tone}>
-                  {n === null
-                    ? 'Chưa bán'
-                    : own.length
-                      ? own.map((x) => `${capital(x.text.replace(`${c} hiện `, ''))} ở ${x.where}`).join('. ')
-                      : kept > 0
-                        ? `Ổn, giữ lại ${kept}`
-                        : 'Ổn'}
-                </Cell>
-              )
-            })}
-          </dl>
+          <ChannelNumbers entry={entry} book={book} all={all} gaps={gaps} />
           <Button variant="link" size="sm" className="px-0" onClick={onOpen}>
             Xem sản phẩm và từng phân loại
           </Button>

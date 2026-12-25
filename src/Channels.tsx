@@ -38,6 +38,7 @@ import {
 } from './channels'
 import { type Book, dong, millions, offsetOf } from './data'
 import { CHANNELS, type Channel, type Product, findVariant, isSale, levels } from './shop'
+import { Cell, Chips, Dash, ListFilter, ListGroup, useApp } from '@/components/mobile'
 import { Name, PageHead, Row } from './views'
 
 const CHANNEL_ICONS = {
@@ -83,6 +84,7 @@ type Props = {
 }
 
 export function ChannelsView({ lost, book, tab, setTab, openId, onOpen, onEdit, onSync, onSyncStock }: Props) {
+  const app = useApp()
   const all = levels(book),
     gaps = Object.fromEntries(ONLINE.map((c) => [c, gapsOf(book, c, all)])) as Record<Online, Gap[]>
   const wrong = ONLINE.filter((c) => gaps[c].length),
@@ -90,7 +92,7 @@ export function ChannelsView({ lost, book, tab, setTab, openId, onOpen, onEdit, 
   const live = book.listings.filter((l) => l.state === 'live').length,
     loose = book.market.filter((m) => !m.productId).length
   return (
-    <>
+    <Dash on={tab === 'all'}>
       <PageHead
         title={
           wrong.length
@@ -113,10 +115,12 @@ export function ChannelsView({ lost, book, tab, setTab, openId, onOpen, onEdit, 
         <TabsList variant="line" className="scrolltabs mb-4">
           <TabsTrigger value="all">Tổng quan</TabsTrigger>
           <TabsTrigger value="web">
-            Web của shop<span className="count">{live}</span>
+            {app ? 'Web' : 'Web của shop'}
+            <span className="count">{live}</span>
           </TabsTrigger>
           <TabsTrigger value="market">
-            Shopee, TikTok Shop<span className="count">{book.market.length}</span>
+            {app ? 'Sàn' : 'Shopee, TikTok Shop'}
+            <span className="count">{book.market.length}</span>
           </TabsTrigger>
         </TabsList>
         <TabsContent value={tab} className="min-w-0">
@@ -127,7 +131,7 @@ export function ChannelsView({ lost, book, tab, setTab, openId, onOpen, onEdit, 
           {tab === 'market' && <MarketList book={book} openId={openId} onOpen={onOpen} loose={loose} />}
         </TabsContent>
       </Tabs>
-    </>
+    </Dash>
   )
 }
 
@@ -144,6 +148,7 @@ function Overview({
   onSync: (c: Online) => void
   onSyncStock: (p?: Product) => void
 }) {
+  const app = useApp()
   const [period, setPeriod] = useState('14')
   const n = Number(period),
     all = levels(book),
@@ -151,6 +156,57 @@ function Overview({
     total = measure(book, orders).revenue
   const series = CHANNELS.map((c) => salesByDay(book, n, c)),
     top = Math.max(...series.flat().map((d) => d.total))
+  const stock = <StockList book={book} gaps={gaps} onOpen={onOpen} onSync={onSyncStock} />
+  if (app)
+    return (
+      <>
+        {stock}
+        <section className="tile">
+          <header>
+            <h2>So sánh các kênh</h2>
+          </header>
+          <div className="my-3">
+            <Chips
+              label="Khoảng thời gian"
+              items={['7', '14', '30'].map((d) => ({ id: d, label: `${d} ngày` }))}
+              value={period}
+              onChange={setPeriod}
+            />
+          </div>
+          <ListGroup>
+            {CHANNELS.map((c) => {
+              const m = measure(
+                  book,
+                  orders.filter((o) => o.channel === c),
+                ),
+                online = c !== 'Cửa hàng' ? c : null
+              return (
+                <Cell
+                  key={c}
+                  media={
+                    <span className="thumb">
+                      <ChannelIcon c={c} size={20} />
+                    </span>
+                  }
+                  title={c}
+                  value={dong(m.revenue)}
+                  note={
+                    <span>
+                      {m.count} đơn, lãi {millions(m.profit)}
+                    </span>
+                  }
+                  noteEnd={<span className="m-cell-note">{percent(total ? m.revenue / total : 0)}</span>}
+                  foot={online ? `Đồng bộ ${agoText(book.sync[online].at)}` : 'Bán tại quầy'}
+                  badges={online && <SyncBadge sync={book.sync[online]} gaps={gaps[online]} />}
+                  href={online ? undefined : '#cua-hang'}
+                  onPress={online ? () => onOpen(online) : undefined}
+                />
+              )
+            })}
+          </ListGroup>
+        </section>
+      </>
+    )
   return (
     <>
       <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
@@ -233,17 +289,59 @@ function Overview({
           )
         })}
       </div>
-      <StockList book={book} gaps={gaps} onOpen={onOpen} onSync={onSyncStock} />
+      {stock}
     </>
   )
 }
 
 function WebList({ book, onEdit }: { book: Book; onEdit: (product: string) => void }) {
+  const app = useApp()
   const [state, setState] = useState('all')
   const all = levels(book),
     rows = book.products
       .map((p) => ({ p, l: book.listings.find((x) => x.id === p.id) }))
       .filter(({ l }) => state === 'all' || (l?.state ?? 'none') === state)
+  if (app)
+    return (
+      <>
+        <ListFilter
+          main={{
+            label: 'Trạng thái',
+            items: [
+              { id: 'all', label: 'Tất cả' },
+              ...Object.entries(STATE).map(([id, [label]]) => ({ id, label })),
+              { id: 'none', label: 'Chưa đăng' },
+            ].map((x) => ({
+              ...x,
+              count: book.products.filter(
+                (p) => x.id === 'all' || (book.listings.find((l) => l.id === p.id)?.state ?? 'none') === x.id,
+              ).length,
+            })),
+            value: state,
+            onChange: setState,
+          }}
+        />
+        <ListGroup title="Chọn sản phẩm để soạn trang bán">
+          {rows.map(({ p, l }) => (
+            <Cell
+              key={p.id}
+              media={<Photo src={l?.photos[0]} p={p} className="thumb" />}
+              title={l?.title ?? p.name}
+              value={l && dong(l.price)}
+              note={<span>{p.brand}</span>}
+              foot={
+                l?.state === 'live'
+                  ? `Còn ${onSale(book, 'Web riêng', p, all) ?? 0} trên web`
+                  : `${p.variants.length} phân loại`
+              }
+              badges={<ListingBadge state={l?.state} />}
+              onPress={() => onEdit(p.id)}
+            />
+          ))}
+        </ListGroup>
+        {!rows.length && <p className="m-empty">Không có sản phẩm nào ở trạng thái này.</p>}
+      </>
+    )
   return (
     <>
       <div className="filters">
@@ -337,11 +435,60 @@ function MarketList({
   onOpen: (id: string) => void
   loose: number
 }) {
+  const app = useApp()
   const [channel, setChannel] = useState('all')
   const all = levels(book),
     rows = book.market
       .filter((m) => channel === 'all' || m.channel === channel)
       .sort((a, b) => Number(!!a.productId) - Number(!!b.productId))
+  if (app)
+    return (
+      <>
+        <ListFilter
+          main={{
+            label: 'Sàn',
+            items: [
+              { id: 'all', label: 'Tất cả' },
+              ...MARKETS.map((c) => ({ id: c as string, label: c as string })),
+            ].map((x) => ({ ...x, count: book.market.filter((m) => x.id === 'all' || m.channel === x.id).length })),
+            value: channel,
+            onChange: setChannel,
+          }}
+        />
+        <ListGroup title={loose ? `Còn ${loose} tin chưa nối với kho` : 'Mọi tin đã nối với kho'}>
+          {rows.map((m) => {
+            const p = book.products.find((x) => x.id === m.productId),
+              [label, tone] = MARKET_STATE[m.state],
+              left = p && onSale(book, m.channel, p, all)
+            return (
+              <Cell
+                key={m.id}
+                title={m.title}
+                value={dong(m.price)}
+                note={
+                  <span>
+                    {p ? `Nối với ${p.sku}${left == null ? '' : `, còn ${left} trên sàn`}` : 'Chưa nối với kho'}
+                  </span>
+                }
+                foot={
+                  <>
+                    <ChannelIcon c={m.channel} size={14} />
+                    {m.channel}
+                  </>
+                }
+                badges={p ? <Badge variant={tone}>{label}</Badge> : <Badge variant="danger">Chưa nối</Badge>}
+                onPress={() => onOpen(m.id)}
+              />
+            )
+          })}
+        </ListGroup>
+        <div className="mt-4 grid gap-2">
+          {MARKETS.filter((c) => channel === 'all' || c === channel).map((c) => (
+            <Seller key={c} c={c} size="lg" />
+          ))}
+        </div>
+      </>
+    )
   return (
     <>
       <p className="mb-4 max-w-[68ch] text-meta text-muted-foreground">

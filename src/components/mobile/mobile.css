@@ -511,39 +511,38 @@ html[data-app] .topbar .add {
   }
 }
 
-/* Tab bên trong một trang hiện thành hàng thẻ giống bộ lọc, để không có hai tầng tab gạch chân. */
+/* Tab bên trong một trang là thanh chia ô, khác tab trang gạch chân ở trên và thẻ lọc ở dưới. */
 html[data-app] main [data-slot='tabs-list'][data-variant='line'] {
-  gap: 8px;
-  width: calc(100% + 32px);
-  height: auto;
-  margin: 0 -16px 8px;
-  padding: 8px 16px;
+  display: flex;
+  gap: 2px;
+  width: 100%;
+  height: 40px;
+  margin: 0 0 12px;
+  padding: 3px;
+  box-sizing: border-box;
   border: 0;
-  overflow-x: auto;
-  scrollbar-width: none;
+  border-radius: 10px;
+  background: var(--muted);
 }
 html[data-app] main [data-variant='line'] > [data-slot='tabs-trigger'] {
-  flex: none;
-  height: 36px;
-  padding: 0 14px;
-  border-radius: 18px;
-  background: var(--muted);
-  color: var(--foreground);
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  padding: 0 6px;
+  border-radius: 8px;
+  color: var(--muted-foreground);
   font-weight: 500;
 }
 html[data-app] main [data-variant='line'] > [data-slot='tabs-trigger'][data-state='active'] {
-  background: var(--chip-on);
-  color: var(--chip-on-text);
+  background: var(--selected);
+  color: var(--foreground);
   font-weight: 600;
+  box-shadow: 0 1px 3px var(--shadow-strong);
 }
 html[data-app] main [data-variant='line'] > [data-slot='tabs-trigger']::after {
   inset: -4px 0;
   height: auto;
   background: none;
-}
-html[data-app] main [data-variant='line'] > [data-slot='tabs-trigger'] .count {
-  color: inherit;
-  opacity: 0.68;
 }
 
 /* Đầu màn danh sách */
@@ -1251,4 +1250,309 @@ html[data-app] .stats:has(> :nth-child(3):last-child) {
   border-radius: 8px;
   line-height: 16px;
   box-shadow: 0 0 0 2px var(--background);
+}
+
+/* Màn tổng hợp: thẻ trắng trên nền xám, thẻ không cần viền. */
+html[data-app] main:has(> .m-dash) {
+  background: var(--grouped);
+}
+html[data-app] body:has(.m-dash) {
+  background: var(--grouped);
+}
+html[data-app] main:has(> .m-dash) > .topbar:not(:has(+ .m-pagetabs)) {
+  border-bottom: 1px solid var(--border-subtle);
+}
+.m-pagetabs {
+  background: var(--background);
+}
+.m-dash {
+  --pad: 16px;
+  --gap-card: 12px;
+}
+.m-dash,
+.m-dash > .home {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.m-dash > *,
+.m-dash > .home > * {
+  flex: none;
+  margin: 0 !important;
+}
+.m-dash .m-head p {
+  margin: 0;
+}
+.m-dash :is(.tile, .figures > *) {
+  border: 0;
+  border-radius: 14px;
+}
+.m-dash .tile > header {
+  min-height: 28px;
+}
+.m-dash .tile > header .m-text {
+  margin: -8px -10px -8px 0;
+}
+.m-dash :is(.tile h2, .m-card h2, .pair h2) {
+  color: var(--foreground);
+  font-size: 16px;
+  line-height: 24px;
+  font-weight: 600;
+  letter-spacing: normal;
+}
+.m-dash .figures {
+  margin: 0;
+}
+.m-dash .figures b {
+  margin: 2px 0;
+  font-size: 22px;
+  line-height: 28px;
+}
+.m-dash .figures b small {
+  font-size: 14px;
+}
+.m-dash .fund {
+  min-height: 0;
+}
+.m-dash .stats {
+  margin: 0;
+  padding: 16px;
+  border-radius: 14px;
+  background: var(--card);
+}
+.m-dash .result {
+  margin-top: 8px;
+  font-size: 15px;
+}
+.m-dash .result > :nth-last-child(-n + 2) {
+  padding-bottom: 0;
+  border-bottom: 0;
+}
+.m-dash .m-card > ul > li:last-child:has(.m-more) .m-more {
+  border-top: 1px solid var(--border-subtle);
+}
+/* Danh sách trong thẻ của Trang chủ có đường kẻ và vùng bấm như mọi dòng khác. */
+.m-dash .channels {
+  gap: 0;
+}
+.m-dash .channels button {
+  min-height: 56px;
+  border-radius: 0;
+  font-size: 15px;
+}
+.m-dash .channels button:hover {
+  background: transparent;
+}
+.m-dash .channels button:active {
+  background: var(--muted);
+}
+.m-dash .channels li + li button {
+  box-shadow: inset 0 1px var(--border-subtle);
+}
+.m-dash .channels .thumb {
+  width: 44px;
+  height: 44px;
+  border-radius: 10px;
+}
+.m-dash .tile .rest {
+  padding-top: 16px;
+}
+/* Dòng danh sách nằm trong thẻ có sẵn tiêu đề */
+.m-dash .tile > .m-group,
+.m-dash .pair .m-group {
+  margin: 4px 0 -16px;
+}
+.m-dash .copies {
+  --copies: none;
+  padding: 16px;
+  border: 0;
+  border-radius: 14px;
+}
+.m-dash .pair {
+  gap: 12px;
+}
+.m-dash .pair > section {
+  padding: 16px;
+  border-radius: 14px;
+  background: var(--card);
+}
+.m-dash .pair .m-group {
+  overflow: hidden;
+}
+.m-dash .pair .m-group {
+  margin-inline: -16px;
+  padding-inline: 16px;
+}
+.m-dash .kinds .tile footer {
+  padding-top: 12px;
+}
+.m-dash [data-slot='tabs-content'] {
+  display: grid;
+  gap: 12px;
+}
+.m-dash [data-slot='tabs-content'] > * {
+  margin: 0;
+}
+/* Số tiền đủ từng đồng, trừ máy hẹp dưới 360px. */
+@media (min-width: 360px) {
+  .m-dash .figures .full {
+    display: inline;
+  }
+  .m-dash .figures .brief {
+    display: none;
+  }
+  .m-dash .figures b {
+    font-size: 19px;
+  }
+}
+.m-dash .reporthead {
+  display: grid;
+  gap: 12px;
+}
+
+.m-dash .my-3 {
+  margin-block: 8px 0;
+}
+html[data-app] .agekeys {
+  margin-inline: -10px;
+  gap: 4px 8px;
+  margin-bottom: 0;
+}
+html[data-app] main [data-slot='tabs'] {
+  gap: 0;
+}
+.m-dash .reporthead .m-chips button[aria-checked='false'] {
+  background: var(--card);
+}
+html[data-app] main [data-slot='tabs-content'] > .m-group:first-child > ul > li:first-child .m-cell {
+  padding-top: 8px;
+}
+.m-quick {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+}
+.m-quick button {
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+  padding: 4px 0;
+  border-radius: 12px;
+  font-size: 13px;
+  line-height: 18px;
+  font-weight: 500;
+}
+.m-quick button > span {
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  background: var(--card);
+  color: var(--brand);
+}
+.m-quick button:active > span {
+  background: var(--muted-hover);
+}
+.m-quick button:focus-visible {
+  outline: 2px solid var(--ring);
+}
+.m-dash .stockdone {
+  padding: 24px 0 8px;
+  background: none;
+}
+
+.m-search {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 44px;
+  margin: 12px 0 4px;
+  padding: 0 12px;
+  border-radius: 12px;
+  background: var(--muted);
+  color: var(--muted-foreground);
+}
+.m-search input {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  border: 0;
+  outline: 0;
+  background: none;
+  color: var(--foreground);
+  font-size: 16px;
+}
+.m-search:focus-within {
+  outline: 2px solid var(--ring);
+}
+/* Giỏ hàng nằm ngay trên thanh tab. */
+html[data-app] .cartbar {
+  bottom: calc(var(--m-tabbar) + var(--m-safe) + 12px);
+  border-radius: 14px;
+}
+.m-page .swap {
+  display: grid;
+  gap: 12px;
+}
+a.m-text {
+  display: inline-flex;
+  align-items: center;
+}
+.m-head-line:has(> .m-text) {
+  align-items: center;
+}
+.m-head-line > .m-text {
+  margin: -8px -10px -8px 0;
+}
+/* Nút chữ trên thanh đầu trang con đủ chỗ cho chữ. */
+.m-appbar-end > [data-slot='button']:not(:has(> svg:only-child)) {
+  width: auto;
+  padding: 0 8px;
+  font-size: 15px;
+}
+html[data-app] .m-stack {
+  display: grid;
+}
+html[data-app] .m-stack > [data-slot='button'] {
+  height: 48px;
+  border-radius: 12px;
+  font-size: 16px;
+}
+.m-page .cartlines [data-size='icon-sm'] {
+  width: 40px;
+  height: 40px;
+}
+/* Màn bán hàng dùng ô tìm và thẻ lọc giống các danh sách khác. */
+html[data-app] .sell [data-slot='input-group'] {
+  height: 44px;
+  border-color: transparent;
+  border-radius: 12px;
+  background: var(--muted);
+}
+html[data-app] .sell .filters {
+  margin: 0 0 12px;
+}
+html[data-app] .catrow .opt {
+  background: var(--muted);
+}
+html[data-app] .catrow .opt[data-state='on'] {
+  background: var(--chip-on);
+  color: var(--chip-on-text);
+  font-weight: 600;
+}
+html[data-app] .catrow .opt .count {
+  color: inherit;
+  opacity: 0.68;
+}
+.m-page .swap > section {
+  padding: 16px;
+  border-radius: 14px;
+  background: var(--card);
+}
+.m-page .swap .tile {
+  border: 0;
+  border-radius: 14px;
+}
+:is(.opening, .m-stack) + .m-dash {
+  margin-top: 24px;
 }

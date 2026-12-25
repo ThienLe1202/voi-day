@@ -9,6 +9,7 @@ import { type Book, millions, offsetOf, sum } from './data'
 import { ChannelIcon } from './Channels'
 import { measure as measureAll } from './channels'
 import { CHANNELS, type Channel, type Order, type Product, isSale } from './shop'
+import { Cell, Chips, Dash, ListGroup, useApp } from '@/components/mobile'
 import { PageHead, Row } from './views'
 import { Button } from '@/components/ui/button'
 
@@ -25,6 +26,7 @@ export function ReportsView({
   openId: string | null
   onOpen: (id: string) => void
 }) {
+  const app = useApp()
   const [period, setPeriod] = useState('14')
   const [only, setOnly] = useState('all')
   const [by, setBy] = useState('product')
@@ -77,7 +79,7 @@ export function ReportsView({
   const best = channels[0],
     lean = channels.filter((c) => c.revenue).sort((a, b) => b.profit / b.revenue - a.profit / a.revenue)[0]
   return (
-    <>
+    <Dash>
       <div className="reporthead">
         <PageHead
           title={[
@@ -93,13 +95,22 @@ export function ReportsView({
               : 'Chưa có đơn nào trong khoảng này.'
           }
         />
-        <Segmented className="mb-6 w-fit" value={period} onValueChange={setPeriod}>
-          {['7', '14', '30'].map((d) => (
-            <SegmentedItem key={d} value={d}>
-              {d} ngày
-            </SegmentedItem>
-          ))}
-        </Segmented>
+        {app ? (
+          <Chips
+            label="Khoảng thời gian"
+            items={['7', '14', '30'].map((d) => ({ id: d, label: `${d} ngày` }))}
+            value={period}
+            onChange={setPeriod}
+          />
+        ) : (
+          <Segmented className="mb-6 w-fit" value={period} onValueChange={setPeriod}>
+            {['7', '14', '30'].map((d) => (
+              <SegmentedItem key={d} value={d}>
+                {d} ngày
+              </SegmentedItem>
+            ))}
+          </Segmented>
+        )}
       </div>
       <section className="figures" aria-label="Số chính trong kỳ">
         <Figure label="Doanh thu" n={now.revenue} note={change(now.revenue, before?.revenue)} />
@@ -212,57 +223,79 @@ export function ReportsView({
               <SegmentedItem value="brand">Brand</SegmentedItem>
             </Segmented>
           </header>
-          <Table className="mt-2">
-            <TableHeader>
-              <TableRow>
-                <TableHead>{by === 'brand' ? 'Brand' : 'Sản phẩm'}</TableHead>
-                <TableHead className="text-right">Đã bán</TableHead>
-                <TableHead className="wide text-right">Doanh thu</TableHead>
-                <TableHead className="wide text-right">Tỉ lệ lãi</TableHead>
-                <TableHead className="text-right">Lãi gộp</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {by === 'brand'
-                ? brands.map((r) => (
-                    <TableRow key={r.name}>
-                      <TableHead scope="row" className="h-auto py-3">
-                        {r.name}
-                      </TableHead>
-                      <TableCell className="num text-right">{r.qty}</TableCell>
-                      <TableCell className="wide money text-right">{millions(r.revenue)}</TableCell>
-                      <TableCell className="wide num text-right">
-                        <span className="text-muted-foreground">{percent(r.revenue ? r.profit / r.revenue : 0)}</span>
-                      </TableCell>
-                      <TableCell className="text-right">
-                        <span className="money font-semibold">{millions(r.profit)}</span>
-                      </TableCell>
-                    </TableRow>
-                  ))
-                : top.map(([p, r]) => (
-                    <Row key={p.id} t={p} openId={openId} onOpen={onOpen}>
-                      <TableHead scope="row" className="h-auto py-3 whitespace-normal">
-                        <span className="withthumb">
-                          <Thumb p={p} />
-                          <Button variant="inline" size="inline" className="rowbtn">
-                            {p.name}
-                          </Button>
-                        </span>
-                      </TableHead>
-                      <TableCell className="num text-right">{r.qty}</TableCell>
-                      <TableCell className="wide money text-right">{millions(r.revenue)}</TableCell>
-                      <TableCell className="wide num text-right">
-                        <span className="text-muted-foreground">{percent(r.revenue ? r.profit / r.revenue : 0)}</span>
-                      </TableCell>
-                      <TableCell className="text-right">
-                        <span className="money font-semibold">{millions(r.profit)}</span>
-                      </TableCell>
-                    </Row>
-                  ))}
-            </TableBody>
-          </Table>
+          {app ? (
+            <ListGroup>
+              {(by === 'brand'
+                ? brands.map((r) => ({ id: r.name, name: r.name, r, p: null }))
+                : top.map(([p, r]) => ({ id: p.id, name: p.name, r, p }))
+              ).map(({ id, name, r, p }) => (
+                <Cell
+                  key={id}
+                  media={p && <Thumb p={p} />}
+                  title={name}
+                  value={millions(r.profit)}
+                  note={
+                    <span>
+                      Bán {r.qty}, lãi {percent(r.revenue ? r.profit / r.revenue : 0)}
+                    </span>
+                  }
+                  onPress={p ? () => onOpen(p.id) : undefined}
+                />
+              ))}
+            </ListGroup>
+          ) : (
+            <Table className="mt-2">
+              <TableHeader>
+                <TableRow>
+                  <TableHead>{by === 'brand' ? 'Brand' : 'Sản phẩm'}</TableHead>
+                  <TableHead className="text-right">Đã bán</TableHead>
+                  <TableHead className="wide text-right">Doanh thu</TableHead>
+                  <TableHead className="wide text-right">Tỉ lệ lãi</TableHead>
+                  <TableHead className="text-right">Lãi gộp</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {by === 'brand'
+                  ? brands.map((r) => (
+                      <TableRow key={r.name}>
+                        <TableHead scope="row" className="h-auto py-3">
+                          {r.name}
+                        </TableHead>
+                        <TableCell className="num text-right">{r.qty}</TableCell>
+                        <TableCell className="wide money text-right">{millions(r.revenue)}</TableCell>
+                        <TableCell className="wide num text-right">
+                          <span className="text-muted-foreground">{percent(r.revenue ? r.profit / r.revenue : 0)}</span>
+                        </TableCell>
+                        <TableCell className="text-right">
+                          <span className="money font-semibold">{millions(r.profit)}</span>
+                        </TableCell>
+                      </TableRow>
+                    ))
+                  : top.map(([p, r]) => (
+                      <Row key={p.id} t={p} openId={openId} onOpen={onOpen}>
+                        <TableHead scope="row" className="h-auto py-3 whitespace-normal">
+                          <span className="withthumb">
+                            <Thumb p={p} />
+                            <Button variant="inline" size="inline" className="rowbtn">
+                              {p.name}
+                            </Button>
+                          </span>
+                        </TableHead>
+                        <TableCell className="num text-right">{r.qty}</TableCell>
+                        <TableCell className="wide money text-right">{millions(r.revenue)}</TableCell>
+                        <TableCell className="wide num text-right">
+                          <span className="text-muted-foreground">{percent(r.revenue ? r.profit / r.revenue : 0)}</span>
+                        </TableCell>
+                        <TableCell className="text-right">
+                          <span className="money font-semibold">{millions(r.profit)}</span>
+                        </TableCell>
+                      </Row>
+                    ))}
+              </TableBody>
+            </Table>
+          )}
         </section>
       </div>
-    </>
+    </Dash>
   )
 }

@@ -13,6 +13,7 @@ import { useChanged, useLeave } from './Leave'
 import { Actions, Thumb } from './Products'
 import { type Book, byDate, dong, millions, offsetOf, shortDate, sum } from './data'
 import { type Purchase, type Supplier, countOf, findVariant, receivedLines, totalOf } from './shop'
+import { Cell, ListGroup, useApp } from '@/components/mobile'
 import { Name, PageHead, Row, Stats } from './views'
 
 export type SupplyTab = 'orders' | 'suppliers'
@@ -52,6 +53,7 @@ type Props = {
 }
 
 export function SuppliersView({ book, tab, setTab, openId, onOpen, onNew }: Props) {
+  const app = useApp()
   const coming = book.purchases.filter((o) => o.status === 'wait'),
     late = coming.filter(isLate)
   const debt = book.items.filter((t) => t.supplierId && !t.done && t.kind === 'out')
@@ -81,7 +83,10 @@ export function SuppliersView({ book, tab, setTab, openId, onOpen, onNew }: Prop
         items={[
           ['Hàng đang về', String(coming.reduce((s, o) => s + countOf(o.lines), 0))],
           ['Còn phải trả', millions(sum(debt))],
-          ['Trong 7 ngày tới', millions(sum(debt.filter((t) => offsetOf(t.date) <= 7)))],
+          [
+            app ? 'Phải trả trong 7 ngày' : 'Trong 7 ngày tới',
+            millions(sum(debt.filter((t) => offsetOf(t.date) <= 7))),
+          ],
           ['Đã trả 30 ngày qua', millions(sum(spent))],
           ...(credit ? [['Nhà cung cấp còn nợ', millions(credit)] as [string, string]] : []),
         ]}
@@ -96,7 +101,7 @@ export function SuppliersView({ book, tab, setTab, openId, onOpen, onNew }: Prop
               Nhà cung cấp<span className="count">{book.suppliers.length}</span>
             </TabsTrigger>
           </TabsList>
-          {tab === 'suppliers' && (
+          {tab === 'suppliers' && !app && (
             <Button variant="secondary" size="sm" onClick={onNew}>
               <PlusIcon size={14} />
               Thêm nhà cung cấp
@@ -104,7 +109,48 @@ export function SuppliersView({ book, tab, setTab, openId, onOpen, onNew }: Prop
           )}
         </div>
         <TabsContent value={tab} className="min-w-0">
-          {tab === 'orders' ? (
+          {app ? (
+            tab === 'orders' ? (
+              <ListGroup>
+                {book.purchases.map((o) => (
+                  <Cell
+                    key={o.id}
+                    title={nameOf(o.supplierId)}
+                    value={dong(totalOf(o.lines))}
+                    note={<span>{contents(book, o)}</span>}
+                    foot={`${o.code}, ${o.got ? `nhận ${shortDate(o.got)}` : `hẹn ${shortDate(o.expected)}`}`}
+                    badges={<PurchaseBadge o={o} />}
+                    onPress={() => onOpen(o.id)}
+                  />
+                ))}
+              </ListGroup>
+            ) : (
+              <ListGroup
+                title={`${book.suppliers.length} nhà cung cấp`}
+                end={
+                  <button type="button" className="m-text" onClick={onNew}>
+                    Thêm
+                  </button>
+                }
+              >
+                {book.suppliers.map((x) => {
+                  const list = owing(book, x.id)
+                  return (
+                    <Cell
+                      key={x.id}
+                      title={x.name}
+                      value={list.length ? dong(sum(list)) : undefined}
+                      note={<span>{x.supplies || 'Chưa ghi mặt hàng'}</span>}
+                      noteEnd={
+                        <span className="m-cell-note">{list[0] ? `Trả ${shortDate(list[0].date)}` : 'Không nợ'}</span>
+                      }
+                      onPress={() => onOpen(x.id)}
+                    />
+                  )
+                })}
+              </ListGroup>
+            )
+          ) : tab === 'orders' ? (
             <Table>
               <TableHeader>
                 <TableRow>

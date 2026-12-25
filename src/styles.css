@@ -543,6 +543,12 @@
   .channels button > .amount {
     font-weight: 600;
   }
+  html[data-app] .m-dash .channels {
+    margin: 4px 0 -8px !important;
+  }
+  html[data-app] .m-dash .channels button {
+    padding: 8px 0 !important;
+  }
   .mark {
     flex: none;
   }

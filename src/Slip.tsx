@@ -108,7 +108,7 @@ export function SlipDialog({
             )}
           </dl>
         </div>
-        <div className="flex justify-end gap-3">
+        <div data-actions="" className="flex justify-end gap-3">
           <Button variant="secondary" size="lg" onClick={onClose}>
             Đóng
           </Button>

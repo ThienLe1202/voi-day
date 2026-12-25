@@ -11,18 +11,19 @@ import { summary } from './Orders'
 import { type Book, offsetOf, shortDate } from './data'
 import { STATUS, type Status, findVariant, lateOrders } from './shop'
 import { PageHead, Row } from './views'
+import { Cell, ListFilter, ListGroup, ScreenHead, SearchField, useApp } from '@/components/mobile'
+import { Thumb } from './Products'
 
 const PAGE = 40
 
 /** Nhân viên tra mọi đơn để trả lời khách. Chỉ xem, không có doanh thu hay phí kênh. */
 export function StaffOrdersView({ book, onOpen }: { book: Book; onOpen: (code: string) => void }) {
+  const app = useApp()
   const [query, setQuery] = useState('')
   const [status, setStatus] = useState<Status | 'all'>('all')
   const [shown, setShown] = useState(PAGE)
   const late = lateOrders(book)
-  const list = book.orders.filter(
-    (o) =>
-      (status === 'all' || o.status === status) &&
+  const hits = book.orders.filter((o) =>
       matches(
         `${o.code} ${o.customer} ${book.customers.find((c) => c.id === o.customerId)?.phone.replace(/ /g, '') ?? ''} ${o.lines
           .map((l) => {
@@ -32,7 +33,89 @@ export function StaffOrdersView({ book, onOpen }: { book: Book; onOpen: (code: s
           .join(' ')}`,
         query,
       ),
-  )
+    ),
+    list = hits.filter((o) => status === 'all' || o.status === status)
+  if (app)
+    return (
+      <>
+        <ScreenHead title="Tra đơn hàng" />
+        <SearchField
+          placeholder="Mã đơn, tên khách, số điện thoại"
+          aria-label="Tìm đơn hàng"
+          value={query}
+          onSearch={(v) => {
+            setQuery(v)
+            setShown(PAGE)
+          }}
+        />
+        <ListFilter
+          main={{
+            label: 'Trạng thái đơn',
+            items: [
+              { id: 'all', label: 'Tất cả', count: hits.length },
+              ...(Object.keys(STATUS) as Status[]).map((s) => ({
+                id: s as string,
+                label: STATUS[s].label,
+                count: hits.filter((o) => o.status === s).length,
+              })),
+            ],
+            value: status,
+            onChange: (v) => {
+              setStatus(v as Status | 'all')
+              setShown(PAGE)
+            },
+          }}
+        />
+        {list.length ? (
+          <ListGroup>
+            {list.slice(0, shown).map((o) => {
+              const s = summary(book, o),
+                first = findVariant(book, o.lines[0].variant)
+              return (
+                <Cell
+                  key={o.id}
+                  media={<Thumb p={first.product} color={first.variant.name} />}
+                  title={o.customer}
+                  value={
+                    <span className="font-normal text-muted-foreground">
+                      {offsetOf(o.date) ? shortDate(o.date) : 'Hôm nay'}
+                    </span>
+                  }
+                  note={
+                    <span>
+                      {s.text}
+                      {o.lines.length > 1 && ` ${s.more}`}
+                    </span>
+                  }
+                  foot={
+                    <>
+                      <ChannelIcon c={o.channel} size={14} />
+                      {o.code}
+                    </>
+                  }
+                  badges={
+                    <>
+                      {late.has(o.id) && <Badge variant="danger">Trễ {late.get(o.id)} ngày</Badge>}
+                      {status === 'all' && <Badge variant={STATUS[o.status].badge}>{STATUS[o.status].label}</Badge>}
+                    </>
+                  }
+                  onPress={() => onOpen(o.code)}
+                />
+              )
+            })}
+            {list.length > shown && (
+              <li>
+                <button type="button" className="m-more" onClick={() => setShown(shown + PAGE)}>
+                  Xem thêm {Math.min(PAGE, list.length - shown)} đơn
+                </button>
+              </li>
+            )}
+          </ListGroup>
+        ) : (
+          <p className="m-empty">Không tìm thấy đơn nào.</p>
+        )}
+      </>
+    )
   return (
     <>
       <PageHead title="Tra đơn hàng" note="Xem đơn đang ở đâu để trả lời khách." />

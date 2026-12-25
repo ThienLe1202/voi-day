@@ -48,7 +48,7 @@ export function Figure({
     <>
       <span>{label}</span>
       <b>{count ? <Amount text={n.toLocaleString('vi-VN')} unit={BLANK} /> : <Full n={n} />}</b>
-      <small data-alert={alert ? '' : undefined}>{note}</small>
+      <small data-alert={alert ? '' : undefined}>{note.replace(/ (tr|₫)(?![\p{L}])/gu, '\u00a0$1')}</small>
       {ahead && <small data-ahead="">{ahead}</small>}
     </>
   )

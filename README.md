@@ -38,7 +38,7 @@ Shop bán nhiều kênh thường phải mở từng nơi để xem đơn, đế
 Cùng một địa chỉ và cùng dữ liệu, giao diện tự đổi theo khổ màn hình.
 
 - **Web cho máy tính:** thanh bên, bảng và khung chi tiết cạnh danh sách.
-- **App cho điện thoại (từ 860px trở xuống):** phần của chủ shop dùng bộ component riêng với thanh tab ở đáy, tab trang ngay dưới thanh đầu, trang con trượt ngang, bảng trượt từ đáy và nút lùi của máy.
+- **App cho điện thoại (từ 860px trở xuống):** chủ shop và nhân viên cùng dùng bộ component riêng với thanh tab ở đáy, tab trang ngay dưới thanh đầu, trang con trượt ngang, bảng trượt từ đáy và nút lùi của máy.
 
 ## Chạy trên máy
 
@@ -64,7 +64,7 @@ Công nghệ: React, TypeScript, Vite, Tailwind CSS, [shadcn/ui](https://ui.shad
 | `src/sample.ts` | Dữ liệu mẫu |
 | `src/Home.tsx`, `src/Orders.tsx`, `src/Products.tsx`... | Mỗi màn hình một tệp |
 | `src/components/mobile/` | Bộ component cho điện thoại: thanh tab, trang con, bảng trượt, dòng danh sách, thẻ lọc, thanh hành động |
-| `src/mobile/` | Các màn chủ shop dựng riêng cho điện thoại |
+| `src/mobile/` | Các màn dựng riêng cho điện thoại |
 | `src/components/ui/` | Component shadcn/ui |
 | `src/theme.css`, `src/shadcn.css` | Biến màu sáng và tối, cỡ chữ, bo góc |
 | `src/photos/` | Ảnh sản phẩm, đặt tên theo mã sản phẩm và màu |

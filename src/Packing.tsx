@@ -29,6 +29,8 @@ import {
   totalOf,
 } from './shop'
 import { PageHead, Row } from './views'
+import { Badge } from '@/components/ui/badge'
+import { Cell, ListFilter, ListGroup, useApp } from '@/components/mobile'
 
 /** Đơn đã xác nhận, đang chờ gửi. `ready` đủ hàng để gửi ngay, `stuck` đang thiếu hàng. */
 export function packList(b: Book) {
@@ -49,6 +51,7 @@ const TABS: [PackTab, string][] = [
 
 type ListProps = { book: Book; tab: PackTab; setTab: (t: PackTab) => void; onOpen: (code: string) => void }
 export function PackingView({ book, tab, setTab, onOpen }: ListProps) {
+  const app = useApp()
   const [query, setQuery] = useState('')
   const [channel, setChannel] = useState('all')
   const lists = packList(book),
@@ -66,20 +69,97 @@ export function PackingView({ book, tab, setTab, onOpen }: ListProps) {
       query,
     )
   const rows = lists[tab].filter(fits)
+  const head = (
+    <PageHead
+      title={
+        ready.length
+          ? [
+              [1, String(ready.length)],
+              [3, 'đơn'],
+              [2, 'đóng gói được ngay'],
+            ]
+          : 'Không còn đơn chờ đóng gói'
+      }
+      note={stuck.length ? `${stuck.length} đơn thiếu hàng, để lại chờ nhập thêm.` : 'Không có đơn nào thiếu hàng.'}
+    />
+  )
+  const nothing =
+    query.trim() || channel !== 'all'
+      ? 'Không tìm thấy đơn nào.'
+      : tab === 'ready'
+        ? 'Đã đóng gói hết đơn đủ hàng.'
+        : tab === 'stuck'
+          ? 'Không có đơn nào thiếu hàng.'
+          : 'Hôm nay chưa gửi đơn nào.'
+  if (app)
+    return (
+      <>
+        {head}
+        <ListFilter
+          title="Lọc đơn đóng gói"
+          result={`${rows.length} đơn`}
+          main={{
+            label: 'Tình trạng đơn',
+            items: TABS.map(([id, label]) => ({
+              id,
+              label: id === 'sent' ? 'Đã gửi' : label,
+              count: lists[id].filter(fits).length,
+            })),
+            value: tab,
+            onChange: (t) => setTab(t as PackTab),
+          }}
+          more={[
+            {
+              label: 'Kênh bán',
+              items: [{ id: 'all', label: 'Mọi kênh' }, ...ONLINE.map((c) => ({ id: c, label: c }))],
+              value: channel,
+              onChange: setChannel,
+            },
+          ]}
+        />
+        {rows.length ? (
+          <ListGroup>
+            {rows.map((o) => {
+              const s = summary(book, o),
+                first = findVariant(book, o.lines[0].variant)
+              return (
+                <Cell
+                  key={o.id}
+                  media={<Thumb p={first.product} color={first.variant.name} />}
+                  title={o.customer}
+                  value={`${countOf(o.lines)} món`}
+                  note={
+                    <span>
+                      {s.text}
+                      {o.lines.length > 1 && ` ${s.more}`}
+                    </span>
+                  }
+                  foot={
+                    <>
+                      <ChannelIcon c={o.channel} size={14} />
+                      {o.code}
+                    </>
+                  }
+                  badges={
+                    <>
+                      {late.has(o.id) && <Badge variant="danger">Trễ {late.get(o.id)} ngày</Badge>}
+                      {noPlace(o) && <Badge variant="danger">Thiếu địa chỉ</Badge>}
+                      {o.missing && <Badge variant="danger">Đã báo thiếu</Badge>}
+                    </>
+                  }
+                  onPress={() => onOpen(o.code)}
+                />
+              )
+            })}
+          </ListGroup>
+        ) : (
+          <p className="m-empty">{nothing}</p>
+        )}
+      </>
+    )
   return (
     <>
-      <PageHead
-        title={
-          ready.length
-            ? [
-                [1, String(ready.length)],
-                [3, 'đơn'],
-                [2, 'đóng gói được ngay'],
-              ]
-            : 'Không còn đơn chờ đóng gói'
-        }
-        note={stuck.length ? `${stuck.length} đơn thiếu hàng, để lại chờ nhập thêm.` : 'Không có đơn nào thiếu hàng.'}
-      />
+      {head}
       <Tabs className="gap-0" value={tab} onValueChange={(v) => setTab(v as PackTab)}>
         <TabsList variant="line" className="scrolltabs mb-4">
           {TABS.map(([k, label]) => (
@@ -168,15 +248,7 @@ export function PackingView({ book, tab, setTab, onOpen }: ListProps) {
               </TableBody>
             </Table>
           ) : (
-            <p className="my-6 text-muted-foreground">
-              {query.trim() || channel !== 'all'
-                ? 'Không tìm thấy đơn nào.'
-                : tab === 'ready'
-                  ? 'Đã đóng gói hết đơn đủ hàng.'
-                  : tab === 'stuck'
-                    ? 'Không có đơn nào thiếu hàng.'
-                    : 'Hôm nay chưa gửi đơn nào.'}
-            </p>
+            <p className="my-6 text-muted-foreground">{nothing}</p>
           )}
         </TabsContent>
       </Tabs>
@@ -185,12 +257,12 @@ export function PackingView({ book, tab, setTab, onOpen }: ListProps) {
 }
 
 /** Lấy món này ở đâu: đơn trên mạng lấy trong kho trước, thiếu mới lấy ở cửa hàng. */
-const source = (l: Level, qty: number) => {
+export const source = (l: Level, qty: number) => {
   const inside = Math.max(0, depot(l))
   return inside >= qty ? 'lấy ở kho' : inside ? `lấy ${inside} ở kho, ${qty - inside} ở cửa hàng` : 'lấy ở cửa hàng'
 }
 
-type PageProps = {
+export type PackPageProps = {
   order: Order
   book: Book
   /** trang đã mở đơn này */ from: { href: string; label: string }
@@ -199,10 +271,8 @@ type PageProps = {
   onMissing: (variants: string[]) => void
   onPrint: () => void
 }
-/** Trang một đơn cho nhân viên: đóng gói, hoặc chỉ xem khi khách hỏi. Đơn trên mạng không hiện tiền, đơn tại quầy có tổng tiền để đối chiếu với khách. */
-export function PackPage({ order: o, book, from, onSwap, onSend, onMissing, onPrint }: PageProps) {
-  const title = useRef<HTMLHeadingElement>(null)
-  useEffect(() => title.current?.focus({ preventScroll: true }), [])
+/** Các món đã lấy và tình trạng hàng của một đơn, dùng chung cho máy tính và điện thoại. */
+export function usePacking(o: Order, book: Book) {
   const [got, setMarks] = useState(() => loadGot(o.id).filter((v) => o.lines.some((l) => l.variant === v)))
   const setGot = (next: string[]) => {
     setMarks(next)
@@ -216,6 +286,14 @@ export function PackPage({ order: o, book, from, onSwap, onSend, onMissing, onPr
     phone = book.customers.find((c) => c.id === o.customerId)?.phone
   const left = o.lines.filter((l) => !got.includes(l.variant)),
     picking = pack && !short
+  return { got, setGot, all, short, pack, store, homeless, phone, left, picking }
+}
+
+/** Trang một đơn cho nhân viên: đóng gói, hoặc chỉ xem khi khách hỏi. Đơn trên mạng không hiện tiền, đơn tại quầy có tổng tiền để đối chiếu với khách. */
+export function PackPage({ order: o, book, from, onSwap, onSend, onMissing, onPrint }: PackPageProps) {
+  const title = useRef<HTMLHeadingElement>(null)
+  useEffect(() => title.current?.focus({ preventScroll: true }), [])
+  const { got, setGot, all, short, pack, store, homeless, phone, left, picking } = usePacking(o, book)
   return (
     <article className="order">
       <nav className="crumbs" aria-label="Vị trí trang">

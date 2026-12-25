@@ -1,6 +1,5 @@
 import type { ReactNode } from 'react'
 import { CaretRightIcon } from '@phosphor-icons/react'
-import { cn } from '@/lib/utils'
 
 /** Nhóm dòng có tên nhóm. `card` thì các dòng nằm trong một thẻ, không thì tràn hết chiều ngang. */
 export const ListGroup = ({
@@ -26,6 +25,7 @@ export const ListGroup = ({
 )
 
 type CellProps = {
+  /** mốc để cuộn tới đúng dòng */ id?: string
   /** ảnh hoặc icon bên trái */ media?: ReactNode
   title: ReactNode
   /** số tiền hoặc giá trị, thẳng hàng với tên */ value?: ReactNode
@@ -41,6 +41,7 @@ type CellProps = {
 }
 /** Một dòng danh sách: cả dòng là một vùng bấm. */
 export function Cell({
+  id,
   media,
   title,
   value,
@@ -81,7 +82,7 @@ export function Cell({
     </>
   )
   return (
-    <li>
+    <li id={id} tabIndex={id ? -1 : undefined}>
       {href ? (
         <a className="m-cell" href={href}>
           {inside}
@@ -98,7 +99,7 @@ export function Cell({
           {inside}
         </button>
       ) : (
-        <div className={cn('m-cell')}>{inside}</div>
+        <div className="m-cell">{inside}</div>
       )}
     </li>
   )

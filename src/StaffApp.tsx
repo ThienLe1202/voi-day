@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import {
   CommandDialog,
@@ -29,6 +29,9 @@ import {
   SneakerIcon,
 } from '@phosphor-icons/react'
 import { toast } from 'sonner'
+import { AppMode, Dash, TabBar, useAppShell } from '@/components/mobile'
+import { useNarrow } from './Panel'
+import { StaffOrder } from './mobile/StaffOrder'
 import { rank } from './QuickFind'
 import { CloseShift, MyShift, OpenShift, OthersShift, PastShifts } from './MyShift'
 import { PackPage, type PackTab, PackingView, packList } from './Packing'
@@ -86,6 +89,8 @@ type Props = {
 
 /** Giao diện nhân viên: bán tại quầy, đóng gói, tra tồn, ca của mình. Không có doanh thu tổng, giá vốn hay nhà cung cấp. */
 export function StaffApp({ me, book, theme, onTheme, onRole, onSave }: Props) {
+  const app = useNarrow()
+  useAppShell(app)
   const [place, setPlace] = useState(here),
     { view, code } = place
   const [cart, setCart] = useState<Cart>(() => loadCart(me, book))
@@ -102,9 +107,11 @@ export function StaffApp({ me, book, theme, onTheme, onRole, onSave }: Props) {
   const [finding, setFinding] = useState(false)
   /** Đơn mở sẵn ở màn đổi trả; `n` tăng để màn đó bắt đầu lại từ đầu sau mỗi lần xong. */
   const [swapping, setSwapping] = useState<{ code?: string; n: number }>({ n: 0 })
+  /** đã đi qua màn khác trong web, nên có chỗ để lùi về */ const moved = useRef(false)
 
   useEffect(() => {
     const go = () => {
+      moved.current = true
       setPlace(here())
       setOpenId(null)
     }
@@ -116,7 +123,8 @@ export function StaffApp({ me, book, theme, onTheme, onRole, onSave }: Props) {
   }, [place])
   useLayoutEffect(() => {
     scrollTo(0, 0)
-  }, [view, code])
+    // Trên điện thoại trang đơn phủ lên danh sách, danh sách giữ nguyên chỗ đang cuộn.
+  }, [view, app ? null : code])
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
       if (e.key.toLowerCase() === 'k' && (e.metaKey || e.ctrlKey)) {
@@ -144,6 +152,8 @@ export function StaffApp({ me, book, theme, onTheme, onRole, onSave }: Props) {
   const go = (id: string) => {
     location.hash = id
   }
+  /** Mở thẳng từ link thì chưa có màn trước để lùi về. */
+  const goBack = (id: string) => (moved.current ? history.back() : go(id))
   const startSwap = (code: string) => {
     setSwapping({ code, n: swapping.n + 1 })
     go('doi-tra')
@@ -168,84 +178,138 @@ export function StaffApp({ me, book, theme, onTheme, onRole, onSave }: Props) {
   )
   const counter = !!mine || view === 'ton-kho' || view === 'dong-goi' || view === 'tra-don'
 
-  return (
+  const waiting = ready.length + stuck.length
+  const themes = (
     <>
+      <DropdownMenuLabel>Giao diện</DropdownMenuLabel>
+      <DropdownMenuRadioGroup value={theme} onValueChange={(v) => onTheme(v as Theme)}>
+        {Object.entries(THEMES).map(([k, label]) => (
+          <DropdownMenuRadioItem key={k} value={k}>
+            {label}
+          </DropdownMenuRadioItem>
+        ))}
+      </DropdownMenuRadioGroup>
+    </>
+  )
+  const roles = (
+    <RoleMenu role={me} book={book} onRole={(r) => leave(() => onRole(r))} settings={app ? themes : undefined} />
+  )
+  const orderProps = order && {
+    order,
+    book,
+    onSwap: swappable(order) ? () => startSwap(order.code) : undefined,
+    onPrint: () => setSlip({ kind: 'parcel', order }),
+    onSend: () => {
+      onSave(`Đã giao đơn ${order.code} cho vận chuyển`, setStatus(book, order.id, 'ship'))
+      go('dong-goi')
+    },
+    onMissing: (list: string[]) => {
+      const next = setMissing(book, order.id, list),
+        short = !!next.orders.find((o) => o.id === order.id)?.missing
+      onSave(
+        !list.length
+          ? 'Đã gỡ báo thiếu hàng'
+          : short
+            ? `Đã báo thiếu hàng đơn ${order.code}`
+            : 'Đã báo kho không có, lấy ở cửa hàng cho đơn này',
+        next,
+      )
+      if (short) go('dong-goi')
+    },
+  }
+
+  return (
+    <AppMode value={app}>
       <div className="app staff" data-panel={product ? '' : undefined}>
-        <header className="rail">
-          <a className="brand" href="#quay">
-            <svg width="24" height="24" viewBox="0 0 30 30" aria-hidden="true">
-              <path
-                d="M4 3h22v24l-3.700-2.400L18.700 27 15 24.600 11.300 27 7.700 24.600 4 27z"
-                fill="var(--logo-yellow)"
-              />
-              <path
-                d="M4 15c4-4 7-4 11 0s7 4 11 0v12l-3.700-2.400L18.700 27 15 24.600 11.300 27 7.700 24.600 4 27z"
-                fill="var(--logo-pink)"
-              />
-            </svg>
-            Vơi Đầy
-          </a>
-          <nav aria-label="Chính">
-            {NAV.map(({ id, label, Icon }) => (
-              <a
-                key={id}
-                href={`#${id}`}
-                aria-current={view === id || (id === 'quay' && view === 'doi-tra') ? 'page' : undefined}
-              >
-                <Icon width="16" height="16" />
-                {label}
-                {id === 'dong-goi' && ready.length + stuck.length > 0 && (
-                  <small aria-label={`${ready.length + stuck.length} đơn chờ đóng gói`}>
-                    {ready.length + stuck.length}
-                  </small>
-                )}
-              </a>
-            ))}
-          </nav>
-          <div className="pins">
-            <h2>Ca đang mở</h2>
-            <p>{open ? `${open.staff}, từ ${open.from}` : 'Chưa mở ca'}</p>
-          </div>
-        </header>
+        {!app && (
+          <header className="rail">
+            <a className="brand" href="#quay">
+              <svg width="24" height="24" viewBox="0 0 30 30" aria-hidden="true">
+                <path
+                  d="M4 3h22v24l-3.700-2.400L18.700 27 15 24.600 11.300 27 7.700 24.600 4 27z"
+                  fill="var(--logo-yellow)"
+                />
+                <path
+                  d="M4 15c4-4 7-4 11 0s7 4 11 0v12l-3.700-2.400L18.700 27 15 24.600 11.300 27 7.700 24.600 4 27z"
+                  fill="var(--logo-pink)"
+                />
+              </svg>
+              Vơi Đầy
+            </a>
+            <nav aria-label="Chính">
+              {NAV.map(({ id, label, Icon }) => (
+                <a
+                  key={id}
+                  href={`#${id}`}
+                  aria-current={view === id || (id === 'quay' && view === 'doi-tra') ? 'page' : undefined}
+                >
+                  <Icon width="16" height="16" />
+                  {label}
+                  {id === 'dong-goi' && ready.length + stuck.length > 0 && (
+                    <small aria-label={`${ready.length + stuck.length} đơn chờ đóng gói`}>
+                      {ready.length + stuck.length}
+                    </small>
+                  )}
+                </a>
+              ))}
+            </nav>
+            <div className="pins">
+              <h2>Ca đang mở</h2>
+              <p>{open ? `${open.staff}, từ ${open.from}` : 'Chưa mở ca'}</p>
+            </div>
+          </header>
+        )}
         <main>
           <div className="topbar">
-            <Button
-              variant="ghost"
-              className="search mr-auto -ml-3 text-sm font-medium max-[860px]:h-11"
-              aria-label="Tìm đơn, sản phẩm"
-              onClick={() => setFinding(true)}
-            >
-              <MagnifyingGlassIcon size={15} />
-              <span className="max-[560px]:hidden">Tìm đơn, sản phẩm</span>
-            </Button>
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
+            {app ? (
+              <>
+                {roles}
+                {view === 'dong-goi' || view === 'ca-cua-toi' ? (
+                  <Button
+                    variant="ghost"
+                    size="icon-sm"
+                    className="tool ml-auto size-11"
+                    aria-label="Tìm đơn, sản phẩm"
+                    onClick={() => setFinding(true)}
+                  >
+                    <MagnifyingGlassIcon size={17} />
+                  </Button>
+                ) : (
+                  <span className="ml-auto" />
+                )}
+              </>
+            ) : (
+              <>
                 <Button
                   variant="ghost"
-                  size="icon-sm"
-                  className="tool max-[860px]:h-11 max-[860px]:w-9"
-                  aria-label="Cài đặt"
+                  className="search mr-auto -ml-3 text-sm font-medium max-[860px]:h-11"
+                  aria-label="Tìm đơn, sản phẩm"
+                  onClick={() => setFinding(true)}
                 >
-                  <GearSixIcon size={17} />
+                  <MagnifyingGlassIcon size={15} />
+                  <span className="max-[560px]:hidden">Tìm đơn, sản phẩm</span>
                 </Button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="end">
-                <DropdownMenuLabel>Giao diện</DropdownMenuLabel>
-                <DropdownMenuRadioGroup value={theme} onValueChange={(v) => onTheme(v as Theme)}>
-                  {Object.entries(THEMES).map(([k, label]) => (
-                    <DropdownMenuRadioItem key={k} value={k}>
-                      {label}
-                    </DropdownMenuRadioItem>
-                  ))}
-                </DropdownMenuRadioGroup>
-              </DropdownMenuContent>
-            </DropdownMenu>
+                <DropdownMenu>
+                  <DropdownMenuTrigger asChild>
+                    <Button
+                      variant="ghost"
+                      size="icon-sm"
+                      className="tool max-[860px]:h-11 max-[860px]:w-9"
+                      aria-label="Cài đặt"
+                    >
+                      <GearSixIcon size={17} />
+                    </Button>
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent align="end">{themes}</DropdownMenuContent>
+                </DropdownMenu>
+              </>
+            )}
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
                 <Button
                   variant="ghost"
                   size="icon-sm"
-                  className="tool max-[860px]:h-11 max-[860px]:w-9"
+                  className="tool max-[860px]:size-11"
                   aria-label={`Thông báo, ${ready.length + stuck.length} đơn chờ đóng gói`}
                 >
                   <BellIcon size={17} />
@@ -253,6 +317,7 @@ export function StaffApp({ me, book, theme, onTheme, onRole, onSave }: Props) {
                 </Button>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end">
+                {app && <DropdownMenuLabel className="m-menu-title">Thông báo</DropdownMenuLabel>}
                 {ready.length > 0 && (
                   <DropdownMenuItem
                     onSelect={() => {
@@ -276,7 +341,12 @@ export function StaffApp({ me, book, theme, onTheme, onRole, onSave }: Props) {
                 {!ready.length && !stuck.length && <DropdownMenuLabel>Không có việc nào cần chú ý</DropdownMenuLabel>}
               </DropdownMenuContent>
             </DropdownMenu>
-            <RoleMenu role={me} book={book} onRole={(r) => leave(() => onRole(r))} />
+            {!app && roles}
+            {app && view === 'ca-cua-toi' && mine && (
+              <Button className="add h-10 text-sm font-medium" onClick={() => leave(() => setClosing(true))}>
+                Chốt ca
+              </Button>
+            )}
           </div>
           {!counter &&
             (open ? (
@@ -302,6 +372,7 @@ export function StaffApp({ me, book, theme, onTheme, onRole, onSave }: Props) {
           )}
           {view === 'doi-tra' && mine && (
             <SwapView
+              onBack={() => goBack('quay')}
               key={`${swapping.code}${swapping.n}`}
               book={book}
               code={swapping.code}
@@ -318,53 +389,47 @@ export function StaffApp({ me, book, theme, onTheme, onRole, onSave }: Props) {
             />
           )}
           {view === 'dong-goi' && (
-            <div hidden={!!order}>
+            <div hidden={!!order && !app}>
               <PackingView book={book} tab={tab} setTab={setTab} onOpen={(c) => go(`dong-goi-${c}`)} />
             </div>
           )}
           {view === 'tra-don' && (
-            <div hidden={!!order}>
+            <div hidden={!!order && !app}>
               <StaffOrdersView book={book} onOpen={(c) => go(`tra-don-${c}`)} />
             </div>
           )}
-          {order && (
+          {order && orderProps && !app && (
             <PackPage
               key={order.id}
-              order={order}
-              book={book}
+              {...orderProps}
               from={
                 view === 'tra-don' ? { href: '#tra-don', label: 'Tra đơn' } : { href: '#dong-goi', label: 'Đóng gói' }
               }
-              onSwap={swappable(order) ? () => startSwap(order.code) : undefined}
-              onPrint={() => setSlip({ kind: 'parcel', order })}
-              onSend={() => {
-                onSave(`Đã giao đơn ${order.code} cho vận chuyển`, setStatus(book, order.id, 'ship'))
-                go('dong-goi')
-              }}
-              onMissing={(list) => {
-                const next = setMissing(book, order.id, list),
-                  short = !!next.orders.find((o) => o.id === order.id)?.missing
-                onSave(
-                  !list.length
-                    ? 'Đã gỡ báo thiếu hàng'
-                    : short
-                      ? `Đã báo thiếu hàng đơn ${order.code}`
-                      : 'Đã báo kho không có, lấy ở cửa hàng cho đơn này',
-                  next,
-                )
-                if (short) go('dong-goi')
-              }}
             />
           )}
           {view === 'ton-kho' && <StaffStockView book={book} openId={openId} onOpen={setOpenId} />}
           {view === 'ca-cua-toi' && (
-            <>
+            <Dash>
               {mine && <MyShift shift={mine} book={book} onClose={() => leave(() => setClosing(true))} />}
               <PastShifts me={me} book={book} />
-            </>
+            </Dash>
           )}
         </main>
       </div>
+      {app && (
+        <TabBar
+          tabs={NAV.map(({ id, label, Icon }) => ({
+            href: `#${id}`,
+            label,
+            Icon,
+            on: view === id || (id === 'quay' && view === 'doi-tra'),
+            count: id === 'dong-goi' ? waiting : 0,
+          }))}
+        />
+      )}
+      {app && order && orderProps && (
+        <StaffOrder key={order.id} {...orderProps} onBack={() => goBack(view === 'tra-don' ? 'tra-don' : 'dong-goi')} />
+      )}
       {product && (
         <StaffStockPanel
           key={product.id}
@@ -438,7 +503,7 @@ export function StaffApp({ me, book, theme, onTheme, onRole, onSave }: Props) {
         onOrder={(c) => go(`tra-don-${c}`)}
         onSwap={startSwap}
       />
-    </>
+    </AppMode>
   )
 }
 
