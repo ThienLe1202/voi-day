@@ -158,7 +158,7 @@ export function OrdersView({ book, tab, setTab, channel, setChannel, openId, onO
         </TabsList>
         <TabsContent value={tab} className="min-w-0">
           <div className="filters">
-            <InputGroup>
+            <InputGroup className="listfind">
               <InputGroupInput
                 type="search"
                 placeholder="Tìm mã đơn, khách, sản phẩm"

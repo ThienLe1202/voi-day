@@ -134,7 +134,7 @@ export function ProductsView({
         ]}
       />
       <div className="filters">
-        <InputGroup>
+        <InputGroup className="listfind">
           <InputGroupInput
             type="search"
             placeholder="Tìm tên, màu, size, mã"

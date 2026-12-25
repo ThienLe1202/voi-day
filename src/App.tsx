@@ -33,7 +33,7 @@ import {
 } from '@phosphor-icons/react'
 import { toast } from 'sonner'
 import { Toaster } from '@/components/ui/sonner'
-import { QuickFind } from './QuickFind'
+import { type Found, QuickFind } from './QuickFind'
 import { AddDialog, ItemPanel } from './ItemDialog'
 import { HomeView } from './Home'
 import { type OrderTab, OrderDialog, OrdersView, doneText } from './Orders'
@@ -82,6 +82,7 @@ import { forget, keepSeen } from './kept'
 import { undoChange } from './undo'
 import { type Role, RoleMenu, firstRole, keepRole, onDuty, staffViewFromHash } from './role'
 import { StaffApp } from './StaffApp'
+import { useNarrow } from './Panel'
 import {
   type Book,
   type Item,
@@ -122,6 +123,17 @@ const SECTIONS = [
   { label: 'Kho hàng', Icon: WarehouseIcon, ids: ['san-pham', 'nha-cung-cap'] },
   { label: 'Tài chính', Icon: WalletIcon, ids: ['tong-quan', 'giao-dich', 'cong-no'] },
 ]
+
+/** Điện thoại chỉ có một ô tìm, nên nhóm kết quả hợp với màn đang xem được đưa lên đầu. */
+const FOUND_FIRST: Record<string, Found> = {
+  'don-hang': 'Đơn hàng',
+  'khach-hang': 'Khách hàng',
+  'san-pham': 'Sản phẩm',
+  'nha-cung-cap': 'Nhà cung cấp',
+  'tong-quan': 'Thu chi',
+  'giao-dich': 'Thu chi',
+  'cong-no': 'Thu chi',
+}
 
 /** Sổ đọc từ bộ nhớ trình duyệt, trống nếu hỏng hoặc thiếu phần nào. */
 function parseBook(text: string | null): Book | null {
@@ -168,6 +180,7 @@ type Place = { view: string; openId: string | null; y: number; focus: Element | 
 
 export function App() {
   const { theme, mode, choose } = useTheme()
+  const narrow = useNarrow()
   const [book, setRaw] = useState(loadBook)
   /** Mọi thay đổi đi qua đây, để kênh đang bật tự đồng bộ luôn khớp tồn. */
   const setBook = (next: Book | ((b: Book) => Book)) =>
@@ -489,6 +502,40 @@ export function App() {
       </>
     )
 
+  const addButton = (
+    <Button
+      variant={narrow ? 'outline' : 'ghost'}
+      className="add text-sm font-medium max-[860px]:h-10 max-[860px]:border-primary max-[860px]:text-primary-text"
+      onClick={onAddClick}
+    >
+      <PlusIcon size={15} />
+      {addLabel}
+    </Button>
+  )
+  /** Máy tính mở từ nút bánh răng, điện thoại nằm trong menu tài khoản. */
+  const settings = (
+    <>
+      <DropdownMenuLabel>Giao diện</DropdownMenuLabel>
+      <DropdownMenuRadioGroup value={theme} onValueChange={(v) => choose(v as Theme)}>
+        {Object.entries(THEMES).map(([k, label]) => (
+          <DropdownMenuRadioItem key={k} value={k}>
+            {label}
+          </DropdownMenuRadioItem>
+        ))}
+      </DropdownMenuRadioGroup>
+      <DropdownMenuSeparator />
+      <DropdownMenuLabel>Dữ liệu mẫu, lưu trên trình duyệt này, ngày tự dời theo hôm nay</DropdownMenuLabel>
+      <DropdownMenuItem
+        onSelect={() => {
+          forget()
+          change('Đã khôi phục dữ liệu mẫu', sampleBook())
+        }}
+      >
+        Khôi phục dữ liệu mẫu
+      </DropdownMenuItem>
+    </>
+  )
+
   return (
     <>
       <div
@@ -551,57 +598,41 @@ export function App() {
         </header>
         <main>
           <div className="topbar">
-            <Button
-              variant="ghost"
-              className="search mr-auto -ml-3 text-sm font-medium max-[860px]:h-11"
-              aria-label="Tìm đơn, khách, sản phẩm, thu chi"
-              onClick={() => setFinding(true)}
-            >
-              <MagnifyingGlassIcon size={15} />
-              <span className="max-[560px]:hidden">Tìm đơn, khách, sản phẩm, thu chi</span>
-            </Button>
-            <Button variant="ghost" className="add text-sm font-medium max-[860px]:h-11" onClick={onAddClick}>
-              <PlusIcon size={15} />
-              {addLabel}
-            </Button>
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
+            {narrow ? (
+              <RoleMenu role={role} book={book} onRole={(r) => pickRole(r)} settings={settings} />
+            ) : (
+              <>
                 <Button
                   variant="ghost"
-                  size="icon-sm"
-                  className="tool max-[860px]:h-11 max-[860px]:w-9"
-                  aria-label="Cài đặt"
+                  className="search mr-auto -ml-3 text-sm font-medium max-[860px]:h-11"
+                  aria-label="Tìm đơn, khách, sản phẩm, thu chi"
+                  onClick={() => setFinding(true)}
                 >
-                  <GearSixIcon size={17} />
+                  <MagnifyingGlassIcon size={15} />
+                  <span className="max-[560px]:hidden">Tìm đơn, khách, sản phẩm, thu chi</span>
                 </Button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="end">
-                <DropdownMenuLabel>Giao diện</DropdownMenuLabel>
-                <DropdownMenuRadioGroup value={theme} onValueChange={(v) => choose(v as Theme)}>
-                  {Object.entries(THEMES).map(([k, label]) => (
-                    <DropdownMenuRadioItem key={k} value={k}>
-                      {label}
-                    </DropdownMenuRadioItem>
-                  ))}
-                </DropdownMenuRadioGroup>
-                <DropdownMenuSeparator />
-                <DropdownMenuLabel>Dữ liệu mẫu, lưu trên trình duyệt này, ngày tự dời theo hôm nay</DropdownMenuLabel>
-                <DropdownMenuItem
-                  onSelect={() => {
-                    forget()
-                    change('Đã khôi phục dữ liệu mẫu', sampleBook())
-                  }}
-                >
-                  Khôi phục dữ liệu mẫu
-                </DropdownMenuItem>
-              </DropdownMenuContent>
-            </DropdownMenu>
+                {addButton}
+                <DropdownMenu>
+                  <DropdownMenuTrigger asChild>
+                    <Button
+                      variant="ghost"
+                      size="icon-sm"
+                      className="tool max-[860px]:h-11 max-[860px]:w-9"
+                      aria-label="Cài đặt"
+                    >
+                      <GearSixIcon size={17} />
+                    </Button>
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent align="end">{settings}</DropdownMenuContent>
+                </DropdownMenu>
+              </>
+            )}
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
                 <Button
                   variant="ghost"
                   size="icon-sm"
-                  className="tool max-[860px]:h-11 max-[860px]:w-9"
+                  className="tool max-[860px]:ml-auto max-[860px]:size-11"
                   aria-label={`Thông báo, ${alerts} việc`}
                 >
                   <BellIcon size={17} />
@@ -705,8 +736,16 @@ export function App() {
                 {!alerts && <DropdownMenuLabel>Không có việc nào cần chú ý</DropdownMenuLabel>}
               </DropdownMenuContent>
             </DropdownMenu>
-            <RoleMenu role={role} book={book} onRole={(r) => pickRole(r)} />
+            {narrow ? addButton : <RoleMenu role={role} book={book} onRole={(r) => pickRole(r)} />}
           </div>
+          {narrow && (
+            <div className="findbar">
+              <button type="button" aria-label="Tìm đơn, khách, sản phẩm, thu chi" onClick={() => setFinding(true)}>
+                <MagnifyingGlassIcon size={18} />
+                Tìm đơn, khách, sản phẩm
+              </button>
+            </div>
+          )}
           {section && (
             <nav className="fintabs" aria-label={section.label}>
               {section.ids.map((id) => (
@@ -1080,7 +1119,14 @@ export function App() {
           }}
         />
       )}
-      <QuickFind open={finding} onOpenChange={setFinding} book={shown} current={viewing} onPick={open} />
+      <QuickFind
+        open={finding}
+        onOpenChange={setFinding}
+        book={shown}
+        current={viewing}
+        first={narrow ? FOUND_FIRST[view] : undefined}
+        onPick={open}
+      />
       <Toaster theme={mode} position="bottom-center" mobileOffset={{ bottom: 84 }} />
     </>
   )

@@ -337,7 +337,7 @@ export function LedgerView({ book, openId, onOpen }: ViewProps) {
         ]}
       />
       <div className="filters">
-        <InputGroup>
+        <InputGroup className="listfind">
           <InputGroupInput
             id="search"
             type="search"

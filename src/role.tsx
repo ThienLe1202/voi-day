@@ -1,9 +1,11 @@
+import type { ReactNode } from 'react'
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuLabel,
   DropdownMenuRadioGroup,
   DropdownMenuRadioItem,
+  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
 import { CaretDownIcon } from '@phosphor-icons/react'
@@ -47,8 +49,14 @@ export const keepRole = (role: Role) => {
   }
 }
 
-/** Ảnh đại diện ở góc phải, bấm vào để đổi vai trò. */
-export function RoleMenu({ role, book, onRole }: { role: Role; book: Book; onRole: (r: Role) => void }) {
+type RoleMenuProps = {
+  role: Role
+  book: Book
+  onRole: (r: Role) => void
+  /** có thì nút chỉ còn ảnh đại diện nằm bên trái, menu có thêm phần cài đặt này */ settings?: ReactNode
+}
+/** Ảnh đại diện, bấm vào để đổi vai trò. */
+export function RoleMenu({ role, book, onRole, settings }: RoleMenuProps) {
   const shift = openShift(book),
     owner = role === 'owner',
     /** người đang đứng ca lên đầu, vì chỉ người đó bán tại quầy được */ staff = [...STAFF].sort(
@@ -60,15 +68,19 @@ export function RoleMenu({ role, book, onRole }: { role: Role; book: Book; onRol
         <button
           type="button"
           className="rolepick"
-          title="Đổi vai trò"
-          aria-label={`Đang xem với vai trò ${owner ? 'chủ shop' : `nhân viên ${role}`}. Đổi vai trò`}
+          title={settings ? 'Tài khoản và cài đặt' : 'Đổi vai trò'}
+          aria-label={`Đang xem với vai trò ${owner ? 'chủ shop' : `nhân viên ${role}`}. ${settings ? 'Mở tài khoản và cài đặt' : 'Đổi vai trò'}`}
         >
           <span className="avatar">{owner ? 'SN' : role[0]}</span>
-          <span className="who">{owner ? 'Chủ shop' : `Nhân viên ${role}`}</span>
-          <CaretDownIcon size={12} />
+          {!settings && (
+            <>
+              <span className="who">{owner ? 'Chủ shop' : `Nhân viên ${role}`}</span>
+              <CaretDownIcon size={12} />
+            </>
+          )}
         </button>
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="end">
+      <DropdownMenuContent align={settings ? 'start' : 'end'}>
         <DropdownMenuRadioGroup value={role} onValueChange={(r) => r !== role && onRole(r)}>
           <DropdownMenuLabel>Xem với vai trò</DropdownMenuLabel>
           <DropdownMenuRadioItem value="owner">Chủ shop</DropdownMenuRadioItem>
@@ -81,6 +93,12 @@ export function RoleMenu({ role, book, onRole }: { role: Role; book: Book; onRol
             </DropdownMenuRadioItem>
           ))}
         </DropdownMenuRadioGroup>
+        {settings && (
+          <>
+            <DropdownMenuSeparator />
+            {settings}
+          </>
+        )}
       </DropdownMenuContent>
     </DropdownMenu>
   )

@@ -10,7 +10,7 @@ import {
   CommandShortcut,
 } from '@/components/ui/command'
 import { matches, plain } from '@/lib/utils'
-import { type Customer, type Order, type Product, STATUS, lateOrders, totalOf } from './shop'
+import { type Customer, type Order, type Product, STATUS, lateOrders, findVariant, totalOf } from './shop'
 import { type Book, byDate, millions, shortDate } from './data'
 import { loadSeen } from './kept'
 
@@ -19,8 +19,10 @@ type Props = {
   onOpenChange: (o: boolean) => void
   book: Book
   /** đơn, khách hoặc sản phẩm đang mở, không cần gợi ý lại */ current?: string
+  /** nhóm kết quả hợp với màn đang xem, đưa lên đầu */ first?: Found
   onPick: (id: string) => void
 }
+export type Found = 'Đơn hàng' | 'Khách hàng' | 'Sản phẩm' | 'Thu chi' | 'Nhà cung cấp'
 /** Một dòng kết quả. `text` là phần chữ được đem so với từ khoá. */
 type Row = { id: string; text: string; Icon: ComponentType; label: ReactNode; note: ReactNode }
 type Section = { title: string; unit: string; rows: Row[] }
@@ -97,15 +99,25 @@ function suggest(book: Book, current?: string): Section {
   }
 }
 
-/** Lúc đang gõ: đơn, khách, sản phẩm, thu chi, rồi nhà cung cấp. */
-function search(book: Book, query: string): Section[] {
+/** Nơi nhận và tên hàng trong đơn. Chỉ tìm theo phần này khi đơn đứng đầu, nếu không gõ tên hàng sẽ ra toàn đơn. */
+const inside = (book: Book, o: Order) =>
+  [
+    o.place,
+    ...o.lines.map((l) => {
+      const f = findVariant(book, l.variant)
+      return `${f.product.name} ${f.variant.name} ${f.product.sku}`
+    }),
+  ].join(' ')
+
+/** Lúc đang gõ: đơn, khách, sản phẩm, thu chi, rồi nhà cung cấp. Có `first` thì nhóm đó lên đầu. */
+function search(book: Book, query: string, first?: Found): Section[] {
   const phones = new Map(book.customers.map((c) => [c.id, c.phone]))
   const all: Section[] = [
     {
       title: 'Đơn hàng',
       unit: 'đơn',
-      rows: book.orders.map((o) =>
-        orderRow(
+      rows: book.orders.map((o) => {
+        const row = orderRow(
           o,
           <>
             {STATUS[o.status].label}
@@ -113,8 +125,9 @@ function search(book: Book, query: string): Section[] {
             <span className="max-[560px]:hidden">, {millions(totalOf(o.lines))}</span>
           </>,
           phones.get(o.customerId ?? ''),
-        ),
-      ),
+        )
+        return first === 'Đơn hàng' ? { ...row, text: `${row.text} ${inside(book, o)}` } : row
+      }),
     },
     { title: 'Khách hàng', unit: 'khách', rows: book.customers.map(customerRow) },
     { title: 'Sản phẩm', unit: 'sản phẩm', rows: book.products.map(productRow) },
@@ -154,6 +167,7 @@ function search(book: Book, query: string): Section[] {
       ],
     },
   ]
+  if (first) all.sort((a, b) => Number(b.title === first) - Number(a.title === first))
   return all.map((s) => ({
     ...s,
     rows: s.rows
@@ -165,7 +179,7 @@ function search(book: Book, query: string): Section[] {
 }
 
 /** Tìm nhanh bằng Ctrl K hoặc ⌘K: nhảy tới một đơn, khách, sản phẩm hoặc khoản thu chi bất kỳ. */
-export function QuickFind({ open, onOpenChange, book, current, onPick }: Props) {
+export function QuickFind({ open, onOpenChange, book, current, first, onPick }: Props) {
   const [query, setQuery] = useState('')
   /** các nhóm đã bấm xem hết */ const [full, setFull] = useState<string[]>([])
   /** dòng đang chọn bằng phím mũi tên */ const [at, setAt] = useState('')
@@ -192,7 +206,7 @@ export function QuickFind({ open, onOpenChange, book, current, onPick }: Props) 
   }, [open])
 
   const typed = query.trim()
-  const sections = !open ? [] : typed ? search(book, typed) : [suggest(book, current)]
+  const sections = !open ? [] : typed ? search(book, typed, first) : [suggest(book, current)]
   return (
     <CommandDialog
       open={open}
@@ -201,7 +215,7 @@ export function QuickFind({ open, onOpenChange, book, current, onPick }: Props) 
       description="Tìm đơn hàng, khách, sản phẩm hoặc khoản thu chi"
       showCloseButton={false}
       // Neo mép trên để ô nhập đứng yên khi số kết quả thay đổi.
-      className="top-[12dvh] translate-y-0"
+      className="top-[12dvh] translate-y-0 max-[860px]:top-2"
       shouldFilter={false}
       value={at}
       onValueChange={setAt}

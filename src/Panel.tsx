@@ -7,10 +7,13 @@ import { useLayer } from './back'
 const WIDE = '(min-width: 1100px)'
 
 /** Màn hình đủ rộng để đặt thêm một cột bên phải. */
-export function useWide() {
-  const [wide, setWide] = useState(() => matchMedia(WIDE).matches)
+export const useWide = () => useMedia(WIDE)
+/** Màn hẹp có thanh điều hướng nằm dưới đáy. Trùng mốc 860px trong styles.css. */
+export const useNarrow = () => useMedia('(max-width: 860px)')
+function useMedia(query: string) {
+  const [wide, setWide] = useState(() => matchMedia(query).matches)
   useEffect(() => {
-    const media = matchMedia(WIDE),
+    const media = matchMedia(query),
       update = () => setWide(media.matches)
     media.addEventListener('change', update)
     return () => media.removeEventListener('change', update)

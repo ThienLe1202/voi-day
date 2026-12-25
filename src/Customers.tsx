@@ -98,7 +98,7 @@ export function CustomersView({
         ]}
       />
       <div className="filters">
-        <InputGroup>
+        <InputGroup className="listfind">
           <InputGroupInput
             type="search"
             placeholder="Tìm tên, số điện thoại, tỉnh thành"
