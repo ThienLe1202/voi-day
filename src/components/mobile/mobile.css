@@ -368,6 +368,13 @@ html[data-app] :is([data-actions], .m-actions) > [data-slot='button'] {
   font-weight: 600;
 }
 
+.m-page .listside {
+  margin-bottom: 16px;
+}
+.m-page .listing > .actions > .mr-auto {
+  flex-basis: 100%;
+}
+
 /* Biểu mẫu ngắn thì nút lưu vẫn nằm ở đáy màn hình. */
 .m-page[data-from='bottom'] > .m-scroll,
 .m-page[data-from='bottom'] > .m-scroll > form {

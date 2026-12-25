@@ -9,6 +9,7 @@ import { Segmented, SegmentedItem } from '@/components/ui/segmented'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Textarea } from '@/components/ui/textarea'
 import { ImageIcon, PaletteIcon, StarIcon, UploadSimpleIcon, XIcon } from '@phosphor-icons/react'
+import { useApp } from '@/components/mobile'
 import { LeaveBar, useLeave } from './Leave'
 import { ICONS, MoneyField } from './Products'
 import { inkOf, photoOf } from './photos'
@@ -76,6 +77,7 @@ export function ListingDialog({
   const unlisted = book.products.filter((p) => !book.listings.some((l) => l.id === p.id))
   const start = book.products.find((p) => p.id === product) ?? unlisted[0] ?? book.products[0],
     saved = book.listings.find((l) => l.id === start.id)
+  const app = useApp()
   const [p, setP] = useState(start)
   const [v, setV] = useState<WebListing>(saved ?? blank(start))
   const [side, setSide] = useState('edit')
@@ -119,10 +121,14 @@ export function ListingDialog({
   return (
     <Dialog open onOpenChange={(o) => !o && guard.leave()}>
       <DialogContent app="page" className="sm:max-w-[1000px]" aria-describedby={undefined}>
-        <div className="flex items-center gap-3 pr-8">
-          <DialogTitle className="pr-0">{saved ? 'Sửa trang bán trên web' : 'Đăng lên web của shop'}</DialogTitle>
-          {saved && <ListingBadge state={saved.state} />}
-        </div>
+        {app ? (
+          <DialogTitle>{saved ? 'Sửa trang bán' : 'Đăng lên web'}</DialogTitle>
+        ) : (
+          <div className="flex items-center gap-3 pr-8">
+            <DialogTitle className="pr-0">{saved ? 'Sửa trang bán trên web' : 'Đăng lên web của shop'}</DialogTitle>
+            {saved && <ListingBadge state={saved.state} />}
+          </div>
+        )}
         <Segmented className="listside" value={side} onValueChange={setSide}>
           <SegmentedItem value="edit">Soạn</SegmentedItem>
           <SegmentedItem value="view">Xem trước</SegmentedItem>
@@ -325,7 +331,7 @@ export function ListingDialog({
           </div>
           <Preview key={p.id} book={book} product={p} listing={v} />
           {guard.asking && <LeaveBar guard={guard} ask="Bỏ phần đang soạn?" stay="Soạn tiếp" />}
-          <div className="actions" hidden={guard.asking}>
+          <div data-actions="" className="actions" hidden={guard.asking}>
             {tried && missing.length > 0 && (
               <span className="mr-auto text-meta text-danger">Còn {missing.length} mục cần điền trước khi đăng</span>
             )}
