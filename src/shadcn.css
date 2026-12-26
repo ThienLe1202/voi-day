@@ -96,6 +96,7 @@
   --color-card-foreground: var(--card-foreground);
   --color-popover-foreground: var(--popover-foreground);
   --color-border: var(--border);
+  --color-line: var(--line);
   --color-border-subtle: var(--border-subtle);
   --color-border-strong: var(--border-strong);
   --color-input: var(--input);

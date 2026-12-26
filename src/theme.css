@@ -106,6 +106,24 @@
   --avatar: #cde9ea;
   --avatar-foreground: #1b3e47;
   --swatch-ring: #88888866; /* viền chấm chọn màu sản phẩm */
+
+  /* Hộp Sửa trang bán */
+  --pane: #f5f6f8; /* nền cột xem trước */
+  --line: #e5e7eb; /* đường chia cột, chia thanh nút */
+  --note: #6b7280; /* dòng hướng dẫn, nhãn xem trước */
+  --quiet: #4b5563; /* nút Ẩn khỏi web */
+  --alert: #dc2626; /* Ẩn khỏi web khi rê chuột, chấm hết hàng */
+  --size-on: #eef2ff;
+  --size-on-line: #6366f1;
+  --size-on-text: #3730a3;
+  --size-off: #ffffff;
+  --size-off-line: #d1d5db;
+  --size-off-text: #9ca3af;
+  --size-out: #f3f4f6;
+  --gain: #059669;
+  --gain-soft: #ecfdf5;
+  --mock-button: #27272a; /* nút Thêm vào giỏ trong khung xem trước */
+  --photo-button: #111827a6; /* nút nằm trên ảnh */
 }
 
 .dark {
@@ -212,4 +230,22 @@
   --avatar: #1b3e47;
   --avatar-foreground: #cde9ea;
   --swatch-ring: #88888866;
+
+  /* Hộp Sửa trang bán */
+  --pane: #111113;
+  --line: #d3edf81d;
+  --note: #b0b4ba;
+  --quiet: #b0b4ba;
+  --alert: #ff9592;
+  --size-on: #2f62ff3c;
+  --size-on-line: #5472e4;
+  --size-on-text: #d6e1ff;
+  --size-off: #ffffff00;
+  --size-off-line: #d9edff40;
+  --size-off-text: #777b84;
+  --size-out: #ddeaf814;
+  --gain: #3dd68c;
+  --gain-soft: #22ff991e;
+  --mock-button: #edeef0;
+  --photo-button: #111827a6;
 }

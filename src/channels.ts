@@ -31,6 +31,8 @@ export type WebListing = {
   text: string
   price: number
   photos: string[]
+  /** màu trong từng ảnh, cùng thứ tự với `photos`; rỗng là ảnh dùng chung. Thiếu thì ảnh minh hoạ tự lấy màu của nó. */
+  photoColors?: string[]
   variants: string[]
   date: string
 }

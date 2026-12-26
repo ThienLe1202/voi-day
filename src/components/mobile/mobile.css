@@ -371,8 +371,33 @@ html[data-app] :is([data-actions], .m-actions) > [data-slot='button'] {
 .m-page .listside {
   margin-bottom: 16px;
 }
-.m-page .listing > .actions > .mr-auto {
+/* Trang trên điện thoại đã có lề và tự cuộn. */
+.m-page .listing :is(.edit, .pane) {
+  padding: 0 0 24px;
+  overflow: visible;
+}
+.m-page .listing .pane {
+  background: none;
+}
+.m-page .listing .pane > .aside {
+  display: none;
+}
+.m-page .listing > .asking {
+  padding: 12px 0;
+}
+.m-page .listing > .actions > .left {
+  order: -1;
   flex-basis: 100%;
+}
+.m-page .listing > .actions > [data-variant='ghost'] {
+  margin-left: 0;
+}
+.m-page .size {
+  min-width: 44px;
+  height: 40px;
+}
+.m-page .photos .tint[data-size] {
+  height: 36px;
 }
 
 /* Biểu mẫu ngắn thì nút lưu vẫn nằm ở đáy màn hình. */

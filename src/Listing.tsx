@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { cn } from '@/lib/utils'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -8,7 +8,7 @@ import { Input } from '@/components/ui/input'
 import { Segmented, SegmentedItem } from '@/components/ui/segmented'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Textarea } from '@/components/ui/textarea'
-import { ImageIcon, PaletteIcon, StarIcon, UploadSimpleIcon, XIcon } from '@phosphor-icons/react'
+import { EyeIcon, ImageIcon, PaletteIcon, StarIcon, UploadSimpleIcon, XIcon } from '@phosphor-icons/react'
 import { useApp } from '@/components/mobile'
 import { LeaveBar, useLeave } from './Leave'
 import { ICONS, MoneyField } from './Products'
@@ -62,6 +62,12 @@ const blank = (p: Product): WebListing => ({
   date: dayAt(0),
 })
 
+/** Màu mà ảnh thứ `i` đang chụp; chuỗi rỗng là ảnh dùng chung cho mọi màu. */
+const tintAt = (l: WebListing, i: number) =>
+  l.photoColors?.[i] ?? (l.photos[i]?.startsWith('art:') ? l.photos[i].slice(4) : '')
+/** Radix Select không nhận giá trị rỗng. */
+const ANY = 'any'
+
 /** Soạn trang bán trên web của shop, có xem trước bên cạnh. Bỏ trống `product` thì chọn một sản phẩm chưa đăng. */
 export function ListingDialog({
   book,
@@ -83,6 +89,9 @@ export function ListingDialog({
   const [side, setSide] = useState('edit')
   const [tried, setTried] = useState(false)
   const [broken, setBroken] = useState(false)
+  /** Màu đang xem ở khung xem trước. Bật tắt size của màu nào thì khung chuyển sang màu đó. */
+  const [picked, setPicked] = useState('')
+  const photosBox = useRef<HTMLDivElement>(null)
   const set = (patch: Partial<WebListing>) => setV({ ...v, ...patch })
   const colors = [...new Set(p.variants.map((x) => partsOf(x.name).color))],
     sizes = [...new Set(p.variants.flatMap((x) => partsOf(x.name).size ?? []))]
@@ -91,8 +100,22 @@ export function ListingDialog({
       const a = partsOf(x.name)
       return a.color === color && a.size === size
     })?.id
-  const flip = (ids: string[], on: boolean) =>
+  const flip = (color: string, ids: string[], on: boolean) => {
+    setPicked(color)
     set({ variants: p.variants.map((x) => x.id).filter((id) => (ids.includes(id) ? on : v.variants.includes(id))) })
+  }
+  /** Đổi thứ tự hoặc bỏ ảnh thì màu đã gán đi theo ảnh. */
+  const setPhotos = (order: number[]) =>
+    set({ photos: order.map((i) => v.photos[i]), photoColors: order.map((i) => tintAt(v, i)) })
+  const others = (i: number) => v.photos.map((_, k) => k).filter((k) => k !== i)
+  const web = book.sync['Web riêng'],
+    all = levels(book)
+  /** Lý do khách chưa mua được phân loại này; rỗng là còn hàng. */
+  const whyOut = (id: string) => {
+    const { free } = all[id]
+    return free <= 0 ? 'Hết hàng trong kho' : free <= web.buffer ? `Còn ${free}, đang giữ lại không bán` : ''
+  }
+  const profit = Math.round(v.price * (1 - web.fee / 100)) - p.cost
   const errors = {
     title: !v.title.trim() && 'Nhập tên hiển thị',
     price: !v.price && 'Nhập giá bán',
@@ -120,11 +143,15 @@ export function ListingDialog({
   const guard = useLeave(JSON.stringify(v) !== JSON.stringify(saved ?? blank(p)), onClose)
   return (
     <Dialog open onOpenChange={(o) => !o && guard.leave()}>
-      <DialogContent app="page" className="sm:max-w-[1000px]" aria-describedby={undefined}>
+      <DialogContent
+        app="page"
+        className="flex flex-col gap-0 overflow-hidden p-0 sm:max-w-[min(1000px,calc(100%-2rem))]"
+        aria-describedby={undefined}
+      >
         {app ? (
           <DialogTitle>{saved ? 'Sửa trang bán' : 'Đăng lên web'}</DialogTitle>
         ) : (
-          <div className="flex items-center gap-3 pr-8">
+          <div className="flex items-center gap-3 border-b border-line py-5 pr-16 pl-6">
             <DialogTitle className="pr-0">{saved ? 'Sửa trang bán trên web' : 'Đăng lên web của shop'}</DialogTitle>
             {saved && <ListingBadge state={saved.state} />}
           </div>
@@ -142,211 +169,267 @@ export function ListingDialog({
             save('live')
           }}
         >
-          <div className="edit">
-            {!saved && (
-              <div className="field">
-                <label className="text-sm font-medium" htmlFor="w-product">
-                  Sản phẩm trong kho
-                </label>
-                <Select
-                  value={p.id}
-                  onValueChange={(id) => {
-                    const next = book.products.find((x) => x.id === id)!
-                    setP(next)
-                    setV(blank(next))
-                    setTried(false)
-                  }}
-                >
-                  <SelectTrigger className="w-full" id="w-product">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {(unlisted.length ? unlisted : [p]).map((x) => (
-                      <SelectItem key={x.id} value={x.id}>
-                        {x.name}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-            )}
-            <div className="field">
-              <span className="text-sm font-medium">Ảnh, tối đa {MAX_PHOTOS}</span>
-              <div className="photos">
-                {v.photos.map((src, i) => (
-                  <div key={src + i}>
-                    <Photo src={src} p={p} />
-                    {i === 0 ? (
-                      <small>Ảnh chính</small>
-                    ) : (
-                      <Button
-                        type="button"
-                        variant="outline"
-                        size="icon-xs"
-                        className="bg-background"
-                        aria-label={`Đặt ảnh ${i + 1} làm ảnh chính`}
-                        onClick={() => set({ photos: [src, ...v.photos.filter((_, k) => k !== i)] })}
-                      >
-                        <StarIcon size={13} />
-                      </Button>
-                    )}
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="icon-xs"
-                      className="remove bg-background"
-                      aria-label={`Bỏ ảnh ${i + 1}`}
-                      onClick={() => set({ photos: v.photos.filter((_, k) => k !== i) })}
-                    >
-                      <XIcon size={13} />
-                    </Button>
-                  </div>
-                ))}
-                {v.photos.length < MAX_PHOTOS && (
-                  <label className="drop">
-                    <UploadSimpleIcon size={18} />
-                    Tải ảnh lên
-                    <input
-                      type="file"
-                      accept="image/*"
-                      multiple
-                      className="sr-only"
-                      onChange={(e) => {
-                        void upload(e.target.files)
-                        e.target.value = ''
-                      }}
-                    />
+          <div className="cols">
+            <div className="edit">
+              {!saved && (
+                <div className="field">
+                  <label className="text-sm font-medium" htmlFor="w-product">
+                    Sản phẩm trong kho
                   </label>
-                )}
-              </div>
-              {!v.photos.length && (
-                <Button
-                  type="button"
-                  variant="link"
-                  size="sm"
-                  className="w-fit px-0"
-                  onClick={() => set({ photos: colors.slice(0, MAX_PHOTOS).map((c) => `art:${c}`) })}
-                >
-                  <PaletteIcon size={14} />
-                  Dùng ảnh minh hoạ theo màu
-                </Button>
+                  <Select
+                    value={p.id}
+                    onValueChange={(id) => {
+                      const next = book.products.find((x) => x.id === id)!
+                      setP(next)
+                      setV(blank(next))
+                      setTried(false)
+                      setPicked('')
+                    }}
+                  >
+                    <SelectTrigger className="w-full" id="w-product">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {(unlisted.length ? unlisted : [p]).map((x) => (
+                        <SelectItem key={x.id} value={x.id}>
+                          {x.name}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
               )}
-              {v.photos.some((x) => x.startsWith('art:')) && (
-                <span className="text-meta text-muted-foreground">
-                  Ảnh minh hoạ từ Unsplash, đồ trong ảnh không đúng mẫu của hãng.
-                </span>
-              )}
-              {broken && (
-                <span className="text-meta text-danger">Có tệp không đọc được. Dùng ảnh JPG, PNG hoặc WebP.</span>
-              )}
-              {hint(errors.photos)}
-            </div>
-            <div className="field">
-              <label className="text-sm font-medium" htmlFor="w-title">
-                Tên hiển thị
-              </label>
-              <Input
-                id="w-title"
-                maxLength={90}
-                autoComplete="off"
-                value={v.title}
-                onChange={(e) => set({ title: e.target.value })}
-              />
-              {hint(errors.title)}
-            </div>
-            <div className="two">
-              <MoneyField
-                id="w-price"
-                label="Giá trên web"
-                value={v.price}
-                onChange={(price) => set({ price })}
-                error={tried && errors.price}
-              />
               <div className="field">
-                <span className="text-sm font-medium">Lãi mỗi {p.group === 'Giày' ? 'đôi' : 'cái'}</span>
-                <span className="money flex h-9 items-center text-sm">
-                  {dong(Math.round(v.price * (1 - book.sync['Web riêng'].fee / 100)) - p.cost)}
-                </span>
-              </div>
-            </div>
-            <div className="field">
-              <label className="text-sm font-medium" htmlFor="w-text">
-                Mô tả
-              </label>
-              <Textarea
-                id="w-text"
-                rows={4}
-                maxLength={600}
-                placeholder="Chất liệu, form dáng, cách chọn size"
-                value={v.text}
-                onChange={(e) => set({ text: e.target.value })}
-              />
-              {hint(errors.text)}
-            </div>
-            <fieldset className="field">
-              <legend className="mb-1 text-label">
-                {sizes.length ? 'Màu và size bán trên web' : 'Màu bán trên web'}
-              </legend>
-              {colors.map((c) => {
-                const ids = p.variants.filter((x) => partsOf(x.name).color === c).map((x) => x.id),
-                  n = ids.filter((id) => v.variants.includes(id)).length
-                return (
-                  <div key={c} className="pickrow">
-                    <label className="flex items-center gap-2 text-sm">
-                      <Checkbox
-                        checked={n === ids.length ? true : n ? 'indeterminate' : false}
-                        onCheckedChange={(on) => flip(ids, !!on)}
+                <span className="text-sm font-medium">Ảnh, tối đa {MAX_PHOTOS}</span>
+                <div className="photos" ref={photosBox}>
+                  {v.photos.map((src, i) => (
+                    <div key={src + i} data-main={i === 0 || undefined}>
+                      <div className="shot">
+                        <Photo src={src} p={p} />
+                        {i === 0 ? (
+                          <small>Ảnh chính</small>
+                        ) : (
+                          <button
+                            type="button"
+                            className="star"
+                            aria-label={`Đặt ảnh ${i + 1} làm ảnh chính`}
+                            title="Đặt làm ảnh chính"
+                            onClick={() => {
+                              setPhotos([i, ...others(i)])
+                              // Nút sao vừa bấm biến mất, nên đưa focus về ảnh chính mới.
+                              requestAnimationFrame(() =>
+                                photosBox.current?.querySelector<HTMLElement>('.tint, input')?.focus(),
+                              )
+                            }}
+                          >
+                            <StarIcon size={12} />
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          className="remove"
+                          aria-label={`Bỏ ảnh ${i + 1}`}
+                          onClick={() => setPhotos(others(i))}
+                        >
+                          <XIcon size={12} weight="bold" />
+                        </button>
+                      </div>
+                      {colors.length > 1 && (
+                        <Select
+                          value={tintAt(v, i) || ANY}
+                          onValueChange={(c) =>
+                            set({ photoColors: v.photos.map((_, k) => (k !== i ? tintAt(v, k) : c === ANY ? '' : c)) })
+                          }
+                        >
+                          <SelectTrigger
+                            size="sm"
+                            className="tint w-full gap-1 px-2 text-xs *:data-[slot=select-value]:gap-1.5 [&>svg]:size-3 data-[size=sm]:h-7"
+                            aria-label={`Màu trong ảnh ${i + 1}`}
+                          >
+                            <SelectValue />
+                          </SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value={ANY}>Mọi màu</SelectItem>
+                            {colors.map((c) => (
+                              <SelectItem key={c} value={c}>
+                                <i className="dot" style={{ background: inkOf(c)[0] }} />
+                                {c}
+                              </SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                      )}
+                    </div>
+                  ))}
+                  {v.photos.length < MAX_PHOTOS && (
+                    <label className="drop">
+                      <UploadSimpleIcon size={18} />
+                      Tải ảnh lên
+                      <input
+                        type="file"
+                        accept="image/*"
+                        multiple
+                        className="sr-only"
+                        onChange={(e) => {
+                          void upload(e.target.files)
+                          e.target.value = ''
+                        }}
                       />
-                      <i className="dot" style={{ background: inkOf(c)[0] }} />
-                      {c}
                     </label>
-                    {sizes.length > 0 && (
-                      <div className="flex flex-wrap gap-1.5">
-                        {sizes.map((s) => {
-                          const id = idOf(c, s)
-                          return (
-                            id && (
-                              <Button
+                  )}
+                </div>
+                {!v.photos.length && (
+                  <Button
+                    type="button"
+                    variant="link"
+                    size="sm"
+                    className="w-fit px-0"
+                    onClick={() =>
+                      set({ photos: colors.slice(0, MAX_PHOTOS).map((c) => `art:${c}`), photoColors: undefined })
+                    }
+                  >
+                    <PaletteIcon size={14} />
+                    Dùng ảnh minh hoạ theo màu
+                  </Button>
+                )}
+                {v.photos.some((x) => x.startsWith('art:')) && (
+                  <span className="text-meta text-muted-foreground">
+                    Ảnh minh hoạ từ Unsplash, đồ trong ảnh không đúng mẫu của hãng.
+                  </span>
+                )}
+                {broken && (
+                  <span className="text-meta text-danger">Có tệp không đọc được. Dùng ảnh JPG, PNG hoặc WebP.</span>
+                )}
+                {hint(errors.photos)}
+              </div>
+              <div className="field">
+                <label className="text-sm font-medium" htmlFor="w-title">
+                  Tên hiển thị
+                </label>
+                <Input
+                  id="w-title"
+                  maxLength={90}
+                  autoComplete="off"
+                  value={v.title}
+                  onChange={(e) => set({ title: e.target.value })}
+                />
+                {hint(errors.title)}
+              </div>
+              <div className="two pricing">
+                <MoneyField
+                  id="w-price"
+                  label="Giá trên web"
+                  value={v.price}
+                  onChange={(price) => set({ price })}
+                  error={tried && errors.price}
+                />
+                <div className="field">
+                  <span className="text-sm font-medium">Lãi mỗi {p.group === 'Giày' ? 'đôi' : 'cái'}</span>
+                  <span className="gain" data-loss={profit < 0 || undefined}>
+                    <b className="money">{dong(profit)}</b>
+                    {v.price > 0 && <small>{Math.round((profit / v.price) * 100)}%</small>}
+                  </span>
+                </div>
+              </div>
+              <div className="field">
+                <label className="text-sm font-medium" htmlFor="w-text">
+                  Mô tả
+                </label>
+                <Textarea
+                  id="w-text"
+                  rows={4}
+                  maxLength={600}
+                  placeholder="Chất liệu, form dáng, cách chọn size"
+                  value={v.text}
+                  onChange={(e) => set({ text: e.target.value })}
+                />
+                {hint(errors.text)}
+              </div>
+              <fieldset className="field">
+                <legend className="text-label">{sizes.length ? 'Màu và size bán trên web' : 'Màu bán trên web'}</legend>
+                <p className="aside">
+                  {sizes.length
+                    ? 'Bấm vào từng size để bật/tắt trên web. Size hết hàng sẽ tự động làm mờ.'
+                    : 'Bỏ chọn màu nào thì màu đó ẩn khỏi web.'}
+                </p>
+                {colors.map((c) => {
+                  const ids = p.variants.filter((x) => partsOf(x.name).color === c).map((x) => x.id),
+                    n = ids.filter((id) => v.variants.includes(id)).length
+                  return (
+                    <div key={c} className="pickrow">
+                      <label className="flex items-center gap-2 text-sm">
+                        <Checkbox
+                          checked={n === ids.length ? true : n ? 'indeterminate' : false}
+                          onCheckedChange={(on) => flip(c, ids, !!on)}
+                        />
+                        <i className="dot" style={{ background: inkOf(c)[0] }} />
+                        {c}
+                        {!sizes.length && whyOut(ids[0]) && <span className="aside">{whyOut(ids[0])}</span>}
+                      </label>
+                      {sizes.length > 0 && (
+                        <div className="flex flex-wrap gap-1.5">
+                          {sizes.map((s) => {
+                            const id = idOf(c, s)
+                            if (!id) return null
+                            const on = v.variants.includes(id),
+                              out = whyOut(id)
+                            return (
+                              <button
                                 key={s}
                                 type="button"
-                                size="sm"
-                                variant={v.variants.includes(id) ? 'soft' : 'outline'}
-                                aria-pressed={v.variants.includes(id)}
-                                aria-label={`${c}, size ${s}`}
-                                className="min-w-10 px-2"
-                                onClick={() => flip([id], !v.variants.includes(id))}
+                                className="size"
+                                aria-pressed={on}
+                                aria-label={[c, `size ${s}`, out].filter(Boolean).join(', ')}
+                                data-out={out || undefined}
+                                onClick={() => flip(c, [id], !on)}
                               >
                                 {s}
-                              </Button>
+                              </button>
                             )
-                          )
-                        })}
-                      </div>
-                    )}
-                  </div>
-                )
-              })}
-              {hint(errors.variants)}
-            </fieldset>
+                          })}
+                        </div>
+                      )}
+                    </div>
+                  )
+                })}
+                {hint(errors.variants)}
+              </fieldset>
+            </div>
+            <div className="pane">
+              <p className="aside">
+                <EyeIcon size={14} />
+                Xem trước trang web
+              </p>
+              <Preview key={p.id} book={book} product={p} listing={v} picked={picked} onPick={setPicked} />
+            </div>
           </div>
-          <Preview key={p.id} book={book} product={p} listing={v} />
-          {guard.asking && <LeaveBar guard={guard} ask="Bỏ phần đang soạn?" stay="Soạn tiếp" />}
+          {guard.asking && (
+            <div className="asking">
+              <LeaveBar guard={guard} ask="Bỏ phần đang soạn?" stay="Soạn tiếp" />
+            </div>
+          )}
           <div data-actions="" className="actions" hidden={guard.asking}>
-            {tried && missing.length > 0 && (
-              <span className="mr-auto text-meta text-danger">Còn {missing.length} mục cần điền trước khi đăng</span>
-            )}
             {live ? (
-              <Button variant="secondary" size="lg" type="button" onClick={() => save('hidden')}>
+              <Button variant="ghost" size="lg" type="button" className="hide" onClick={() => save('hidden')}>
                 Ẩn khỏi web
               </Button>
             ) : (
               <Button
-                variant="secondary"
+                variant="ghost"
                 size="lg"
                 type="button"
                 onClick={() => save(saved?.state === 'hidden' ? 'hidden' : 'draft')}
               >
                 {saved?.state === 'hidden' ? 'Lưu, vẫn ẩn' : 'Lưu nháp'}
+              </Button>
+            )}
+            {tried && missing.length > 0 && (
+              <span className="left text-meta text-danger">Còn {missing.length} mục cần điền trước khi đăng</span>
+            )}
+            {/* Trên điện thoại trang đã có nút đóng. */}
+            {!app && (
+              <Button variant="outline" size="lg" type="button" className="ml-auto" onClick={guard.leave}>
+                Huỷ
               </Button>
             )}
             <Button size="lg" type="submit">
@@ -360,23 +443,35 @@ export function ListingDialog({
 }
 
 /** Trang sản phẩm như khách thấy trên web của shop. */
-function Preview({ book, product: p, listing: v }: { book: Book; product: Product; listing: WebListing }) {
+function Preview({
+  book,
+  product: p,
+  listing: v,
+  picked,
+  onPick,
+}: {
+  book: Book
+  product: Product
+  listing: WebListing
+  picked: string
+  onPick: (color: string) => void
+}) {
   const all = levels(book),
     { buffer } = book.sync['Web riêng'],
     shown = p.variants
       .filter((x) => v.variants.includes(x.id))
       .map((x) => ({ ...partsOf(x.name), left: Math.max(0, all[x.id].free - buffer) }))
   const colors = [...new Set(shown.map((x) => x.color))],
-    [picked, setPicked] = useState(''),
     [size, setSize] = useState(''),
-    [at, setAt] = useState(0)
-  const color = colors.includes(picked) ? picked : colors[0],
+    [seen, setSeen] = useState('')
+  // Chưa ai chọn màu thì lấy màu của ảnh chính, để ảnh và tên màu luôn khớp nhau.
+  const color = [picked, tintAt(v, 0)].find((c) => colors.includes(c)) ?? colors[0],
     mine = shown.filter((x) => x.color === color),
     choice = mine.length === 1 ? mine[0] : mine.find((x) => x.size === size)
+  const at = [v.photos.indexOf(seen), v.photos.findIndex((_, i) => tintAt(v, i) === color), 0].find((i) => i >= 0)!
   const choose = (c: string) => {
-    setPicked(c)
-    const i = v.photos.indexOf(`art:${c}`)
-    if (i >= 0) setAt(i)
+    onPick(c)
+    setSeen('')
   }
   return (
     <section className="preview" aria-label="Xem trước trang bán">
@@ -386,7 +481,7 @@ function Preview({ book, product: p, listing: v }: { book: Book; product: Produc
         <span>Áo</span>
         <span>Quần</span>
       </header>
-      <Photo src={v.photos[at] ?? v.photos[0]} p={p} className="main" />
+      <Photo src={v.photos[at]} p={p} className="main" />
       {v.photos.length > 1 && (
         <div className="thumbs">
           {v.photos.map((src, i) => (
@@ -394,8 +489,8 @@ function Preview({ book, product: p, listing: v }: { book: Book; product: Produc
               key={src + i}
               type="button"
               aria-label={`Xem ảnh ${i + 1}`}
-              aria-pressed={i === (v.photos[at] ? at : 0)}
-              onClick={() => setAt(i)}
+              aria-pressed={i === at}
+              onClick={() => setSeen(src)}
             >
               <Photo src={src} p={p} />
             </button>
