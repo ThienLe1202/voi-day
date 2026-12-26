@@ -1390,8 +1390,27 @@ html[data-app] main:has(> .m-dash) > .topbar:not(:has(+ .m-pagetabs)) {
   margin-inline: -16px;
   padding-inline: 16px;
 }
-.m-dash .kinds .tile footer {
-  padding-top: 12px;
+.m-dash .fixcard {
+  border-radius: 14px;
+}
+.m-dash .fixcard label {
+  min-height: 44px;
+  margin-top: 4px;
+}
+.m-dash .fixcard > svg {
+  display: none;
+}
+.m-dash .fixcard .do {
+  flex: 1 1 100%;
+  flex-direction: column-reverse;
+  align-items: stretch;
+}
+.m-dash .fixcard .do button {
+  height: 44px;
+}
+.m-cell-body .versus-bar {
+  height: 8px;
+  margin: 4px 0;
 }
 .m-dash [data-slot='tabs-content'] {
   display: grid;

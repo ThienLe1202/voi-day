@@ -140,9 +140,9 @@ export function StockList({ book, gaps, onOpen, onSync }: Props) {
             Tồn trên các kênh
           </h2>
           {drifted > 1 && (
-            <button type="button" className="m-text" onClick={() => sync()}>
+            <Button className="h-11" onClick={() => sync()}>
               Đồng bộ cả {drifted}
-            </button>
+            </Button>
           )}
         </header>
         <div className="my-3">
@@ -239,10 +239,10 @@ export function StockList({ book, gaps, onOpen, onSync }: Props) {
             Tất cả<span className="count ml-0">{entries.length}</span>
           </SegmentedItem>
         </Segmented>
-        {drifted > 1 && (
-          <Button variant="secondary" className="max-[860px]:h-10" onClick={() => sync()}>
+        {drifted > 0 && (
+          <Button className="max-[860px]:h-10" onClick={() => sync()}>
             <ArrowsClockwiseIcon size={16} />
-            Đồng bộ cả {drifted}
+            {drifted > 1 ? `Đồng bộ cả ${drifted}` : 'Đồng bộ 1 sản phẩm'}
           </Button>
         )}
       </div>
@@ -363,7 +363,7 @@ function StockRow({
         </div>
         {drift.length > 0 && (
           <Button
-            variant="soft"
+            variant="ghost"
             size="sm"
             className="act max-[860px]:h-10"
             aria-label={`Đồng bộ ${p.name}`}

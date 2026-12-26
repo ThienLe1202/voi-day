@@ -1,6 +1,7 @@
-import { type ReactNode, useState } from 'react'
+import { type ReactNode, useRef, useState } from 'react'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
+import { Checkbox } from '@/components/ui/checkbox'
 import { InputGroup, InputGroupAddon, InputGroupInput } from '@/components/ui/input-group'
 import { Segmented, SegmentedItem } from '@/components/ui/segmented'
 import { Select, SelectContent, SelectItem, SelectSeparator, SelectTrigger, SelectValue } from '@/components/ui/select'
@@ -16,8 +17,8 @@ import {
   ShoppingBagIcon,
   StorefrontIcon,
   TiktokLogoIcon,
+  WarningCircleIcon,
 } from '@phosphor-icons/react'
-import { DayBars, salesByDay } from './Bars'
 import { ListingBadge, Photo, STATE } from './Listing'
 import { type LostActions, LostList } from './Lost'
 import { Panel } from './Panel'
@@ -79,18 +80,18 @@ type Props = {
   onOpen: (id: string) => void
   onEdit: (product: string) => void
   onSync: (c: Online) => void
+  /** sửa mọi phân loại lệch của kênh, kèm bật hoặc giữ tắt tự đồng bộ */ onFix: (c: Online, auto: boolean) => void
   onSyncStock: (p?: Product) => void
   lost: LostActions
 }
 
-export function ChannelsView({ lost, book, tab, setTab, openId, onOpen, onEdit, onSync, onSyncStock }: Props) {
+export function ChannelsView({ lost, book, tab, setTab, openId, onOpen, onEdit, onSync, onFix, onSyncStock }: Props) {
   const app = useApp()
   const all = levels(book),
     gaps = Object.fromEntries(ONLINE.map((c) => [c, gapsOf(book, c, all)])) as Record<Online, Gap[]>
   const wrong = ONLINE.filter((c) => gaps[c].length),
     over = ONLINE.reduce((n, c) => n + gaps[c].filter((g) => g.over).length, 0)
-  const live = book.listings.filter((l) => l.state === 'live').length,
-    loose = book.market.filter((m) => !m.productId).length
+  const loose = book.market.filter((m) => !m.productId).length
   return (
     <Dash on={tab === 'all'}>
       <PageHead
@@ -114,18 +115,12 @@ export function ChannelsView({ lost, book, tab, setTab, openId, onOpen, onEdit, 
       <Tabs className="gap-0" value={tab} onValueChange={(v) => setTab(v as ChannelTab)}>
         <TabsList variant="line" className="scrolltabs mb-4">
           <TabsTrigger value="all">Tổng quan</TabsTrigger>
-          <TabsTrigger value="web">
-            {app ? 'Web' : 'Web của shop'}
-            <span className="count">{live}</span>
-          </TabsTrigger>
-          <TabsTrigger value="market">
-            {app ? 'Sàn' : 'Shopee, TikTok Shop'}
-            <span className="count">{book.market.length}</span>
-          </TabsTrigger>
+          <TabsTrigger value="web">{app ? 'Web' : 'Web của shop'}</TabsTrigger>
+          <TabsTrigger value="market">{app ? 'Sàn' : 'Shopee, TikTok Shop'}</TabsTrigger>
         </TabsList>
         <TabsContent value={tab} className="min-w-0">
           {tab === 'all' && (
-            <Overview book={book} gaps={gaps} onOpen={onOpen} onSync={onSync} onSyncStock={onSyncStock} />
+            <Overview book={book} gaps={gaps} onOpen={onOpen} onSync={onSync} onFix={onFix} onSyncStock={onSyncStock} />
           )}
           {tab === 'web' && <WebList book={book} onEdit={onEdit} />}
           {tab === 'market' && <MarketList book={book} openId={openId} onOpen={onOpen} loose={loose} />}
@@ -140,12 +135,14 @@ function Overview({
   gaps,
   onOpen,
   onSync,
+  onFix,
   onSyncStock,
 }: {
   book: Book
   gaps: Record<Online, Gap[]>
   onOpen: (id: string) => void
   onSync: (c: Online) => void
+  onFix: (c: Online, auto: boolean) => void
   onSyncStock: (p?: Product) => void
 }) {
   const app = useApp()
@@ -154,16 +151,49 @@ function Overview({
     all = levels(book),
     orders = book.orders.filter((o) => -offsetOf(o.date) < n),
     total = measure(book, orders).revenue
-  const series = CHANNELS.map((c) => salesByDay(book, n, c)),
-    top = Math.max(...series.flat().map((d) => d.total))
+  const heading = useRef<HTMLHeadingElement>(null)
+  /** Thứ tự kênh luôn theo 30 ngày, để đổi khoảng thời gian thì chỉ thanh đổi độ dài, dòng đứng yên. */
+  const month = (c: Channel) =>
+    measure(
+      book,
+      book.orders.filter((o) => o.channel === c && -offsetOf(o.date) < 30),
+    ).revenue
+  /** Một thang đo cho cả bốn kênh, bắt đầu từ 0. */
+  const rows = CHANNELS.map((c) => ({
+      c,
+      online: c !== 'Cửa hàng' ? c : null,
+      m: measure(
+        book,
+        orders.filter((o) => o.channel === c),
+      ),
+    })).sort((a, b) => month(b.c) - month(a.c)),
+    top = Math.max(...rows.map((r) => r.m.revenue)),
+    width = (revenue: number) => `${top ? (revenue / top) * 100 : 0}%`
+  const fixes = ONLINE.filter((c) => gaps[c].length).map((c) => (
+    <FixCard
+      key={c}
+      c={c}
+      sync={book.sync[c]}
+      gaps={gaps[c]}
+      onOpen={() => onOpen(c)}
+      onFix={(auto) => {
+        onFix(c, auto)
+        // Khung lỗi biến mất sau khi sửa, nên đưa con trỏ bàn phím về tiêu đề kế tiếp.
+        heading.current?.focus({ preventScroll: true })
+      }}
+    />
+  ))
   const stock = <StockList book={book} gaps={gaps} onOpen={onOpen} onSync={onSyncStock} />
   if (app)
     return (
       <>
+        {fixes}
         {stock}
         <section className="tile">
           <header>
-            <h2>So sánh các kênh</h2>
+            <h2 ref={heading} tabIndex={-1} className="outline-none">
+              So sánh các kênh
+            </h2>
           </header>
           <div className="my-3">
             <Chips
@@ -174,12 +204,7 @@ function Overview({
             />
           </div>
           <ListGroup>
-            {CHANNELS.map((c) => {
-              const m = measure(
-                  book,
-                  orders.filter((o) => o.channel === c),
-                ),
-                online = c !== 'Cửa hàng' ? c : null
+            {rows.map(({ c, m, online }) => {
               return (
                 <Cell
                   key={c}
@@ -190,6 +215,7 @@ function Overview({
                   }
                   title={c}
                   value={dong(m.revenue)}
+                  bar={width(m.revenue)}
                   note={
                     <span>
                       {m.count} đơn, lãi {millions(m.profit)}
@@ -209,88 +235,148 @@ function Overview({
     )
   return (
     <>
-      <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
-        <h2 className="text-heading">So sánh các kênh</h2>
-        <Segmented className="w-fit" value={period} onValueChange={setPeriod}>
-          {['7', '14', '30'].map((d) => (
-            <SegmentedItem key={d} value={d}>
-              {d} ngày
-            </SegmentedItem>
-          ))}
-        </Segmented>
-      </div>
-      <div className="kinds">
-        {CHANNELS.map((c, i) => {
-          const m = measure(
-              book,
-              orders.filter((o) => o.channel === c),
-            ),
-            online = c !== 'Cửa hàng' ? c : null
-          const selling = book.products.map((p) => onSale(book, c, p, all)).filter((x) => x !== null)
-          return (
-            <section key={c} className="tile">
-              <header>
-                <ChannelIcon c={c} size={18} />
-                <h3>
+      {fixes}
+      <section className="tile versus" aria-labelledby="compare-title">
+        <header>
+          <div className="mr-auto">
+            <h2 id="compare-title" ref={heading} tabIndex={-1} className="outline-none">
+              So sánh các kênh
+            </h2>
+            <p>Doanh thu {n} ngày qua, mọi thanh dùng chung một thang đo.</p>
+          </div>
+          <Segmented className="w-fit" value={period} onValueChange={setPeriod} aria-label="Khoảng thời gian">
+            {['7', '14', '30'].map((d) => (
+              <SegmentedItem key={d} value={d}>
+                {d} ngày
+              </SegmentedItem>
+            ))}
+          </Segmented>
+        </header>
+        <ul>
+          {rows.map(({ c, m, online }) => {
+            const selling = book.products.reduce((s, p) => s + (onSale(book, c, p, all) ?? 0), 0)
+            return (
+              <li key={c}>
+                <div className="who">
+                  <ChannelIcon c={c} size={18} />
+                  <h3>
+                    {online ? (
+                      <Button variant="inline" size="inline" className="rowbtn" onClick={() => onOpen(online)}>
+                        {c}
+                      </Button>
+                    ) : (
+                      <a className="hover:underline" href="#cua-hang">
+                        {c}
+                      </a>
+                    )}
+                  </h3>
+                  {online ? <SyncBadge sync={book.sync[online]} gaps={gaps[online]} /> : <Badge>Bán tại quầy</Badge>}
+                </div>
+                <div className="sum">
+                  <span className="versus-bar">
+                    <i style={{ width: width(m.revenue) }} />
+                  </span>
+                  <b className="money">{millions(m.revenue)}</b>
+                  <small>{percent(total ? m.revenue / total : 0)}</small>
+                </div>
+                <dl>
+                  <div>
+                    <dt>Đơn</dt>
+                    <dd>{m.count}</dd>
+                  </div>
+                  <div>
+                    <dt>Lãi sau phí</dt>
+                    <dd className="money">{millions(m.profit)}</dd>
+                  </div>
+                  <div>
+                    <dt>Đang bán</dt>
+                    <dd>{selling} món</dd>
+                  </div>
+                </dl>
+                <div className="sync">
                   {online ? (
-                    <Button variant="inline" size="inline" className="rowbtn" onClick={() => onOpen(online)}>
-                      {c}
-                    </Button>
+                    <>
+                      <small>
+                        {book.sync[online].auto ? 'Tự đồng bộ' : 'Đang tắt tự đồng bộ'}, {agoText(book.sync[online].at)}
+                      </small>
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        className="max-[860px]:h-10"
+                        aria-label={`Đồng bộ ${online}`}
+                        onClick={() => onSync(online)}
+                      >
+                        <ArrowsClockwiseIcon size={14} />
+                        Đồng bộ
+                      </Button>
+                    </>
                   ) : (
-                    <a className="hover:underline" href="#cua-hang">
-                      {c}
-                    </a>
+                    <>
+                      <small>Tồn đang bày tại cửa hàng</small>
+                      <Button asChild variant="ghost" size="sm" className="max-[860px]:h-10">
+                        <a href="#cua-hang">Mở cửa hàng</a>
+                      </Button>
+                    </>
                   )}
-                </h3>
-                {online ? <SyncBadge sync={book.sync[online]} gaps={gaps[online]} /> : <Badge>Bán tại quầy</Badge>}
-              </header>
-              <div className="mt-3 flex items-baseline gap-2">
-                <span className="money text-figure">{millions(m.revenue)}</span>
-                <span className="text-meta text-muted-foreground">
-                  {percent(total ? m.revenue / total : 0)} doanh thu
-                </span>
-              </div>
-              <DayBars days={series[i]} top={top} at={null} setAt={() => {}} still />
-              <dl className="cells">
-                <div>
-                  <dt>Đơn</dt>
-                  <dd>{m.count}</dd>
                 </div>
-                <div>
-                  <dt>Lãi sau phí</dt>
-                  <dd className="money">{millions(m.profit)}</dd>
-                </div>
-                <div>
-                  <dt>Đang bán</dt>
-                  <dd>{selling.reduce((s, x) => s + x, 0)} món</dd>
-                </div>
-              </dl>
-              <footer>
-                {online ? (
-                  <>
-                    <span>
-                      {book.sync[online].auto ? 'Tự đồng bộ' : 'Đang tắt tự đồng bộ'}, {agoText(book.sync[online].at)}
-                    </span>
-                    <Button variant={gaps[online].length ? 'soft' : 'ghost'} size="sm" onClick={() => onSync(online)}>
-                      <ArrowsClockwiseIcon size={14} />
-                      Đồng bộ
-                    </Button>
-                  </>
-                ) : (
-                  <>
-                    <span>Tồn đang bày tại cửa hàng</span>
-                    <Button asChild variant="ghost" size="sm">
-                      <a href="#cua-hang">Mở cửa hàng</a>
-                    </Button>
-                  </>
-                )}
-              </footer>
-            </section>
-          )
-        })}
-      </div>
+              </li>
+            )
+          })}
+        </ul>
+      </section>
       {stock}
     </>
+  )
+}
+
+/** Kênh đang hiện sai tồn: nói nguyên nhân, sửa ngay tại chỗ và chọn bật lại tự đồng bộ để không lệch lần nữa. */
+function FixCard({
+  c,
+  sync,
+  gaps,
+  onFix,
+  onOpen,
+}: {
+  c: Online
+  sync: Sync
+  gaps: Gap[]
+  onFix: (auto: boolean) => void
+  onOpen: () => void
+}) {
+  const [auto, setAuto] = useState(true)
+  return (
+    <section className="fixcard" aria-labelledby={`fix-${c}`}>
+      <WarningCircleIcon size={20} weight="fill" aria-hidden="true" />
+      <div className="why">
+        <h2 id={`fix-${c}`}>
+          {c} lệch {gaps.length} phân loại
+        </h2>
+        <p>
+          {sync.auto
+            ? `Lần đồng bộ cuối là ${agoText(sync.at)}.`
+            : `Tự đồng bộ đang tắt, lần cuối ${agoText(sync.at)}, nên số tồn trên kênh đã cũ.`}
+        </p>
+        {!sync.auto && (
+          <label>
+            <Checkbox checked={auto} onCheckedChange={(on) => setAuto(on === true)} />
+            Bật lại tự đồng bộ để không lệch lần nữa
+          </label>
+        )}
+      </div>
+      <div className="do">
+        <Button variant="ghost" onClick={onOpen}>
+          Xem chi tiết
+        </Button>
+        <Button
+          variant="outline"
+          className="border-destructive bg-card text-danger hover:bg-card hover:text-danger hover:underline"
+          onClick={() => onFix(sync.auto || auto)}
+        >
+          <ArrowsClockwiseIcon size={16} />
+          Xử lý {gaps.length} phân loại
+        </Button>
+      </div>
+    </section>
   )
 }
 
@@ -360,7 +446,10 @@ function WebList({ book, onEdit }: { book: Book; onEdit: (product: string) => vo
             <SelectItem value="none">Chưa đăng</SelectItem>
           </SelectContent>
         </Select>
-        <span className="text-meta text-muted-foreground">Bấm một sản phẩm để soạn và xem trước trang bán.</span>
+        <span className="text-meta text-muted-foreground">
+          {book.listings.filter((l) => l.state === 'live').length} sản phẩm đang bán trên web. Bấm một sản phẩm để soạn
+          và xem trước trang bán.
+        </span>
       </div>
       {rows.length ? (
         <Table>
@@ -492,7 +581,8 @@ function MarketList({
   return (
     <>
       <p className="mb-4 max-w-[68ch] text-meta text-muted-foreground">
-        Tin bán được đăng và sửa trên chính sàn đó. Ở đây bạn nối tin với sản phẩm trong kho để theo dõi tồn và đơn.
+        Có {book.market.length} tin bán trên hai sàn. Tin được đăng và sửa trên chính sàn đó. Ở đây bạn nối tin với sản
+        phẩm trong kho để theo dõi tồn và đơn.
         {loose > 0 && ` Còn ${loose} tin chưa nối.`}
       </p>
       <div className="filters">

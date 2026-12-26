@@ -1519,45 +1519,151 @@
   }
 
   /* Kênh bán, cửa hàng */
-  .kinds {
-    display: grid;
-    gap: var(--gap-card);
+  /* Kênh đang hiện sai tồn: khung duy nhất có nền màu trên trang, kèm nút sửa tại chỗ. */
+  .fixcard {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+    margin-bottom: var(--gap-card);
+    padding: 16px var(--pad);
+    border: 1px solid var(--destructive);
+    border-radius: 12px;
+    background: var(--danger-soft);
+    font-size: 14px;
+    line-height: 20px;
   }
-  @container main (min-width: 700px) {
-    .kinds {
-      grid-template-columns: 1fr 1fr;
-    }
+  .fixcard > svg {
+    flex: none;
+    margin-top: 2px;
+    color: var(--danger);
   }
-  .kinds h3 {
-    margin: 0 auto 0 0;
+  .fixcard .why {
+    flex: 1 1 300px;
+    min-width: 0;
+  }
+  .fixcard h2 {
+    margin: 0;
     font-size: var(--type-subhead);
     font-weight: 600;
-    line-height: var(--type-subhead-line);
+    line-height: 24px;
   }
-  .mini-sales {
-    height: 72px !important;
-    margin: 16px 0 0 !important;
-    padding: 0;
+  .fixcard label {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    width: fit-content;
+    margin-top: 8px;
+    font-weight: 500;
+    cursor: pointer;
   }
-  .mini-sales i {
-    width: calc(100% - 3px);
+  .fixcard .do {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    margin-left: auto;
   }
-  .kinds .cells {
-    margin: 0;
-    padding: 16px 0 !important;
+  /* So sánh các kênh: mỗi kênh một dòng, thanh doanh thu cùng gốc 0 và cùng thang đo. */
+  .versus > header {
+    flex-wrap: wrap;
+    gap: 12px;
+    margin-bottom: 8px;
+  }
+  .versus > header h2 {
+    font-size: var(--type-heading);
+    font-weight: 600;
+    line-height: var(--type-heading-line);
+    letter-spacing: -0.025em;
+  }
+  .versus > header p {
+    font-size: 13px;
+    line-height: 18px;
+    color: var(--muted-foreground);
+  }
+  .versus li {
+    display: grid;
+    gap: 8px 24px;
+    padding: 16px 0;
     border-top: 1px solid var(--border-subtle);
   }
-  .kinds dt {
+  .versus li:last-child {
+    padding-bottom: 0;
+  }
+  .versus .who {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+  }
+  .versus h3 {
+    margin: 0;
+    font-size: 14px;
+    font-weight: 600;
+    line-height: 20px;
+  }
+  .versus small,
+  .versus dt {
+    font-size: 13px;
+    line-height: 18px;
     color: var(--muted-foreground);
   }
-  .kinds dd {
-    margin: 0;
-    font-weight: 600;
+  .versus .sum {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 64px 48px;
+    align-items: center;
+    gap: 8px;
+    text-align: right;
     font-variant-numeric: tabular-nums;
   }
-  .kinds .tile footer {
-    padding-top: 16px;
-    color: var(--muted-foreground);
+  .versus .sum b {
+    font-size: 16px;
+    font-weight: 600;
+    line-height: 24px;
+  }
+  .versus-bar {
+    display: block;
+    height: 12px;
+  }
+  .versus-bar i {
+    display: block;
+    height: 100%;
+    border-radius: 0 4px 4px 0;
+    background: var(--chart-in);
+    transition: width 0.24s cubic-bezier(0.2, 0, 0, 1);
+  }
+  .versus dl {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 12px;
+    margin: 0;
+  }
+  .versus dl > div {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    column-gap: 6px;
+  }
+  .versus dd {
+    margin: 0;
+    font-size: 14px;
+    font-weight: 600;
+    line-height: 20px;
+    font-variant-numeric: tabular-nums;
+  }
+  .versus .sync {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  .versus .sync [data-slot='button'] {
+    margin-right: -10px;
+  }
+  @container main (min-width: 640px) {
+    .versus li {
+      grid-template-columns: minmax(0, 5fr) minmax(0, 6fr);
+      align-items: center;
+    }
   }
   /* Tồn trên các kênh: tên và số còn bán được, câu nói kênh nào lệch, nút đồng bộ. Mở dòng ra mới thấy số từng kênh. */
   .stockbar {

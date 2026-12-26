@@ -29,6 +29,7 @@ type CellProps = {
   /** ảnh hoặc icon bên trái */ media?: ReactNode
   title: ReactNode
   /** số tiền hoặc giá trị, thẳng hàng với tên */ value?: ReactNode
+  /** thanh so sánh dưới tên, bề rộng tính theo dòng lớn nhất */ bar?: string
   note?: ReactNode
   /** nhãn hoặc chữ phụ ở mép phải của dòng `note` */ noteEnd?: ReactNode
   /** nhãn trạng thái, thẳng hàng với dòng cuối */ badges?: ReactNode
@@ -45,6 +46,7 @@ export function Cell({
   media,
   title,
   value,
+  bar,
   note,
   noteEnd,
   foot,
@@ -63,6 +65,11 @@ export function Cell({
           <span className="m-cell-title">{title}</span>
           {value !== undefined && <span className="m-cell-value">{value}</span>}
         </span>
+        {bar && (
+          <span className="versus-bar" aria-hidden="true">
+            <i style={{ width: bar }} />
+          </span>
+        )}
         {noteEnd ? (
           <span className="m-cell-line m-cell-pair">
             <span className="m-cell-note">{note}</span>

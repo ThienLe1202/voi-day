@@ -11,6 +11,8 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
 import {
+  ArrowDownRightIcon,
+  ArrowUpRightIcon,
   ArrowsLeftRightIcon,
   BellIcon,
   BookmarkSimpleIcon,
@@ -360,6 +362,11 @@ export function App() {
   const online = ONLINE.find((c) => c === openId),
     tin = book.market.find((m) => m.id === openId)
   const syncNow = (c: Online) => save(`Đã đồng bộ ${c}`, push(book, c)),
+    fixChannel = (c: Online, auto: boolean) =>
+      save(
+        auto && !book.sync[c].auto ? `Đã đồng bộ ${c} và bật lại tự đồng bộ` : `Đã đồng bộ ${c}`,
+        setSync(push(book, c), c, { auto }),
+      ),
     syncStock = (p?: Product) =>
       p ? save(`Đã đồng bộ ${p.name}`, pushProduct(book, p)) : save('Đã đồng bộ mọi kênh đang lệch', pushAll(book))
   const lostActions: LostActions = {
@@ -642,14 +649,16 @@ export function App() {
             </nav>
             <div className="pins">
               <h2>
-                Đã ghim
-                <BookmarkSimpleIcon size={14} />
+                Khoản thu chi đã ghim
+                <BookmarkSimpleIcon size={14} aria-hidden="true" />
               </h2>
               {pinned.map((t) => (
                 <button key={t.id} onClick={() => setOpenId(t.id)}>
-                  <BookmarkSimpleIcon size={16} />
-                  <span>{t.name}</span>
-                  <small className="money">{millions(t.amount)}</small>
+                  {t.kind === 'in' ? <ArrowUpRightIcon size={16} /> : <ArrowDownRightIcon size={16} />}
+                  <span title={t.name}>{t.name}</span>
+                  <small className="money">
+                    {t.kind === 'in' ? 'Phải thu' : 'Phải trả'} {millions(t.amount)}, {shortDate(t.date)}
+                  </small>
                 </button>
               ))}
               {!pinned.length && <p>Mở một khoản rồi bấm dấu trang để ghim.</p>}
@@ -857,6 +866,7 @@ export function App() {
               onOpen={open}
               onEdit={(product) => setListing({ product })}
               onSync={syncNow}
+              onFix={fixChannel}
               onSyncStock={syncStock}
               lost={lostActions}
             />

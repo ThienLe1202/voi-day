@@ -17,33 +17,11 @@ export function salesByDay(b: Book, n: number, channel?: Channel): Day[] {
   return days
 }
 
-/** Một cột mỗi ngày; cột đang xem đậm màu, mặc định là hôm nay. `still` là bản thu nhỏ chỉ để nhìn. */
-export function DayBars({
-  days,
-  at,
-  setAt,
-  still,
-  top = 0,
-}: {
-  days: Day[]
-  at: number | null
-  setAt: (i: number | null) => void
-  still?: boolean
-  /** mốc cao nhất dùng chung khi đặt nhiều biểu đồ cạnh nhau */ top?: number
-}) {
+/** Một cột mỗi ngày; cột đang xem đậm màu, mặc định là hôm nay. */
+export function DayBars({ days, at, setAt }: { days: Day[]; at: number | null; setAt: (i: number | null) => void }) {
   const last = days.length - 1,
-    max = Math.max(...days.map((d) => d.total), top, 1),
+    max = Math.max(...days.map((d) => d.total), 1),
     gap = days.length > 20 ? 5 : days.length > 7 ? 3 : 1
-  if (still)
-    return (
-      <div className="sales mini-sales" aria-hidden="true">
-        {days.map((d, i) => (
-          <div key={d.date} title={`${shortDate(d.date)}: ${dong(d.total)}`} data-on={i === last ? '' : undefined}>
-            <i style={{ height: `${Math.max(d.total ? 3 : 0, (d.total / max) * 100)}%` }} />
-          </div>
-        ))}
-      </div>
-    )
   return (
     <div
       className="sales"
