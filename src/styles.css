@@ -868,35 +868,52 @@
   .mini td[data-state='low'] {
     font-weight: 600;
   }
-  /* Bảng gộp theo màu: dòng màu đứng yên, các size hiện ra ngay bên dưới. */
+  /* Tồn từng phân loại: cột số rộng theo chữ đầu cột và cách nhau đều, phần còn lại dành cho tên. */
+  .stocks :is(th, td):not(:first-child) {
+    padding-left: 14px;
+    white-space: nowrap;
+  }
+  .stocks thead th:first-child {
+    width: 100%;
+  }
+  /* Bảng gộp theo màu: dòng màu đứng yên, các size hiện ra ngay bên dưới.
+     Bảng rộng hơn khung 8px mỗi bên để nền và viền chọn không dính vào chữ, còn chữ và đường kẻ vẫn thẳng hàng với khung. */
   .bycolor {
-    table-layout: fixed;
+    width: calc(100% + 16px);
+    margin-inline: -8px;
   }
-  .bycolor thead th {
-    width: 20%;
+  .bycolor :is(th, td) {
+    border: 0;
   }
-  .bycolor thead th:first-child {
-    width: 36%;
+  .bycolor :is(th, td):first-child {
+    padding-left: 8px;
   }
-  .bycolor thead th:nth-child(2) {
-    width: 13%;
+  .bycolor :is(th, td):last-child {
+    padding-right: 8px;
   }
-  .bycolor thead th:nth-child(4) {
-    width: 11%;
+  .bycolor tr {
+    position: relative;
+  }
+  .bycolor tr::after {
+    content: '';
+    position: absolute;
+    inset: auto 8px 0;
+    height: 1px;
+    background: var(--border-subtle);
+    pointer-events: none;
   }
   .bycolor .color {
-    position: relative;
     cursor: pointer;
-  }
-  .bycolor .color:hover {
-    background: var(--subtle);
   }
   .bycolor .color :is(th, td) {
     font-weight: 500;
     vertical-align: top;
   }
+  /* Dòng ghi size hết nằm dưới các con số nên được chạy ngang qua cột bên cạnh, không xuống dòng. */
   .bycolor .color em {
+    width: 0;
     margin: 2px 0 0 18px;
+    white-space: nowrap;
   }
   .bycolor button {
     display: flex;
@@ -908,14 +925,18 @@
   .bycolor button::after {
     content: '';
     position: absolute;
-    inset: 0;
+    inset: 2px 0 3px;
+    border-radius: 6px;
+  }
+  .bycolor button:hover::after {
+    background: var(--subtle);
   }
   .bycolor button:focus-visible {
     outline: none;
   }
   .bycolor button:focus-visible::after {
     outline: 2px solid var(--ring);
-    border-radius: 4px;
+    outline-offset: -1px;
   }
   .bycolor button svg {
     flex: none;
@@ -926,7 +947,7 @@
     rotate: 90deg;
   }
   .bycolor tr:not(.color) th[scope='row'] {
-    padding-left: 18px;
+    padding-left: 26px;
   }
   .bycolor tbody tr:not(.color) {
     animation: sizes-in 160ms ease-out;

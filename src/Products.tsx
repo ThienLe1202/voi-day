@@ -334,6 +334,8 @@ export type StockTask =
 const MARK = { out: 'Hết', low: 'Sắp hết' } as const
 /** Từ số này trở xuống thì mở sẵn mọi màu, nhiều hơn thì gộp lại để khung không dài. */
 const FEW_VARIANTS = 6
+const some = (sizes: string[]) =>
+  sizes.slice(0, 3).join(', ') + (sizes.length > 3 ? ` và ${sizes.length - 3} size khác` : '')
 
 /** Tồn từng phân loại, gộp theo màu. Dòng màu ghi sẵn size nào hết hoặc sắp hết nên không cần mở cũng thấy. */
 function VariantTable({ product: p, all }: { product: Product; all: ReturnType<typeof levels> }) {
@@ -356,7 +358,7 @@ function VariantTable({ product: p, all }: { product: Product; all: ReturnType<t
     </tr>
   )
   return (
-    <table className={cn('mini', grouped && 'bycolor')}>
+    <table className={cn('mini stocks', grouped && 'bycolor')}>
       <thead>
         <tr>
           <th>{grouped ? 'Màu, size' : 'Phân loại'}</th>
@@ -390,7 +392,7 @@ function VariantTable({ product: p, all }: { product: Product; all: ReturnType<t
                       (s) =>
                         sizes(s).length > 0 && (
                           <em key={s} data-state={s}>
-                            {MARK[s]} size {sizes(s).join(', ')}
+                            {MARK[s]} size {some(sizes(s))}
                           </em>
                         ),
                     )}
