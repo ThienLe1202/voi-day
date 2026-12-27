@@ -52,6 +52,12 @@ export function SlipDialog({
                 )}
                 <dt>Nơi nhận</dt>
                 <dd>{o.place}</dd>
+                {o.note && (
+                  <>
+                    <dt>Ghi chú</dt>
+                    <dd>{o.note}</dd>
+                  </>
+                )}
               </>
             )}
           </dl>

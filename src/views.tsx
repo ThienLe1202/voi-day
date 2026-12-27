@@ -19,13 +19,16 @@ import {
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { Cell, Dash, ListEmpty, ListGroup, ScreenHead, useApp } from '@/components/mobile'
-import { MagnifyingGlassIcon, XIcon } from '@phosphor-icons/react'
+import { DownloadSimpleIcon, MagnifyingGlassIcon, XIcon } from '@phosphor-icons/react'
 import { Chart } from './Chart'
+import { saveCsv } from './csv'
+import { SOURCE, sourceText, sourcesOf } from './source'
 import {
   type Book,
   type Item,
   type Kind,
   type Move,
+  type Source,
   AGES,
   CATEGORIES,
   DAYS,
@@ -40,8 +43,10 @@ import {
   forecast,
   heldItems,
   inForecast,
+  isDebt,
   lowestDay,
   millions,
+  moveItem,
   net,
   offsetOf,
   shortDate,
@@ -86,15 +91,31 @@ export const Weighted = ({ parts }: { parts: Phrase }) => (
   </span>
 )
 
-export const PageHead = ({ title, note }: { title: string | Phrase; note?: string }) => {
+export const PageHead = ({
+  title,
+  note,
+  end,
+}: {
+  title: string | Phrase
+  note?: string
+  /** nhãn hoặc nút nhỏ ở góc phải đầu màn */ end?: ReactNode
+}) => {
   const app = useApp(),
     text = typeof title === 'string' ? title : <Weighted parts={title} />
-  if (app) return <ScreenHead title={text} note={note} />
-  return (
-    <div className="mb-6">
+  if (app) return <ScreenHead title={text} note={note} end={end} />
+  const head = (
+    <>
       <h1 className="text-title text-balance whitespace-pre-line">{text}</h1>
       <p className="mt-1 text-sm text-muted-foreground">{note}</p>
+    </>
+  )
+  return end ? (
+    <div className="mb-6 flex items-start justify-between gap-4">
+      <div className="min-w-0">{head}</div>
+      {end}
     </div>
+  ) : (
+    <div className="mb-6">{head}</div>
   )
 }
 
@@ -114,9 +135,15 @@ export const Row = ({
   t,
   openId,
   onOpen,
+  className,
   children,
-}: { t: { id: string }; children: ReactNode } & Omit<ViewProps, 'book'>) => (
-  <TableRow className="row" data-id={t.id} data-open={openId === t.id ? '' : undefined} onClick={() => onOpen(t.id)}>
+}: { t: { id: string }; className?: string; children: ReactNode } & Omit<ViewProps, 'book'>) => (
+  <TableRow
+    className={cn('row', className)}
+    data-id={t.id}
+    data-open={openId === t.id ? '' : undefined}
+    onClick={() => onOpen(t.id)}
+  >
     {children}
   </TableRow>
 )
@@ -137,13 +164,18 @@ type ForecastProps = ViewProps & {
 
 export function ForecastView({ book, preview, setPreview, onMove, openId, onOpen }: ForecastProps) {
   const app = useApp()
-  const curve = forecast(book),
+  const fixes = suggestFixes(book),
+    trying = preview && fixes.find((f) => f.id === preview.id && f.offset === preview.offset)
+  // Đang thử một cách xử lý thì câu đầu trang, các con số và danh sách cùng nói về bản thử.
+  const draft = trying ? moveItem(book, trying) : book
+  const curve = forecast(draft),
     low = lowestDay(curve),
     value = curve[low],
+    now = Math.min(...forecast(book)),
     date = shortDate(dayAt(low)),
-    fixes = suggestFixes(book)
-  const live = inForecast(book.items),
-    soon = live.filter((t) => slotOf(t) <= 14).sort(byDate)
+    was = trying && book.items.find((t) => t.id === trying.id)?.date
+  const live = inForecast(draft.items),
+    soon = live.filter((t) => slotOf(t) <= 14 || t.id === trying?.id).sort(byDate)
   const waiting = book.items.filter((t) => !t.done && t.kind === 'in')
   const held = heldItems(book),
     plans = waiting.filter((t) => t.from),
@@ -163,11 +195,20 @@ export function ForecastView({ book, preview, setPreview, onMove, openId, onOpen
   const note = danger
     ? `Mức an toàn của shop là ${millions(SAFE)}. Bạn còn ${low} ngày để xoay xở.`
     : `Lúc thấp nhất là ${date}, quỹ vẫn còn ${millions(value)}, trên mức an toàn ${millions(SAFE)}.`
-  const trying = preview && fixes.find((f) => f.id === preview.id && f.offset === preview.offset)
+
+  /** Ngày hẹn của một dòng. Dòng đang thử dời thì gạch ngày cũ, ghi ngày mới. */
+  const when = (t: Item) =>
+    t.id === trying?.id && was ? (
+      <span className="moved">
+        <s>{shortDate(was)}</s> <b>{shortDate(t.date)}</b>
+      </span>
+    ) : (
+      shortDate(t.date)
+    )
 
   return (
     <Dash>
-      <PageHead title={title} note={note} />
+      <PageHead title={title} note={note} end={trying && <Badge variant="info">Bản xem trước</Badge>} />
       <Card className="copies block p-6 shadow-(--copies)">
         <div className="split">
           <div>
@@ -202,8 +243,8 @@ export function ForecastView({ book, preview, setPreview, onMove, openId, onOpen
               <div className="flex mt-3 items-center gap-3 flex-wrap">
                 <div className="flex-[1_1_240px]">
                   <span className="text-sm">
-                    Mức thấp nhất đổi từ {millions(value)} thành <b>{millions(trying.low)}</b>. Đường nét đứt là dự báo
-                    cũ.
+                    Mức thấp nhất đổi từ {millions(now)} thành <b>{millions(trying.low)}</b>. Đường nét đứt là dự báo
+                    cũ. Chưa có gì thay đổi cho tới khi bạn bấm Áp dụng.
                   </span>
                 </div>
                 <Button size="lg" onClick={() => onMove(trying)}>
@@ -256,7 +297,7 @@ export function ForecastView({ book, preview, setPreview, onMove, openId, onOpen
                   value={<Money t={t} />}
                   note={
                     <span>
-                      {shortDate(t.date)}, {t.category}
+                      {when(t)}, {t.category}
                     </span>
                   }
                   onPress={() => onOpen(t.id)}
@@ -267,9 +308,15 @@ export function ForecastView({ book, preview, setPreview, onMove, openId, onOpen
             <Table>
               <TableBody>
                 {soon.map((t) => (
-                  <Row key={t.id} t={t} openId={openId} onOpen={onOpen}>
+                  <Row
+                    key={t.id}
+                    t={t}
+                    openId={openId}
+                    onOpen={onOpen}
+                    className={t.id === trying?.id ? 'bg-highlight' : undefined}
+                  >
                     <TableCell className="w-18">
-                      <span className="text-muted-foreground">{shortDate(t.date)}</span>
+                      <span className="text-muted-foreground">{when(t)}</span>
                     </TableCell>
                     <Name t={t} />
                     <TableCell className="text-right">
@@ -350,10 +397,17 @@ export function LedgerView({ book, openId, onOpen }: ViewProps) {
   const [kind, setKind] = useState('all')
   const [category, setCategory] = useState('all')
   const [period, setPeriod] = useState('all')
+  const [source, setSource] = useState('all')
+  const splitOf = sourcesOf(book),
+    inSource = (t: Item) => {
+      const s = splitOf(t)
+      return source === 'none' ? !s : !!s?.[source as Source]
+    }
   const list = book.items
     .filter(
       (t) =>
         t.done &&
+        (source === 'all' || inSource(t)) &&
         (kind === 'all' || t.kind === kind) &&
         (category === 'all' || t.category === category) &&
         (period === 'all' || offsetOf(t.date) > -Number(period)) &&
@@ -362,15 +416,15 @@ export function LedgerView({ book, openId, onOpen }: ViewProps) {
     .sort((a, b) => byDate(b, a))
   const days = Object.entries(Object.groupBy(list, (t) => t.date)) as [string, Item[]][]
   const total = (k: Kind) => millions(sum(list.filter((t) => t.kind === k)))
-  const filtered = query || kind !== 'all' || category !== 'all' || period !== 'all'
+  const filtered = query || kind !== 'all' || category !== 'all' || period !== 'all' || source !== 'all'
   return (
     <>
       <PageHead title="Giao dịch" note={`${list.length} giao dịch${filtered ? ' khớp bộ lọc' : ' đã ghi sổ'}`} />
       <Stats
         items={[
           ['Chênh lệch', signedMillions(net(list))],
-          ['Tiền vào', total('in')],
-          ['Tiền ra', total('out')],
+          ['Tiền vào', `+${total('in')}`],
+          ['Tiền ra', `−${total('out')}`],
         ]}
       />
       <div className="filters">
@@ -424,6 +478,21 @@ export function LedgerView({ book, openId, onOpen }: ViewProps) {
             </SelectGroup>
           </SelectContent>
         </Select>
+        <Select value={source} onValueChange={setSource}>
+          <SelectTrigger variant={source === 'all' ? 'default' : 'soft'} aria-label="Tài khoản">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="all">Mọi tài khoản</SelectItem>
+            <SelectSeparator />
+            {Object.entries(SOURCE).map(([k, label]) => (
+              <SelectItem key={k} value={k}>
+                {label}
+              </SelectItem>
+            ))}
+            <SelectItem value="none">Chưa ghi nguồn tiền</SelectItem>
+          </SelectContent>
+        </Select>
         <Segmented className="w-fit" value={kind} onValueChange={setKind}>
           <SegmentedItem value="all">Tất cả</SegmentedItem>
           <SegmentedItem value="in">Thu</SegmentedItem>
@@ -439,12 +508,34 @@ export function LedgerView({ book, openId, onOpen }: ViewProps) {
               setKind('all')
               setCategory('all')
               setPeriod('all')
+              setSource('all')
             }}
           >
             <XIcon size={16} />
             Xoá lọc
           </Button>
         )}
+        <Button
+          variant="secondary"
+          size="lg"
+          className="ml-auto"
+          disabled={!list.length}
+          onClick={() =>
+            saveCsv(`so-giao-dich-${dayAt(0)}.csv`, [
+              ['Ngày', 'Nội dung', 'Danh mục', 'Tài khoản', 'Số tiền'],
+              ...list.map((t) => [
+                t.date.split('-').reverse().join('/'),
+                t.name,
+                t.category,
+                sourceText(splitOf(t)),
+                t.kind === 'in' ? t.amount : -t.amount,
+              ]),
+            ])
+          }
+        >
+          <DownloadSimpleIcon size={16} />
+          Xuất file
+        </Button>
       </div>
       {list.length ? (
         <Table className="ledger">
@@ -456,6 +547,7 @@ export function LedgerView({ book, openId, onOpen }: ViewProps) {
                     {dayLabel(date)}
                   </TableHead>
                   <TableCell className="wide" />
+                  <TableCell className="wide" />
                   <TableCell className="money pt-5.5 pb-2 text-right text-meta text-muted-foreground">
                     {signedMillions(net(items))}
                   </TableCell>
@@ -465,6 +557,9 @@ export function LedgerView({ book, openId, onOpen }: ViewProps) {
                     <Name t={t} />
                     <TableCell className="wide">
                       <span className="text-muted-foreground">{t.category}</span>
+                    </TableCell>
+                    <TableCell className="wide">
+                      <span className="text-muted-foreground">{sourceText(splitOf(t))}</span>
                     </TableCell>
                     <TableCell className="text-right">
                       <Money t={t} />
@@ -491,11 +586,22 @@ export function DebtView({
 }: ViewProps & { kind: Kind; setKind: (k: Kind) => void }) {
   const app = useApp()
   const [age, setAge] = useState<number | null>(null)
-  const open = book.items.filter((t) => !t.done && t.kind === kind).sort(byDate)
+  // Tiền bán hàng dự kiến chưa phải là nợ của ai, nên đứng riêng và không cộng vào số phải thu.
+  const open = book.items.filter((t) => isDebt(t) && t.kind === kind).sort(byDate),
+    plans = kind === 'in' ? book.items.filter((t) => !t.done && t.from).sort(byDate) : []
   const isLate = (t: Item) => offsetOf(t.date) < 0
-  const lateIn = book.items.filter((t) => !t.done && t.kind === 'in' && isLate(t)),
+  const lateIn = book.items.filter((t) => isDebt(t) && t.kind === 'in' && isLate(t)),
     late = open.filter(isLate)
   const week = dueSoon(open)
+  const parts: [string, string][] = [
+    ['Tổng cộng', dong(sum(open))],
+    ...(kind === 'in'
+      ? ([
+          ['Khách nợ', dong(sum(open.filter((t) => !t.settle)))],
+          ['Sàn và kênh đang giữ', dong(sum(open.filter((t) => t.settle)))],
+        ] as [string, string][])
+      : []),
+  ]
   const groups = AGES.map((label, i) => ({ label, total: sum(open.filter((t) => ageOf(t) === i)) }))
   const shown = age !== null && groups[age].total ? age : null
   const list = shown === null ? open : open.filter((t) => ageOf(t) === shown)
@@ -529,13 +635,27 @@ export function DebtView({
           <TabsTrigger value="out">Phải trả</TabsTrigger>
         </TabsList>
         <TabsContent value={kind}>
-          <Stats
-            items={[
-              [kind === 'in' ? 'Còn phải thu' : 'Còn phải trả', millions(sum(open))],
-              ['Quá hạn', millions(sum(late)), late.length > 0],
-              ['Đến hạn trong 7 ngày', millions(sum(week))],
-            ]}
-          />
+          <h2 className="mb-3 text-subhead">{kind === 'in' ? 'Công nợ thực tế' : 'Còn phải trả'}</h2>
+          {app ? (
+            // Ba số đủ chín chữ số không đứng vừa một hàng trên điện thoại, nên xếp dọc như một phép cộng.
+            <dl className="facts full debts">
+              {parts.map(([label, value]) => (
+                <Fragment key={label}>
+                  <dt>{label}</dt>
+                  <dd className="money">{value}</dd>
+                </Fragment>
+              ))}
+            </dl>
+          ) : (
+            <Stats items={parts} />
+          )}
+          <p className="within">
+            Trong tổng này,{' '}
+            <span className={late.length ? 'text-danger' : undefined}>
+              {late.length ? `${millions(sum(late))} đã quá hạn` : 'chưa có khoản nào quá hạn'}
+            </span>{' '}
+            và {millions(sum(week))} đến hạn trong 7 ngày tới.
+          </p>
           {open.length > 0 && (
             <>
               <div className="ages" aria-hidden="true">
@@ -622,6 +742,61 @@ export function DebtView({
             </Table>
           ) : (
             <p className="text-muted-foreground">Không còn khoản nào.</p>
+          )}
+          {plans.length > 0 && (
+            <section className="mt-(--gap-section)">
+              <div className="flex items-baseline justify-between gap-4">
+                <h2 className="text-heading">Doanh thu dự kiến</h2>
+                <span className="money text-figure">{millions(sum(plans))}</span>
+              </div>
+              <p className="mt-1 mb-3 text-meta text-muted-foreground">
+                Tiền bán hàng shop đặt kế hoạch, chưa ai nợ. Chỉ dùng để dự báo quỹ, không tính vào công nợ.
+              </p>
+              {app ? (
+                <ListGroup>
+                  {plans.map((t) => (
+                    <Cell
+                      key={t.id}
+                      title={t.name}
+                      value={dong(t.amount)}
+                      note={
+                        <span>
+                          Đến {shortDate(t.date)}, {t.category}
+                        </span>
+                      }
+                      onPress={() => onOpen(t.id)}
+                    />
+                  ))}
+                </ListGroup>
+              ) : (
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>Kế hoạch</TableHead>
+                      <TableHead className="wide">Kênh</TableHead>
+                      <TableHead>Đến ngày</TableHead>
+                      <TableHead className="text-right">Còn lại</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {plans.map((t) => (
+                      <Row key={t.id} t={t} openId={openId} onOpen={onOpen}>
+                        <Name t={t} />
+                        <TableCell className="wide">
+                          <span className="text-muted-foreground">{t.category}</span>
+                        </TableCell>
+                        <TableCell>
+                          <span className="text-muted-foreground">{shortDate(t.date)}</span>
+                        </TableCell>
+                        <TableCell className="text-right">
+                          <span className="money font-semibold">{millions(t.amount)}</span>
+                        </TableCell>
+                      </Row>
+                    ))}
+                  </TableBody>
+                </Table>
+              )}
+            </section>
           )}
         </TabsContent>
       </Tabs>

@@ -90,6 +90,8 @@ export const dong = (n: number) => `${n.toLocaleString('vi-VN')}\u00a0₫`
 export const sum = (items: Item[]) => items.reduce((s, t) => s + t.amount, 0)
 /** Tiền đã bán được mà sàn, cổng thanh toán hay bên giao hàng còn giữ. Không gồm tiền bán dự kiến và nợ của đội nhóm. */
 export const heldItems = (b: Book) => b.items.filter((t) => t.settle && !t.done).sort(byDate)
+/** Khoản nợ thật: hàng đã giao hoặc đã nhận mà tiền chưa chuyển. Tiền bán dự kiến (`from`) chưa phải công nợ. */
+export const isDebt = (t: Item) => !t.done && !t.from
 /** Từ mức này một khoản phải trả được coi là lớn, bằng nửa mức an toàn của quỹ. */
 const BIG = SAFE / 2
 /** Khoản phải trả lớn gần nhất nằm sau mốc 7 ngày của `dueSoon`, trong tầm dự báo. Cùng ngày thì lấy khoản to hơn. */
@@ -220,7 +222,7 @@ export function suggestFixes(b: Book): Fix[] {
   if (curve[low] >= SAFE) return []
   const lowAfter = (m: Move) => Math.min(...forecast(moveItem(b, m)))
   const fixes: Fix[] = b.items
-    .filter((t) => !t.done && t.kind === 'in' && offsetOf(t.date) < 0)
+    .filter((t) => isDebt(t) && t.kind === 'in' && offsetOf(t.date) < 0)
     .sort((x, y) => y.amount - x.amount)
     .slice(0, 1)
     .map((t) => {

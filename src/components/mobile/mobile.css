@@ -1142,6 +1142,30 @@ html[data-app] .stats:has(> :nth-child(3):last-child) {
   grid-template-columns: repeat(3, auto);
 }
 
+html[data-app] .facts.debts {
+  margin: 0;
+}
+html[data-app] .facts.debts dt:first-child,
+html[data-app] .facts.debts dt:first-child + dd {
+  font-weight: 600;
+  color: var(--foreground);
+}
+html[data-app] .within {
+  margin-top: 8px;
+}
+/* Ô nhập thẻ cao bằng các ô khác, nút bỏ thẻ đủ to cho ngón tay. */
+html[data-app] .tagbox {
+  min-height: 44px;
+  font-size: 16px;
+}
+html[data-app] .tag {
+  line-height: 34px;
+}
+html[data-app] .tag button {
+  width: 34px;
+  height: 34px;
+}
+
 /* Tiền thu chi */
 .m-money {
   font-weight: 600;

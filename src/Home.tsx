@@ -55,6 +55,7 @@ import {
   forecast,
   heldItems,
   history,
+  isDebt,
   lowestDay,
   millions,
   net,
@@ -179,6 +180,7 @@ type Props = {
   onAdd: (kind: Kind) => void
   onDebt: (kind: Kind) => void
   /** mở chi tiết tiền các kênh còn giữ */ onHeld: () => void
+  /** mở danh sách mã cần mang ra cửa hàng */ onBring: () => void
   onOrders: (t: OrderTab) => void
   onNewOrder: () => void
   onReceive: (product: string) => void
@@ -194,6 +196,7 @@ export function HomeView({
   onAdd,
   onDebt,
   onHeld,
+  onBring,
   onOrders,
   onNewOrder,
   onReceive,
@@ -214,7 +217,7 @@ export function HomeView({
     danger = curve[low] < SAFE,
     date = shortDate(dayAt(low))
   const all = levels(book),
-    late = sum(book.items.filter((t) => !t.done && t.kind === 'in' && offsetOf(t.date) < 0))
+    late = sum(book.items.filter((t) => isDebt(t) && t.kind === 'in' && offsetOf(t.date) < 0))
   const waiting = book.orders.filter((o) => o.status === 'new' || o.status === 'pack'),
     lacking = shortOrders(book, all).size
   const off = new Set(
@@ -290,7 +293,7 @@ export function HomeView({
         {show('sales') && <SalesCard book={book} />}
         {show('todo') && <TodoCard book={book} onOrders={onOrders} onNew={onNewOrder} />}
         {show('compare') && <CompareCard book={book} />}
-        {show('store') && <StoreCard book={book} onSell={onSell} onMove={onMove} />}
+        {show('store') && <StoreCard book={book} onSell={onSell} onMove={onMove} onBring={onBring} />}
         {show('stock') && (
           <StockCard rows={restock.slice(0, 5)} more={restock.length - 5} onOpen={onOpen} onReceive={onReceive} />
         )}
@@ -464,7 +467,7 @@ function SalesCard({ book }: { book: Book }) {
           [
             ['Doanh thu', all.revenue],
             ['Phí kênh', all.fee],
-            ['Lãi sau phí', all.profit],
+            ['Lãi gộp sau phí', all.profit],
           ] as const
         ).map(([k, n]) => (
           <div key={k}>
@@ -475,6 +478,7 @@ function SalesCard({ book }: { book: Book }) {
           </div>
         ))}
       </dl>
+      <p className="under">Lãi gộp sau phí đã trừ giá vốn {millions(all.cost)}.</p>
     </section>
   )
 }
@@ -552,12 +556,13 @@ function CompareCard({ book }: { book: Book }) {
                 <i style={{ width: `${(r.revenue / rows[0].revenue) * 100}%` }} />
               </span>
               <small>
-                {r.count} đơn, lãi sau phí <span className="money">{millions(r.profit)}</span>
+                {r.count} đơn, lãi gộp sau phí <span className="money">{millions(r.profit)}</span>
               </small>
             </li>
           )
         })}
       </ul>
+      <p className="under">Số đã làm tròn, tổng doanh thu tính từ số gốc.</p>
     </section>
   )
 }
@@ -566,9 +571,11 @@ function StoreCard({
   book,
   onSell,
   onMove,
+  onBring,
 }: {
   book: Book
   onSell: () => void
+  /** mở danh sách mọi mã cần mang ra cửa hàng */ onBring: () => void
   onMove: (product: string, variant: string) => void
 }) {
   const all = levels(book),
@@ -640,6 +647,12 @@ function StoreCard({
           </li>
         ))}
       </ul>
+      {gone.length > 2 && (
+        <Button variant="link" className="rest w-fit px-0 text-sm font-medium has-[>svg]:px-0" onClick={onBring}>
+          Xem {gone.length - 2} mã khác cần mang ra
+          <CaretRightIcon size={14} />
+        </Button>
+      )}
     </Tile>
   )
 }
@@ -752,9 +765,11 @@ function BalanceCard({ book, danger }: { book: Book; danger: boolean }) {
           </SelectContent>
         </Select>
         <span className="flows">
-          <ArrowUpRightIcon size={14} className="up" aria-label="Tiền vào" />
+          <ArrowUpRightIcon size={14} className="up" aria-hidden="true" />
+          Vào
           <Short n={total('in')} />
-          <ArrowDownRightIcon size={14} className="down" aria-label="Tiền ra" />
+          <ArrowDownRightIcon size={14} className="down" aria-hidden="true" />
+          Ra
           <Short n={total('out')} sign="−" />
         </span>
       </div>
@@ -824,7 +839,7 @@ function Curve({ values, items }: { values: number[]; items: Item[] }) {
     date = day === null ? '' : dayAt(day - n)
   const list = items.filter((t) => t.date === date)
   const gap = Math.max(1, Math.round(n / 6)),
-    ticks = [1, 2, 3, 4, 5].map((k) => k * gap).filter((i) => i < n)
+    ticks = [1, 2, 3, 4, 5].map((k) => k * gap).filter((i) => i <= n - gap * 0.8)
   const step = (d: number) => setAt(Math.max(0, Math.min(n, (day ?? n) + d)))
   return (
     <div
@@ -866,6 +881,9 @@ function Curve({ values, items }: { values: number[]; items: Item[] }) {
                 {shortDate(dayAt(i - n))}
               </text>
             ))}
+            <text x={W} y={204} textAnchor="end">
+              Hôm nay
+            </text>
             {day !== null && (
               <>
                 <path d={`M${X(day)} 30V183`} stroke="var(--border-strong)" />
@@ -972,7 +990,7 @@ function DebtCard({
   onDebt: (k: Kind) => void
   onOpen: (id: string) => void
 }) {
-  const open = book.items.filter((t) => !t.done && t.kind === kind).sort(byDate)
+  const open = book.items.filter((t) => isDebt(t) && t.kind === kind).sort(byDate)
   const late = open.filter((t) => offsetOf(t.date) < 0),
     coming = open.filter((t) => offsetOf(t.date) >= 0),
     week = dueSoon(open),

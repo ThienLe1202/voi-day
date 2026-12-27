@@ -50,6 +50,7 @@ export type Order = {
   partOf?: string
   swapFor?: string
   reason?: string
+  /** lời dặn của khách cho bên giao, nhân viên đóng gói cũng thấy */ note?: string
   /** trạng thái ngay trước khi hoàn, để mở lại đơn */ was?: 'ship' | 'done'
   /** đơn trả tiền mặt nhưng hoàn bằng chuyển khoản */ refundBy?: 'bank'
   /** khoản hoàn tiền đã ghi vào sổ */ refundItem?: string
@@ -74,6 +75,7 @@ export type Purchase = {
   itemId?: string
   /** số thực nhận, chỉ có khi nhận thiếu; `lines` luôn là số đã đặt */ received?: Record<string, number>
   /** khoản nhà cung cấp còn nợ vì đã trả tiền mà giao thiếu */ owedId?: string
+  note?: string
 }
 /** Nhập hàng hoặc kiểm kho. Hàng xuất bán không ghi ở đây mà tính từ đơn. */
 export type StockMove = {
@@ -317,6 +319,8 @@ export const setPlace = (b: Book, id: string, place: string): Book => {
     customers: b.customers.map((c) => (c.id === who && (!c.place || c.place === NO_PLACE) ? { ...c, place } : c)),
   }
 }
+/** Lời dặn khi giao, để trống là bỏ. */
+export const setNote = (b: Book, id: string, note: string) => patchOrder(b, id, { note: note || undefined })
 export const needs = (lines: Line[]) =>
   Object.entries(
     lines.reduce<Record<string, number>>((m, l) => ({ ...m, [l.variant]: (m[l.variant] ?? 0) + l.qty }), {}),
@@ -489,7 +493,13 @@ export function setStatus(b: Book, id: string, to: Status): Book {
 const nextCode = (b: Book) => `VD${Math.max(1000, ...b.orders.map((o) => Number(o.code.slice(2)))) + 1}`
 export function createOrder(
   b: Book,
-  v: Pick<Order, 'channel' | 'customer' | 'place' | 'lines' | 'due' | 'customerId' | 'pay' | 'deposit' | 'byOwner'>,
+  {
+    phone,
+    ...v
+  }: Pick<
+    Order,
+    'channel' | 'customer' | 'place' | 'lines' | 'due' | 'customerId' | 'pay' | 'deposit' | 'byOwner' | 'note'
+  > & { /** số vừa nhập cho khách mới, hoặc khách cũ chưa có số */ phone?: string },
 ): { book: Book; order: Order } {
   const code = nextCode(b)
   // Khách mới thì lưu luôn vào danh sách khách hàng.
@@ -502,7 +512,7 @@ export function createOrder(
       : {
           id: uid('k'),
           name: v.customer,
-          phone: '',
+          phone: phone ?? '',
           place: v.channel === 'Cửa hàng' ? '' : v.place,
           kind: v.pay === 'later' ? 'bulk' : 'retail',
           note: '',
@@ -518,7 +528,12 @@ export function createOrder(
     shiftId: v.channel === 'Cửa hàng' ? openShift(b)?.id : undefined,
     fee: v.channel === 'Cửa hàng' ? 0 : Math.round((totalOf(v.lines) * b.sync[v.channel].fee) / 100),
   }
-  const book = { ...b, orders: [order, ...b.orders], customers: fresh ? [fresh, ...b.customers] : b.customers }
+  const customers = fresh
+    ? [fresh, ...b.customers]
+    : known && !known.phone && phone
+      ? b.customers.map((c) => (c.id === known.id ? { ...c, phone } : c))
+      : b.customers
+  const book = { ...b, orders: [order, ...b.orders], customers }
   // Bán tại cửa hàng thì khách trả tiền và cầm hàng về luôn.
   return {
     order,
@@ -697,6 +712,7 @@ export type Receipt = {
   due: string
   arrived: boolean
   expected: string
+  note?: string
 }
 export function purchase(b: Book, r: Receipt): { book: Book; purchase: Purchase } {
   const fresh: Supplier | null =
@@ -714,6 +730,7 @@ export function purchase(b: Book, r: Receipt): { book: Book; purchase: Purchase 
     expected: r.arrived ? dayAt(0) : r.expected,
     status: 'wait',
     itemId: amount ? itemId : undefined,
+    ...(r.note && { note: r.note }),
   }
   let next: Book = { ...b, suppliers: fresh ? [...b.suppliers, fresh] : b.suppliers, purchases: [made, ...b.purchases] }
   if (amount)

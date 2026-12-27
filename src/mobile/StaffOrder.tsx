@@ -137,6 +137,7 @@ export function StaffOrder({
           <Cell
             media={<MapPinIcon size={20} />}
             title={homeless ? <span className="text-danger">Chưa có địa chỉ</span> : o.place}
+            note={o.note && <span>Ghi chú: {o.note}</span>}
           />
         )}
         <Cell

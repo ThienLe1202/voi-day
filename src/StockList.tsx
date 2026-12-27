@@ -6,7 +6,7 @@ import { Segmented, SegmentedItem } from '@/components/ui/segmented'
 import { ArrowsClockwiseIcon, CaretDownIcon, CheckCircleIcon } from '@phosphor-icons/react'
 import { ChannelIcon } from './Channels'
 import { Thumb } from './Products'
-import { type Gap, ONLINE, type Online, lostTodo, onSale, partsOf } from './channels'
+import { type Gap, ONLINE, type Online, lostTodo, onSale, partsOf, whyRight } from './channels'
 import type { Book } from './data'
 import { type Channel, type Levels, type Product, findVariant, levels, unitOf } from './shop'
 
@@ -22,10 +22,11 @@ type Issue = { key: string; tone: Tone; text: string; where: string; details: st
 type Entry = { p: Product; free: number; issues: Issue[]; drift: Online[] }
 
 /** Ba kiểu lệch của một sản phẩm trên một kênh: hiện quá số còn bán được, lấn vào phần giữ lại, và hiện thiếu. */
-function issuesOf(p: Product, c: Online, gaps: Gap[], all: Levels): Issue[] {
+function issuesOf(book: Book, p: Product, c: Online, gaps: Gap[], all: Levels): Issue[] {
   const mine = gaps.filter((g) => p.variants.some((v) => v.id === g.variant)),
     nameOf = (g: Gap) => labelOf(p.variants.find((v) => v.id === g.variant)!.name),
-    unit = unitOf(p.group)
+    unit = unitOf(p.group),
+    why = (g: Gap) => `hiện ${g.shown}, ${whyRight(book, c, g, all)}`
   const issue = (
     kind: string,
     tone: Tone,
@@ -50,21 +51,21 @@ function issuesOf(p: Product, c: Online, gaps: Gap[], all: Levels): Issue[] {
       'danger',
       mine.filter((g) => g.over),
       (list) => `${c} hiện dư ${list.reduce((s, g) => s + g.shown - freeOf(all, g.variant), 0)} ${unit}`,
-      (g) => `hiện ${g.shown}, ${freeOf(all, g.variant) ? `còn ${freeOf(all, g.variant)}` : 'đã hết'}`,
+      why,
     ),
     ...issue(
       'buffer',
       'warning',
       mine.filter((g) => !g.over && g.shown > g.right),
       () => `${c} hiện cao hơn mức nên bán`,
-      (g) => `hiện ${g.shown}, nên hiện ${g.right}`,
+      why,
     ),
     ...issue(
       'under',
       'warning',
       mine.filter((g) => g.shown < g.right),
       (list) => `${c} hiện thiếu ${list.reduce((s, g) => s + g.right - g.shown, 0)} ${unit}`,
-      (g) => `hiện ${g.shown}, nên hiện ${g.right}`,
+      why,
     ),
   ]
 }
@@ -80,7 +81,7 @@ function entriesOf(book: Book, gaps: Record<Online, Gap[]>, all: Levels): Entry[
         free: p.variants.reduce((s, v) => s + freeOf(all, v.id), 0),
         drift: ONLINE.filter((c) => gaps[c].some((g) => has(g.variant))),
         issues: [
-          ...ONLINE.flatMap((c) => issuesOf(p, c, gaps[c], all)),
+          ...ONLINE.flatMap((c) => issuesOf(book, p, c, gaps[c], all)),
           // Sàn cần tắt hoặc bật bằng tay thì đồng bộ không sửa được, việc đó nằm ở khung phía trên.
           ...lost
             .filter((x) => has(x.variant))
@@ -287,7 +288,7 @@ const ChannelNumbers = ({
     </Cell>
     {ONLINE.map((c) => {
       const n = onSale(book, c, p, all),
-        own = issuesOf(p, c, gaps[c], all),
+        own = issuesOf(book, p, c, gaps[c], all),
         kept = free - (n ?? 0)
       return (
         <Cell key={c} c={c} n={n} tone={own[0]?.tone}>

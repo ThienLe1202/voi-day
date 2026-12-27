@@ -5,7 +5,9 @@ import { Checkbox } from '@/components/ui/checkbox'
 import { InputGroup, InputGroupAddon, InputGroupInput } from '@/components/ui/input-group'
 import { Segmented, SegmentedItem } from '@/components/ui/segmented'
 import { Select, SelectContent, SelectItem, SelectSeparator, SelectTrigger, SelectValue } from '@/components/ui/select'
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { Separator } from '@/components/ui/separator'
+import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import {
@@ -20,7 +22,9 @@ import {
   WarningCircleIcon,
 } from '@phosphor-icons/react'
 import { ListingBadge, Photo, STATE } from './Listing'
+import { Confirm } from './Confirm'
 import { type LostActions, LostList } from './Lost'
+import { Pager, pageOf } from './Pager'
 import { Panel } from './Panel'
 import { StockList } from './StockList'
 import {
@@ -36,12 +40,14 @@ import {
   gapsOf,
   measure,
   onSale,
+  whyRight,
 } from './channels'
 import { type Book, dong, millions, offsetOf } from './data'
 import { CHANNELS, type Channel, type Product, findVariant, isSale, levels } from './shop'
 import { Cell, Chips, Dash, ListFilter, ListGroup, useApp } from '@/components/mobile'
 import { Name, PageHead, Row } from './views'
 
+const capital = (text: string) => text[0].toUpperCase() + text.slice(1)
 const CHANNEL_ICONS = {
   'Cửa hàng': StorefrontIcon,
   'Web riêng': GlobeSimpleIcon,
@@ -52,15 +58,25 @@ export const ChannelIcon = ({ c, size = 16 }: { c: Channel; size?: number }) => 
   const Icon = CHANNEL_ICONS[c]
   return <Icon size={size} className="shrink-0 text-muted-foreground" aria-hidden="true" />
 }
-const Demo = ({
-  children = 'Dữ liệu mẫu. Đồng bộ ở đây là mô phỏng, chưa nối với tài khoản thật trên sàn.',
-}: {
-  children?: ReactNode
-}) => (
+const Demo = ({ children }: { children: ReactNode }) => (
   <p className="demo">
     <InfoIcon size={15} />
     {children}
   </p>
+)
+/** Nhắc nhỏ ở đầu màn: đồng bộ chỉ là mô phỏng. Bấm vào để đọc đủ. */
+const DemoChip = () => (
+  <Popover>
+    <PopoverTrigger asChild>
+      <Button variant="pill" size="sm" className="demochip">
+        <InfoIcon size={14} />
+        Dữ liệu mẫu
+      </Button>
+    </PopoverTrigger>
+    <PopoverContent className="w-auto max-w-[280px] p-3 text-sm" align="end">
+      Đồng bộ ở đây là mô phỏng, chưa nối với tài khoản thật trên sàn.
+    </PopoverContent>
+  </Popover>
 )
 const percent = (n: number) => `${(n * 100).toLocaleString('vi-VN', { maximumFractionDigits: 1 })}%`
 
@@ -82,15 +98,32 @@ type Props = {
   onSync: (c: Online) => void
   /** sửa mọi phân loại lệch của kênh, kèm bật hoặc giữ tắt tự đồng bộ */ onFix: (c: Online, auto: boolean) => void
   onSyncStock: (p?: Product) => void
+  /** đăng hoặc ẩn nhiều trang bán cùng lúc */ onPublish: (ids: string[], state: 'live' | 'hidden') => void
   lost: LostActions
 }
 
-export function ChannelsView({ lost, book, tab, setTab, openId, onOpen, onEdit, onSync, onFix, onSyncStock }: Props) {
+export function ChannelsView({
+  lost,
+  book,
+  tab,
+  setTab,
+  openId,
+  onOpen,
+  onEdit,
+  onSync,
+  onFix,
+  onSyncStock,
+  onPublish,
+}: Props) {
   const app = useApp()
   const all = levels(book),
     gaps = Object.fromEntries(ONLINE.map((c) => [c, gapsOf(book, c, all)])) as Record<Online, Gap[]>
   const wrong = ONLINE.filter((c) => gaps[c].length),
-    over = ONLINE.reduce((n, c) => n + gaps[c].filter((g) => g.over).length, 0)
+    list = ONLINE.flatMap((c) => gaps[c]),
+    /** kênh vẫn bán trong khi kho đã hết: khách đặt là phải huỷ đơn */ empty = list.filter(
+      (g) => g.shown > 0 && (all[g.variant]?.free ?? 0) <= 0,
+    ).length,
+    rest = list.length - empty
   const loose = book.market.filter((m) => !m.productId).length
   return (
     <Dash on={tab === 'all'}>
@@ -105,12 +138,17 @@ export function ChannelsView({ lost, book, tab, setTab, openId, onOpen, onEdit, 
             : 'Mọi kênh đang khớp tồn'
         }
         note={
-          over
-            ? `${over} phân loại hiện nhiều hơn số bán được, khách có thể đặt trúng hàng đã hết.`
+          list.length
+            ? [
+                empty && `${empty} phân loại đã hết hàng mà kênh vẫn bán, có thể phải huỷ đơn.`,
+                rest && `${rest} phân loại lệch số nhưng kho vẫn còn hàng.`,
+              ]
+                .filter(Boolean)
+                .join(' ')
             : 'Bốn kênh dùng chung một tồn kho.'
         }
+        end={<DemoChip />}
       />
-      <Demo />
       <LostList {...lost} book={book} />
       <Tabs className="gap-0" value={tab} onValueChange={(v) => setTab(v as ChannelTab)}>
         <TabsList variant="line" className="scrolltabs mb-4">
@@ -122,7 +160,7 @@ export function ChannelsView({ lost, book, tab, setTab, openId, onOpen, onEdit, 
           {tab === 'all' && (
             <Overview book={book} gaps={gaps} onOpen={onOpen} onSync={onSync} onFix={onFix} onSyncStock={onSyncStock} />
           )}
-          {tab === 'web' && <WebList book={book} onEdit={onEdit} />}
+          {tab === 'web' && <WebList book={book} onEdit={onEdit} onPublish={onPublish} />}
           {tab === 'market' && <MarketList book={book} openId={openId} onOpen={onOpen} loose={loose} />}
         </TabsContent>
       </Tabs>
@@ -218,7 +256,7 @@ function Overview({
                   bar={width(m.revenue)}
                   note={
                     <span>
-                      {m.count} đơn, lãi {millions(m.profit)}
+                      {m.count} đơn, lãi gộp sau phí {millions(m.profit)}
                     </span>
                   }
                   noteEnd={<span className="m-cell-note">{percent(total ? m.revenue / total : 0)}</span>}
@@ -285,7 +323,7 @@ function Overview({
                     <dd>{m.count}</dd>
                   </div>
                   <div>
-                    <dt>Lãi sau phí</dt>
+                    <dt>Lãi gộp sau phí</dt>
                     <dd className="money">{millions(m.profit)}</dd>
                   </div>
                   <div>
@@ -380,9 +418,25 @@ function FixCard({
   )
 }
 
-function WebList({ book, onEdit }: { book: Book; onEdit: (product: string) => void }) {
+function WebList({
+  book,
+  onEdit,
+  onPublish,
+}: {
+  book: Book
+  onEdit: (product: string) => void
+  onPublish: Props['onPublish']
+}) {
   const app = useApp()
   const [state, setState] = useState('all')
+  const [picked, setPicked] = useState<string[]>([])
+  const [hiding, setHiding] = useState(false)
+  const stateOf = (id: string) => book.listings.find((x) => x.id === id)?.state ?? 'none'
+  const states = [
+    { id: 'all', label: 'Tất cả' },
+    ...Object.entries(STATE).map(([id, [label]]) => ({ id, label: label as string })),
+    { id: 'none', label: 'Chưa đăng' },
+  ].map((x) => ({ ...x, count: book.products.filter((p) => x.id === 'all' || stateOf(p.id) === x.id).length }))
   const all = levels(book),
     rows = book.products
       .map((p) => ({ p, l: book.listings.find((x) => x.id === p.id) }))
@@ -393,16 +447,7 @@ function WebList({ book, onEdit }: { book: Book; onEdit: (product: string) => vo
         <ListFilter
           main={{
             label: 'Trạng thái',
-            items: [
-              { id: 'all', label: 'Tất cả' },
-              ...Object.entries(STATE).map(([id, [label]]) => ({ id, label })),
-              { id: 'none', label: 'Chưa đăng' },
-            ].map((x) => ({
-              ...x,
-              count: book.products.filter(
-                (p) => x.id === 'all' || (book.listings.find((l) => l.id === p.id)?.state ?? 'none') === x.id,
-              ).length,
-            })),
+            items: states,
             value: state,
             onChange: setState,
           }}
@@ -428,33 +473,78 @@ function WebList({ book, onEdit }: { book: Book; onEdit: (product: string) => vo
         {!rows.length && <p className="m-empty">Không có sản phẩm nào ở trạng thái này.</p>}
       </>
     )
+  // Sản phẩm chưa đăng chưa có trang bán, phải soạn trước nên không chọn hàng loạt được.
+  const free = rows.filter(({ l }) => l).map(({ p }) => p.id),
+    chosen = picked.filter((id) => free.includes(id)),
+    toShow = chosen.filter((id) => stateOf(id) !== 'live'),
+    toHide = chosen.filter((id) => stateOf(id) === 'live')
   return (
     <>
       <div className="filters">
-        <Select value={state} onValueChange={setState}>
-          <SelectTrigger variant={state === 'all' ? 'default' : 'soft'} aria-label="Trạng thái">
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="all">Mọi trạng thái</SelectItem>
-            <SelectSeparator />
-            {Object.entries(STATE).map(([k, [label]]) => (
-              <SelectItem key={k} value={k}>
-                {label}
-              </SelectItem>
-            ))}
-            <SelectItem value="none">Chưa đăng</SelectItem>
-          </SelectContent>
-        </Select>
-        <span className="text-meta text-muted-foreground">
-          {book.listings.filter((l) => l.state === 'live').length} sản phẩm đang bán trên web. Bấm một sản phẩm để soạn
-          và xem trước trang bán.
-        </span>
+        <ToggleGroup
+          type="single"
+          spacing={2}
+          className="flex-wrap"
+          aria-label="Trạng thái"
+          value={state}
+          onValueChange={(v) => {
+            if (!v) return
+            setState(v)
+            setPicked([])
+          }}
+        >
+          {states.map((x) => (
+            <ToggleGroupItem key={x.id} value={x.id} className="opt">
+              {x.label}
+              <span className="count">{x.count}</span>
+            </ToggleGroupItem>
+          ))}
+        </ToggleGroup>
       </div>
+      {free.length > 0 && (
+        <div className="bulk flex flex-wrap items-center gap-3">
+          <label className="flex items-center gap-2 text-sm">
+            <Checkbox
+              checked={chosen.length === free.length ? true : chosen.length ? 'indeterminate' : false}
+              onCheckedChange={(on) => setPicked(on ? free : [])}
+            />
+            {chosen.length ? `Đã chọn ${chosen.length} sản phẩm` : 'Chọn tất cả'}
+          </label>
+          <Button
+            size="sm"
+            disabled={!toShow.length}
+            onClick={() => {
+              onPublish(toShow, 'live')
+              setPicked([])
+            }}
+          >
+            Đăng{toShow.length > 0 && ` ${toShow.length} sản phẩm`}
+          </Button>
+          <Button variant="secondary" size="sm" disabled={!toHide.length} onClick={() => setHiding(true)}>
+            Ẩn khỏi web{toHide.length > 0 && ` ${toHide.length} sản phẩm`}
+          </Button>
+        </div>
+      )}
+      {hiding && (
+        <Confirm
+          title={`Ẩn ${toHide.length} sản phẩm khỏi web?`}
+          text="Khách sẽ không thấy và không đặt được các sản phẩm này trên web của shop. Trang đã soạn vẫn còn, bạn đăng lại lúc nào cũng được."
+          action="Ẩn khỏi web"
+          onClose={() => setHiding(false)}
+          onConfirm={() => {
+            onPublish(toHide, 'hidden')
+            setPicked([])
+            setHiding(false)
+          }}
+        />
+      )}
       {rows.length ? (
         <Table>
           <TableHeader>
             <TableRow>
+              <TableHead className="w-9">
+                <span className="sr-only">Chọn</span>
+              </TableHead>
               <TableHead>Sản phẩm</TableHead>
               <TableHead>Trạng thái</TableHead>
               <TableHead className="wide text-right">Phân loại</TableHead>
@@ -465,6 +555,14 @@ function WebList({ book, onEdit }: { book: Book; onEdit: (product: string) => vo
           <TableBody>
             {rows.map(({ p, l }) => (
               <Row key={p.id} t={p} openId={null} onOpen={onEdit}>
+                <TableCell onClick={(e) => e.stopPropagation()}>
+                  <Checkbox
+                    aria-label={`Chọn ${p.name}`}
+                    disabled={!l}
+                    checked={chosen.includes(p.id)}
+                    onCheckedChange={(on) => setPicked(on ? [...chosen, p.id] : chosen.filter((id) => id !== p.id))}
+                  />
+                </TableCell>
                 <TableHead scope="row" className="h-auto py-3 whitespace-normal">
                   <span className="withthumb">
                     <Photo src={l?.photos[0]} p={p} className="small" />
@@ -486,7 +584,13 @@ function WebList({ book, onEdit }: { book: Book; onEdit: (product: string) => vo
                   {(l?.state === 'live' && onSale(book, 'Web riêng', p, all)) || '-'}
                 </TableCell>
                 <TableCell className="text-right">
-                  <span className="money font-semibold">{l ? dong(l.price) : '-'}</span>
+                  {l ? (
+                    <span className="money font-semibold">{dong(l.price)}</span>
+                  ) : (
+                    <Button variant="soft" size="sm">
+                      Thiết lập ngay
+                    </Button>
+                  )}
                 </TableCell>
               </Row>
             ))}
@@ -526,6 +630,7 @@ function MarketList({
 }) {
   const app = useApp()
   const [channel, setChannel] = useState('all')
+  const [page, setPage] = useState(0)
   const all = levels(book),
     rows = book.market
       .filter((m) => channel === 'all' || m.channel === channel)
@@ -586,11 +691,21 @@ function MarketList({
         {loose > 0 && ` Còn ${loose} tin chưa nối.`}
       </p>
       <div className="filters">
-        <Segmented className="w-fit" value={channel} onValueChange={setChannel}>
-          <SegmentedItem value="all">Tất cả</SegmentedItem>
+        <Segmented
+          className="w-fit"
+          value={channel}
+          onValueChange={(v) => {
+            setChannel(v)
+            setPage(0)
+          }}
+        >
+          <SegmentedItem value="all">
+            Tất cả<span className="count">{book.market.length}</span>
+          </SegmentedItem>
           {MARKETS.map((c) => (
             <SegmentedItem key={c} value={c}>
               {c}
+              <span className="count">{book.market.filter((m) => m.channel === c).length}</span>
             </SegmentedItem>
           ))}
         </Segmented>
@@ -610,7 +725,7 @@ function MarketList({
           </TableRow>
         </TableHeader>
         <TableBody>
-          {rows.map((m) => {
+          {pageOf(rows, page).map((m) => {
             const p = book.products.find((x) => x.id === m.productId),
               [label, tone] = MARKET_STATE[m.state]
             return (
@@ -625,7 +740,12 @@ function MarketList({
                   {p ? (
                     <span className="text-meta text-muted-foreground">{p.sku}</span>
                   ) : (
-                    <Badge variant="danger">Chưa nối</Badge>
+                    <span className="flex flex-wrap items-center gap-2">
+                      <Badge variant="danger">Chưa nối</Badge>
+                      <Button variant="soft" size="sm" aria-label={`Nối ${m.title} với sản phẩm trong kho`}>
+                        Nối sản phẩm
+                      </Button>
+                    </span>
                   )}
                 </TableCell>
                 <TableCell className="wide">
@@ -638,6 +758,7 @@ function MarketList({
           })}
         </TableBody>
       </Table>
+      <Pager page={page} total={rows.length} unit="tin" onPage={setPage} />
     </>
   )
 }
@@ -661,7 +782,8 @@ export function ChannelPanel({
   onOrders: () => void
 }) {
   const sync = book.sync[c],
-    gaps = gapsOf(book, c),
+    all = levels(book),
+    gaps = gapsOf(book, c, all),
     m = measure(
       book,
       book.orders.filter((o) => o.channel === c && -offsetOf(o.date) < 30),
@@ -709,11 +831,9 @@ export function ChannelPanel({
                       {product.name}
                     </Button>
                     <small>{variant.name}</small>
+                    <small>{capital(whyRight(book, c, g, all))}</small>
                   </span>
-                  <b data-state={g.over ? 'out' : undefined}>
-                    Hiện {g.shown}
-                    <small>nên là {g.right}</small>
-                  </b>
+                  <b data-state={g.over ? 'out' : undefined}>Hiện {g.shown}</b>
                 </li>
               )
             })}
@@ -743,7 +863,9 @@ export function ChannelPanel({
         <dd className="money">{millions(m.revenue)}</dd>
         <dt>Phí kênh giữ lại</dt>
         <dd className="money">{millions(m.fee)}</dd>
-        <dt>Lãi sau phí</dt>
+        <dt>Giá vốn hàng bán</dt>
+        <dd className="money">{millions(m.cost)}</dd>
+        <dt>Lãi gộp sau phí</dt>
         <dd className="money">{millions(m.profit)}</dd>
         <dt>Hoàn, huỷ</dt>
         <dd>{percent(m.failed)}</dd>

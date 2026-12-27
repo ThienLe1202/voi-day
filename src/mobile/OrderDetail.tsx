@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { DotsThreeIcon, MapPinIcon, PhoneIcon, UserIcon, WalletIcon } from '@phosphor-icons/react'
+import { CopyIcon, DotsThreeIcon, MapPinIcon, NoteIcon, PhoneIcon, UserIcon, WalletIcon } from '@phosphor-icons/react'
 import { Button } from '@/components/ui/button'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { Input } from '@/components/ui/input'
@@ -9,15 +9,34 @@ import { Thumb } from '../Products'
 import { dong, shortDate } from '../data'
 import { PAY, STATUS, canReopen, countOf, findVariant, isOut, isSale, netOf, noPlace, payName, totalOf } from '../shop'
 
-function PlaceSheet({ place, onClose, onSave }: { place: string; onClose: () => void; onSave: (p: string) => void }) {
-  const [text, setText] = useState(place)
+/** Sửa một dòng chữ của đơn: địa chỉ thì bắt buộc có, ghi chú thì để trống được. */
+function TextSheet({
+  title,
+  value,
+  placeholder,
+  max,
+  required,
+  save,
+  onClose,
+  onSave,
+}: {
+  title: string
+  value: string
+  placeholder: string
+  max: number
+  required?: boolean
+  save: string
+  onClose: () => void
+  onSave: (text: string) => void
+}) {
+  const [text, setText] = useState(value)
   return (
-    <Sheet title="Địa chỉ giao hàng" onClose={onClose}>
+    <Sheet title={title} onClose={onClose}>
       <form
         className="grid gap-4"
         onSubmit={(e) => {
           e.preventDefault()
-          if (!text.trim()) return
+          if (required && !text.trim()) return
           onSave(text.trim())
           onClose()
         }}
@@ -25,17 +44,17 @@ function PlaceSheet({ place, onClose, onSave }: { place: string; onClose: () => 
         <Input
           autoFocus
           className="h-12"
-          aria-label="Địa chỉ giao hàng"
-          placeholder="Số nhà, đường, quận, tỉnh thành"
-          maxLength={80}
+          aria-label={title}
+          placeholder={placeholder}
+          maxLength={max}
           autoComplete="off"
           enterKeyHint="done"
           value={text}
           onChange={(e) => setText(e.target.value)}
         />
         <div data-actions="" className="flex">
-          <Button type="submit" disabled={!text.trim()}>
-            Lưu địa chỉ
+          <Button type="submit" disabled={required && !text.trim()}>
+            {save}
           </Button>
         </div>
       </form>
@@ -55,8 +74,11 @@ export function OrderDetail({
   onAsk,
   onReopen,
   onPlace,
+  onNote,
+  onCopy,
 }: Omit<OrderPageProps, 'from'> & { onBack: () => void }) {
   const [placing, setPlacing] = useState(false)
+  const [noting, setNoting] = useState(false)
   const { next, short, taken, lacking, coming, unbought, arriving, marks, store, waiting, phone, money } = orderFacts(
     book,
     o,
@@ -212,6 +234,22 @@ export function OrderDetail({
               onPress={waiting ? () => setPlacing(true) : undefined}
             />
           )}
+          {!store && !lost && (
+            <Cell
+              media={<CopyIcon size={20} />}
+              title="Chép địa chỉ"
+              onPress={() => onCopy(o.place, 'Đã chép địa chỉ')}
+            />
+          )}
+          {!store && (waiting || o.note) && (
+            <Cell
+              media={<NoteIcon size={20} />}
+              title={o.note ?? 'Thêm ghi chú giao hàng'}
+              note={o.note && 'Ghi chú giao hàng'}
+              chevron={waiting}
+              onPress={waiting ? () => setNoting(true) : undefined}
+            />
+          )}
           {store && o.customerId && o.place !== 'Mua tại cửa hàng' && (
             <Cell media={<MapPinIcon size={20} />} title={o.place} />
           )}
@@ -269,7 +307,29 @@ export function OrderDetail({
           </ListGroup>
         )}
       </Page>
-      {placing && <PlaceSheet place={lost ? '' : o.place} onClose={() => setPlacing(false)} onSave={onPlace} />}
+      {placing && (
+        <TextSheet
+          title="Địa chỉ giao hàng"
+          value={lost ? '' : o.place}
+          placeholder="Số nhà, đường, quận, tỉnh thành"
+          max={80}
+          required
+          save="Lưu địa chỉ"
+          onClose={() => setPlacing(false)}
+          onSave={onPlace}
+        />
+      )}
+      {noting && (
+        <TextSheet
+          title="Ghi chú giao hàng"
+          value={o.note ?? ''}
+          placeholder="Ví dụ: gọi trước khi giao"
+          max={120}
+          save="Lưu ghi chú"
+          onClose={() => setNoting(false)}
+          onSave={onNote}
+        />
+      )}
     </>
   )
 }

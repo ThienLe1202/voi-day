@@ -7,7 +7,14 @@ import { Input } from '@/components/ui/input'
 import { InputGroup, InputGroupAddon, InputGroupInput } from '@/components/ui/input-group'
 import { Segmented, SegmentedItem } from '@/components/ui/segmented'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
-import { ArrowsLeftRightIcon, MagnifyingGlassIcon, MinusIcon, PlusIcon } from '@phosphor-icons/react'
+import {
+  ArrowsLeftRightIcon,
+  BankIcon,
+  MagnifyingGlassIcon,
+  MinusIcon,
+  MoneyIcon,
+  PlusIcon,
+} from '@phosphor-icons/react'
 import { ICONS, MoneyField, Thumb } from './Products'
 import { CategoryBar } from './CategoryBar'
 import { ActiveFilters, FilterButton } from './FilterPanel'
@@ -158,7 +165,8 @@ export function CartLines({
                 l.qty > shop && <span>Lấy {l.qty - shop} ở kho</span>
               )}
               <span className="money">
-                {dong(l.price)} × {l.qty} = <b>{dong(l.qty * l.price)}</b>
+                {l.qty > 1 && `${dong(l.price)} × ${l.qty} = `}
+                <b>{dong(l.qty * l.price)}</b>
               </span>
             </div>
           </li>
@@ -498,9 +506,15 @@ function Checkout({
         </div>
         <div className="field">
           <span className="text-sm font-medium">Khách trả bằng</span>
-          <Segmented value={pay} onValueChange={(v) => setCart({ ...cart, pay: v as Cart['pay'] })}>
-            <SegmentedItem value="cash">Tiền mặt</SegmentedItem>
-            <SegmentedItem value="bank">Chuyển khoản</SegmentedItem>
+          <Segmented className="payby" value={pay} onValueChange={(v) => setCart({ ...cart, pay: v as Cart['pay'] })}>
+            <SegmentedItem value="cash">
+              <MoneyIcon size={16} />
+              Tiền mặt
+            </SegmentedItem>
+            <SegmentedItem value="bank">
+              <BankIcon size={16} />
+              Chuyển khoản
+            </SegmentedItem>
           </Segmented>
         </div>
         {cash && (

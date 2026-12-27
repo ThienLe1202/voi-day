@@ -36,6 +36,7 @@ import {
 import { toast } from 'sonner'
 import { Toaster } from '@/components/ui/sonner'
 import { type Found, QuickFind } from './QuickFind'
+import { Confirm } from './Confirm'
 import { AddDialog, ItemPanel } from './ItemDialog'
 import { HomeView } from './Home'
 import { type OrderTab, OrderDialog, OrdersView, doneText } from './Orders'
@@ -45,8 +46,19 @@ import { CustomerDialog, CustomerPanel, CustomersView } from './Customers'
 import { PurchasePanel, SupplierDialog, SupplierPanel, SuppliersView, type SupplyTab } from './Suppliers'
 import { ReportsView } from './Reports'
 import { ChannelPanel, type ChannelTab, ChannelsView, MarketPanel } from './Channels'
-import { ONLINE, type Online, autoSync, lostTodo, push, pushAll, pushProduct, setOff, setSync } from './channels'
-import { ListingDialog } from './Listing'
+import {
+  MARKETS,
+  ONLINE,
+  type Online,
+  autoSync,
+  lostTodo,
+  push,
+  pushAll,
+  pushProduct,
+  setOff,
+  setSync,
+} from './channels'
+import { ListingDialog, canPublish } from './Listing'
 import { ShiftDialog, StoreView, type StoreTask, TransferDialog } from './Store'
 import { type LostActions } from './Lost'
 import { ReturnDialog, type ReturnAsk } from './Return'
@@ -75,6 +87,7 @@ import {
   recount,
   reopen,
   setMissing,
+  setNote,
   setStatus,
   shortOrders,
   transfer,
@@ -103,6 +116,7 @@ import {
   byDate,
   dayAt,
   dong,
+  isDebt,
   millions,
   moveItem,
   offsetOf,
@@ -114,6 +128,9 @@ import {
   withActual,
 } from './data'
 import { Button } from '@/components/ui/button'
+
+/** Mã đơn trong tên khoản luôn nằm trọn trên một dòng: "Kênh đại lý Vunaro, đơn NH101" chỉ xuống dòng trước chữ "đơn". */
+const keepCode = (name: string) => name.replace(/đơn ((?:NH|VD)\d+)/, 'đơn\u00a0$1')
 
 const KEY = 'voi-day-v8'
 const VIEWS = [
@@ -369,12 +386,28 @@ export function App() {
       ),
     syncStock = (p?: Product) =>
       p ? save(`Đã đồng bộ ${p.name}`, pushProduct(book, p)) : save('Đã đồng bộ mọi kênh đang lệch', pushAll(book))
+  /** Đăng hoặc ẩn nhiều trang bán. Trang chưa đủ ảnh, giá, mô tả thì chưa đăng được. */
+  const publish = (ids: string[], state: 'live' | 'hidden') => {
+    const ok = book.listings
+        .filter((l) => ids.includes(l.id) && (state === 'hidden' || canPublish(l)))
+        .map((l) => l.id),
+      left = ids.length - ok.length
+    if (!ok.length) return notify('Trang bán còn thiếu ảnh, giá hoặc mô tả nên chưa đăng được')
+    save(
+      `${state === 'live' ? 'Đã đăng' : 'Đã ẩn'} ${ok.length} sản phẩm${left ? `, ${left} sản phẩm còn thiếu thông tin` : ''}`,
+      {
+        ...book,
+        listings: book.listings.map((l) => (ok.includes(l.id) ? { ...l, state, date: dayAt(0) } : l)),
+      },
+    )
+  }
   const lostActions: LostActions = {
     onCount: (product) => setTask({ mode: 'count', product }),
     onFound: (variant) => save('Đã ghi nhận tìm thấy hàng', clearLost(book, [variant])),
     onOff: (variant, c, off) =>
       save(off ? `Đã ghi nhận tắt trên ${c}` : `Đã ghi nhận bật lại trên ${c}`, setOff(book, variant, c, off)),
   }
+  /** đang hỏi lại trước khi khôi phục dữ liệu mẫu */ const [resetting, setResetting] = useState(false)
   const add = (kind: Kind = view === 'cong-no' ? debt : 'out') => {
     setOpenId(null)
     setAdding(kind)
@@ -383,7 +416,7 @@ export function App() {
     setDebt(kind)
     location.hash = 'cong-no'
   }
-  const late = shown.items.filter((t) => !t.done && t.kind === 'in' && offsetOf(t.date) < 0),
+  const late = shown.items.filter((t) => isDebt(t) && t.kind === 'in' && offsetOf(t.date) < 0),
     pinned = shown.items.filter((t) => t.pinned && !t.done).sort(byDate)
   const all = levels(book),
     fresh = book.orders.filter((o) => o.status === 'new'),
@@ -423,25 +456,30 @@ export function App() {
     setChannel('all')
     location.hash = 'don-hang'
   }
+  /** tin trên sàn chưa nối với sản phẩm nào trong kho */ const loose = book.market.find((m) => !m.productId)
   const [addLabel, onAddClick]: [string, () => void] = finance
     ? ['Thêm khoản', () => add()]
     : view === 'san-pham'
       ? ['Thêm sản phẩm', () => setTask({ mode: 'new' })]
       : view === 'nha-cung-cap'
         ? ['Nhập hàng', () => buy()]
-        : view === 'kenh-ban'
-          ? [
-              'Đăng lên web',
-              () => {
-                setOpenId(null)
-                setListing({})
-              },
-            ]
-          : view === 'cua-hang'
-            ? ['Bán tại quầy', () => sellNow()]
-            : view === 'khach-hang'
-              ? ['Thêm khách', () => setPerson({})]
-              : ['Tạo đơn', () => newOrder()]
+        : view === 'kenh-ban' && channelTab === 'market'
+          ? loose
+            ? ['Nối sản phẩm', () => setOpenId(loose.id)]
+            : ['Đồng bộ tồn', () => save('Đã đồng bộ Shopee và TikTok Shop', MARKETS.reduce(push, book))]
+          : view === 'kenh-ban'
+            ? [
+                'Đăng lên web',
+                () => {
+                  setOpenId(null)
+                  setListing({})
+                },
+              ]
+            : view === 'cua-hang'
+              ? ['Bán tại quầy', () => sellNow()]
+              : view === 'khach-hang'
+                ? ['Thêm khách', () => setPerson({})]
+                : ['Tạo đơn', () => newOrder()]
   const newOrder = () => {
     setOpenId(null)
     setOrdering({})
@@ -493,6 +531,11 @@ export function App() {
     )
   }
   const move = (m: Move) => change(`Đã dời sang ${shortDate(dayAt(m.offset))}`, moveItem(book, m))
+  const copy = (text: string, done: string) =>
+    navigator.clipboard.writeText(text).then(
+      () => notify(done),
+      () => notify('Trình duyệt không cho chép'),
+    )
   const remind = (id: string, text: string) =>
     navigator.clipboard.writeText(text).then(
       () => {
@@ -554,12 +597,7 @@ export function App() {
       </DropdownMenuRadioGroup>
       <DropdownMenuSeparator />
       <DropdownMenuLabel>Dữ liệu mẫu, lưu trên trình duyệt này, ngày tự dời theo hôm nay</DropdownMenuLabel>
-      <DropdownMenuItem
-        onSelect={() => {
-          forget()
-          change('Đã khôi phục dữ liệu mẫu', sampleBook())
-        }}
-      >
+      <DropdownMenuItem className="text-danger focus:text-danger" onSelect={() => setResetting(true)}>
         Khôi phục dữ liệu mẫu
       </DropdownMenuItem>
     </>
@@ -576,6 +614,11 @@ export function App() {
         ...(plan && { amount: plan.left, from: undefined }),
       }),
     )
+  /** Số của khách đứng tên khoản này: tìm qua đơn, không có đơn thì tìm theo tên. */
+  const phoneOf = (t: Item) => {
+    const id = book.orders.find((o) => o.itemId === t.id && o.pay === 'later')?.customerId
+    return book.customers.find((c) => (id ? c.id === id : c.name === t.name))?.phone || undefined
+  }
   const itemProps = (t: Item) => ({
     item: t,
     onClose: () => setOpenId(null),
@@ -583,6 +626,7 @@ export function App() {
     onDelete: () => change('Đã xoá khoản', { ...book, items: book.items.filter((x) => x.id !== t.id) }),
     orders: book.orders.filter((o) => o.itemId === t.id || o.deposit?.itemId === t.id || o.refundItem === t.id),
     plan,
+    phone: phoneOf(t),
     purchase: book.purchases.find((o) => o.itemId === t.id || o.owedId === t.id),
     onOpen: open,
     onRemind: (text: string) => remind(t.id, text),
@@ -597,6 +641,9 @@ export function App() {
     onAsk: setAsking,
     onReopen: () => save(`Đã mở lại đơn ${o.code}`, reopen(book, o.id)),
     onPlace: (place: string) => save(`Đã lưu địa chỉ đơn ${o.code}`, setPlace(book, o.id, place)),
+    onNote: (note: string) =>
+      save(note ? `Đã lưu ghi chú đơn ${o.code}` : `Đã bỏ ghi chú đơn ${o.code}`, setNote(book, o.id, note)),
+    onCopy: copy,
     onFound: () => save('Đã gỡ báo thiếu hàng', setMissing(book, o.id)),
     onBuy: (product: string, need: string[]) => setTask({ mode: 'in', product, need }),
   })
@@ -655,7 +702,7 @@ export function App() {
               {pinned.map((t) => (
                 <button key={t.id} onClick={() => setOpenId(t.id)}>
                   {t.kind === 'in' ? <ArrowUpRightIcon size={16} /> : <ArrowDownRightIcon size={16} />}
-                  <span title={t.name}>{t.name}</span>
+                  <span title={t.name}>{keepCode(t.name)}</span>
                   <small className="money">
                     {t.kind === 'in' ? 'Phải thu' : 'Phải trả'} {millions(t.amount)}, {shortDate(t.date)}
                   </small>
@@ -841,6 +888,10 @@ export function App() {
                 jump.current = 'tien-chua-ve'
                 location.hash = 'tong-quan'
               }}
+              onBring={() => {
+                jump.current = 'can-mang-ra'
+                location.hash = 'cua-hang'
+              }}
               onOrders={showOrders}
               onNewOrder={newOrder}
               onSell={sellNow}
@@ -868,6 +919,7 @@ export function App() {
               onSync={syncNow}
               onFix={fixChannel}
               onSyncStock={syncStock}
+              onPublish={publish}
               lost={lostActions}
             />
           )}
@@ -1142,12 +1194,7 @@ export function App() {
               customers: book.customers.map((c) => (c.id === customer.id ? { ...c, note } : c)),
             })
           }
-          onCopy={(text) =>
-            navigator.clipboard.writeText(text).then(
-              () => notify('Đã chép số điện thoại'),
-              () => notify('Trình duyệt không cho chép'),
-            )
-          }
+          onCopy={(text) => copy(text, 'Đã chép số điện thoại')}
         />
       )}
       {supplier && (
@@ -1210,7 +1257,33 @@ export function App() {
           }}
         />
       )}
+      {resetting && (
+        <Confirm
+          title="Khôi phục dữ liệu mẫu?"
+          text="Mọi thứ bạn đã thêm hoặc sửa trên trình duyệt này sẽ bị thay bằng dữ liệu mẫu ban đầu."
+          action="Khôi phục"
+          onClose={() => setResetting(false)}
+          onConfirm={() => {
+            setResetting(false)
+            forget()
+            change('Đã khôi phục dữ liệu mẫu', sampleBook())
+          }}
+        />
+      )}
       <QuickFind
+        pages={VIEWS.map(({ id, label, Icon }) => ({
+          label,
+          Icon,
+          run: () => {
+            fresher(id)?.()
+            setOpenId(null)
+            location.hash = id
+          },
+        }))}
+        actions={[
+          { label: 'Tạo đơn', Icon: PlusIcon, run: newOrder },
+          { label: 'Nhập hàng', Icon: PlusIcon, run: () => buy() },
+        ]}
         open={finding}
         onOpenChange={setFinding}
         book={shown}

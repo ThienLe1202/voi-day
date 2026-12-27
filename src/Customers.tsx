@@ -7,6 +7,7 @@ import { Input } from '@/components/ui/input'
 import { InputGroup, InputGroupAddon, InputGroupInput } from '@/components/ui/input-group'
 import { Segmented, SegmentedItem } from '@/components/ui/segmented'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
+import { Toggle } from '@/components/ui/toggle'
 import { Textarea } from '@/components/ui/textarea'
 import {
   CaretDownIcon,
@@ -18,6 +19,7 @@ import {
 } from '@phosphor-icons/react'
 import { reminder } from './ItemDialog'
 import { useChanged, useLeave } from './Leave'
+import { Pager, pageOf } from './Pager'
 import { Panel } from './Panel'
 import { Actions } from './Products'
 import { Roll } from './Roll'
@@ -31,6 +33,7 @@ export const SEGMENTS = {
   bulk: 'Đội nhóm',
   back: 'Đã quay lại',
   once: 'Mua một lần',
+  none: 'Chưa mua',
   returned: 'Từng hoàn, huỷ',
 }
 export type Segment = keyof typeof SEGMENTS
@@ -42,7 +45,9 @@ export const fits = (s: CustomerStat, g: Segment) =>
       ? s.count > 1
       : g === 'once'
         ? s.count === 1
-        : s.returned > 0)
+        : g === 'none'
+          ? !s.count
+          : s.returned > 0)
 export const Kind = ({ s }: { s: CustomerStat }) =>
   s.customer.kind === 'bulk' ? (
     <Badge variant="info">Đội nhóm</Badge>
@@ -99,13 +104,15 @@ export function CustomersView({
   const [query, setQuery] = useState('')
   const [segment, setSegment] = useState<Segment>('all')
   const [sort, setSort] = useState(firstSort('all'))
-  const [shown, setShown] = useState(PAGE)
+  const [page, setPage] = useState(0)
+  /** chỉ xem khách đang quá hẹn trả */ const [overdue, setOverdue] = useState(false)
   const body = useRef<HTMLTableSectionElement>(null)
   const all = customerStats(book),
     buyers = all.filter((s) => s.count),
-    group = all.filter((s) => fits(s, segment))
+    group = all.filter((s) => fits(s, segment)),
+    lates = group.filter((s) => s.late)
   const list = sorted(
-    group.filter((s) =>
+    (overdue ? lates : group).filter((s) =>
       matches(
         `${s.customer.name} ${s.customer.phone} ${s.customer.phone.replace(/ /g, '')} ${s.customer.place}`,
         query,
@@ -141,7 +148,8 @@ export function CustomersView({
   const pick = (g: Segment) => {
     setSegment(g)
     setSort(firstSort(g))
-    setShown(PAGE)
+    setPage(0)
+    setOverdue(false)
   }
   const head = (key: SortKey, label: string, className = '', upFirst = false) => {
     const on = sort.key === key,
@@ -153,7 +161,7 @@ export function CustomersView({
           data-on={on ? '' : undefined}
           onClick={() => {
             setSort({ key, up: on ? !sort.up : upFirst })
-            setShown(PAGE)
+            setPage(0)
           }}
         >
           {label}
@@ -168,7 +176,7 @@ export function CustomersView({
       <Roll text={text} className={cn('text-figure', alert && 'text-danger')} />
     </div>
   )
-  const note = `${back} trên ${buyers.length} khách đã quay lại mua.`
+  const note = `${back} trên ${buyers.length} khách đã mua có quay lại mua tiếp. ${all.length - buyers.length} khách còn lại chưa có đơn nào thành công.`
   return (
     <>
       <PageHead
@@ -192,7 +200,7 @@ export function CustomersView({
       <div className="stats groupstats">
         {figure('Đã mua', millions(total(group, 'spent')))}
         {figure('Số đơn', String(total(group, 'count')))}
-        {figure('Mỗi khách đã mua', millions(paying ? total(group, 'spent') / paying : 0))}
+        {figure('TB mỗi khách đã mua', millions(paying ? total(group, 'spent') / paying : 0))}
         {figure('Còn phải trả', millions(total(group, 'debt')), total(group, 'late') > 0)}
       </div>
       <div className="filters">
@@ -204,13 +212,29 @@ export function CustomersView({
             value={query}
             onChange={(e) => {
               setQuery(e.target.value)
-              setShown(PAGE)
+              setPage(0)
             }}
           />
           <InputGroupAddon>
             <MagnifyingGlassIcon size={16} />
           </InputGroupAddon>
         </InputGroup>
+        {lates.length > 0 && (
+          <Toggle
+            variant="outline"
+            size="lg"
+            className="data-[state=on]:border-destructive data-[state=on]:bg-danger-soft data-[state=on]:text-badge-danger-text"
+            pressed={overdue}
+            onPressedChange={(on) => {
+              setOverdue(on)
+              setSort(on ? { key: 'due', up: true } : firstSort(segment))
+              setPage(0)
+            }}
+          >
+            Quá hẹn trả
+            <span className="num">{lates.length}</span>
+          </Toggle>
+        )}
         <span className="sr-only" role="status">
           {query && `${list.length} khách khớp`}
         </span>
@@ -228,14 +252,14 @@ export function CustomersView({
             </TableRow>
           </TableHeader>
           <TableBody ref={body} key={segment} className="grouprows" onKeyDown={walk}>
-            {list.slice(0, shown).map((s) => (
+            {pageOf(list, page).map((s) => (
               <Row key={s.customer.id} t={s.customer} openId={openId} onOpen={onOpen}>
                 <Name t={s.customer}>
                   <div className="text-meta text-muted-foreground">
                     <span className="whitespace-nowrap">{s.customer.place || 'Chưa có địa chỉ'}</span>
                     {!bulk && s.debt > 0 && (
                       <span className={cn('money', s.late && 'text-danger')}>
-                        {s.late ? `, quá hẹn trả ${millions(s.late)}` : `, còn phải trả ${millions(s.debt)}`}
+                        {s.late ? `, quá hẹn trả ${dong(s.late)}` : `, còn phải trả ${dong(s.debt)}`}
                       </span>
                     )}
                   </div>
@@ -256,9 +280,7 @@ export function CustomersView({
                 <TableCell className="wide num text-right">{s.count}</TableCell>
                 {bulk && (
                   <TableCell className="text-right">
-                    <span className={cn('money font-semibold', s.late && 'text-danger')}>
-                      {s.debt ? dong(s.debt) : '0 ₫'}
-                    </span>
+                    <span className={cn('money font-semibold', s.late && 'text-danger')}>{dong(s.debt)}</span>
                   </TableCell>
                 )}
                 <TableCell className="text-right">
@@ -287,13 +309,7 @@ export function CustomersView({
           )}
         </div>
       )}
-      {list.length > shown && (
-        <div className="flex mt-4 justify-center">
-          <Button variant="secondary" size="lg" onClick={() => setShown(shown + PAGE)}>
-            Xem thêm {Math.min(PAGE, list.length - shown)} khách
-          </Button>
-        </div>
-      )}
+      <Pager page={page} total={list.length} unit="khách" onPage={setPage} />
     </>
   )
 }

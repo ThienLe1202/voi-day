@@ -21,7 +21,10 @@ type Props = {
   /** đơn, khách hoặc sản phẩm đang mở, không cần gợi ý lại */ current?: string
   /** nhóm kết quả hợp với màn đang xem, đưa lên đầu */ first?: Found
   onPick: (id: string) => void
+  /** các màn, tìm được theo tên */ pages: Jump[]
+  /** việc hay làm, bấm là mở ngay */ actions: Jump[]
 }
+type Jump = { label: string; Icon: ComponentType; run: () => void }
 export type Found = 'Đơn hàng' | 'Khách hàng' | 'Sản phẩm' | 'Thu chi' | 'Nhà cung cấp'
 /** Một dòng kết quả. `text` là phần chữ được đem so với từ khoá. */
 type Row = { id: string; text: string; Icon: ComponentType; label: ReactNode; note: ReactNode }
@@ -29,7 +32,7 @@ type Section = { title: string; unit: string; rows: Row[] }
 
 /** Số dòng hiện sẵn của mỗi nhóm, để nhóm nhiều kết quả không đẩy các nhóm sau xuống quá xa. */
 const FEW = 5
-const RECENT = 8
+const RECENT = 6
 
 /** Dòng bắt đầu bằng chữ đang gõ đứng trước, rồi tới dòng có từ bắt đầu bằng chữ đó ("an" ra "Đội bóng An Phát"
     trước "Phan"), dòng chỉ chứa chữ đó đứng sau. */
@@ -179,7 +182,7 @@ function search(book: Book, query: string, first?: Found): Section[] {
 }
 
 /** Tìm nhanh bằng Ctrl K hoặc ⌘K: nhảy tới một đơn, khách, sản phẩm hoặc khoản thu chi bất kỳ. */
-export function QuickFind({ open, onOpenChange, book, current, first, onPick }: Props) {
+export function QuickFind({ open, onOpenChange, book, current, first, onPick, pages, actions }: Props) {
   const [query, setQuery] = useState('')
   /** các nhóm đã bấm xem hết */ const [full, setFull] = useState<string[]>([])
   /** dòng đang chọn bằng phím mũi tên */ const [at, setAt] = useState('')
@@ -207,6 +210,40 @@ export function QuickFind({ open, onOpenChange, book, current, first, onPick }: 
 
   const typed = query.trim()
   const sections = !open ? [] : typed ? search(book, typed, first) : [suggest(book, current)]
+  const hits = (list: Jump[]) =>
+    list
+      .map((x) => ({ ...x, at: rank(x.label, typed) }))
+      .filter((x) => x.at)
+      .sort((a, b) => b.at - a.at)
+  const jumps = !open
+    ? []
+    : typed
+      ? [
+          { title: 'Thao tác nhanh', list: hits(actions) },
+          { title: 'Màn', list: hits(pages) },
+        ]
+      : [{ title: 'Thao tác nhanh', list: actions.map((x) => ({ ...x, at: 0 })) }]
+  // Gõ đúng đầu tên một màn hay một việc thì đưa lên trên, còn lại đứng sau dữ liệu của shop.
+  const onTop = jumps.filter((j) => j.list[0]?.at === 1),
+    below = jumps.filter((j) => !onTop.includes(j))
+  const jumpGroup = ({ title, list }: (typeof jumps)[number]) =>
+    list.length > 0 && (
+      <CommandGroup key={title} heading={title}>
+        {list.map(({ label, Icon, run }) => (
+          <CommandItem
+            key={label}
+            value={`${title}-${label}`}
+            onSelect={() => {
+              onOpenChange(false)
+              run()
+            }}
+          >
+            <Icon />
+            {label}
+          </CommandItem>
+        ))}
+      </CommandGroup>
+    )
   return (
     <CommandDialog
       open={open}
@@ -237,6 +274,7 @@ export function QuickFind({ open, onOpenChange, book, current, first, onPick }: 
             ? 'Không tìm thấy gì. Thử mã đơn, tên hoặc số điện thoại khách, tên sản phẩm.'
             : 'Gõ mã đơn, tên hoặc số điện thoại khách, tên sản phẩm.'}
         </CommandEmpty>
+        {onTop.map(jumpGroup)}
         {sections.map(({ title, unit, rows }) => {
           const shown = !typed || full.includes(title) ? rows : rows.slice(0, FEW),
             more = rows.length - shown.length
@@ -276,7 +314,20 @@ export function QuickFind({ open, onOpenChange, book, current, first, onPick }: 
             )
           )
         })}
+        {below.map(jumpGroup)}
       </CommandList>
+      <div className="findkeys" aria-hidden="true">
+        <span>
+          <kbd>↑</kbd>
+          <kbd>↓</kbd> Chọn
+        </span>
+        <span>
+          <kbd>Enter</kbd> Mở
+        </span>
+        <span>
+          <kbd>Esc</kbd> Đóng
+        </span>
+      </div>
     </CommandDialog>
   )
 }

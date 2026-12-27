@@ -156,9 +156,14 @@
   .pins button span {
     flex: 1;
     min-width: 0;
+    display: -webkit-box;
     overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+  }
+  .pins button > svg {
+    align-self: flex-start;
+    margin-top: 2px;
   }
   .pins button small {
     width: 100%;
@@ -1435,6 +1440,65 @@
     border-top: 1px solid var(--border-subtle);
   }
 
+  /* Dòng giải thích nhỏ dưới số liệu của một thẻ. */
+  .tile .under {
+    margin: 0;
+    padding-block: 0 16px;
+    font-size: 13px;
+    line-height: 18px;
+    color: var(--muted-foreground);
+  }
+  .fund > .under {
+    padding-inline: var(--pad);
+  }
+  .shared {
+    display: flex !important;
+    align-items: center;
+    gap: 2px;
+  }
+  .shared button {
+    position: relative;
+    display: inline-grid;
+    place-items: center;
+    width: 20px;
+    height: 18px;
+    border-radius: 4px;
+    color: var(--muted-foreground);
+  }
+  /* Vùng bấm rộng hơn hình để chạm trúng trên điện thoại. */
+  .shared button::after {
+    content: '';
+    position: absolute;
+    inset: -12px;
+  }
+  .shared button:hover {
+    color: var(--foreground);
+  }
+  .shared button:focus-visible {
+    outline: 2px solid var(--ring);
+  }
+  /* Tổng tiền của hộp Tạo đơn, Nhập hàng: nhãn và số một hàng, lời giải thích ở dưới. */
+  .grand {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    align-items: baseline;
+    gap: 2px 12px;
+  }
+  .grand > :nth-child(3) {
+    grid-column: 1 / -1;
+  }
+  .pager {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 8px;
+    margin-top: 16px;
+    font-size: 14px;
+    color: var(--muted-foreground);
+  }
+  .pager > span {
+    margin-right: 8px;
+  }
   .stats {
     display: flex;
     flex-wrap: wrap;
@@ -2690,6 +2754,95 @@
       flex-basis: 100%;
     }
   }
+  /* Câu nói về một phần của tổng đứng dưới hàng số cộng được. */
+  .within {
+    margin: calc(8px - var(--gap-block)) 0 var(--gap-block);
+    font-size: 14px;
+    line-height: 20px;
+    color: var(--muted-foreground);
+  }
+  .moved {
+    white-space: nowrap;
+  }
+  .moved b {
+    font-weight: 600;
+    color: var(--foreground);
+  }
+  .tagbox {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px;
+    min-height: 36px;
+    padding: 4px;
+    border: 1px solid var(--input);
+    border-radius: 8px;
+  }
+  .tagbox:focus-within {
+    border-color: var(--ring);
+    box-shadow: 0 0 0 1px var(--ring);
+  }
+  .tagbox input {
+    flex: 1 1 60px;
+    width: 60px;
+    min-width: 0;
+    height: 26px;
+    padding: 0 6px;
+    background: none;
+    outline: none;
+  }
+  .tag {
+    display: inline-flex;
+    align-items: center;
+    max-width: 100%;
+    border-radius: 6px;
+    padding-left: 8px;
+    background: var(--muted);
+    font-size: 14px;
+    line-height: 26px;
+    overflow-wrap: anywhere;
+  }
+  .tag button {
+    display: grid;
+    place-items: center;
+    width: 26px;
+    height: 26px;
+    border-radius: 6px;
+    color: var(--muted-foreground);
+    cursor: pointer;
+  }
+  .tag button:hover {
+    color: var(--foreground);
+  }
+  .tag button:focus-visible {
+    outline: 2px solid var(--ring);
+  }
+  .findkeys {
+    display: flex;
+    gap: 16px;
+    padding: 8px 16px;
+    border-top: 1px solid var(--border-subtle);
+    font-size: 13px;
+    line-height: 20px;
+    color: var(--muted-foreground);
+  }
+  :is(.findkeys kbd, .findkey) {
+    display: inline-block;
+    min-width: 20px;
+    margin-right: 2px;
+    padding: 0 5px;
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    font: inherit;
+    font-size: 12px;
+    line-height: 18px;
+    text-align: center;
+  }
+  @media (hover: none), (max-width: 860px) {
+    .findkeys {
+      display: none;
+    }
+  }
   .sell,
   .swap {
     display: grid;
@@ -2728,7 +2881,9 @@
   .shelf > button:hover .photo {
     opacity: 0.88;
   }
+  /* Tên dài một hay hai dòng thì giá các mẫu cùng hàng vẫn thẳng nhau. */
   .shelf b {
+    min-height: 2lh;
     font-weight: 500;
   }
   .shelf strong {
@@ -2750,6 +2905,10 @@
     border-radius: 999px;
     background: var(--primary);
     color: var(--primary-foreground);
+    /* Viền sáng để nhãn tách khỏi ảnh cùng màu. */
+    box-shadow:
+      0 0 0 1.5px #fff,
+      0 2px 6px rgb(0 0 0 / 0.3);
     font-size: 12px;
     line-height: 18px;
     font-weight: 600;
@@ -3156,6 +3315,12 @@
   color: var(--muted-foreground);
   font-weight: 400;
   font-variant-numeric: tabular-nums;
+}
+/* Cách khách trả tiền: mục đang chọn có nền xanh và viền để không thu nhầm. */
+.payby [data-state='on'] {
+  background: var(--brand-soft);
+  color: var(--brand);
+  box-shadow: inset 0 0 0 1px var(--brand);
 }
 .opt[data-state='on'] .count {
   color: inherit;

@@ -221,7 +221,7 @@ export function OrderList(props: OrdersProps) {
       )}
       {list.length > shown && (
         <Button variant="secondary" size="lg" className="mt-4 h-12 w-full" onClick={() => setShown(shown + PAGE)}>
-          Xem thêm {Math.min(PAGE, list.length - shown)} đơn
+          Xem thêm {Math.min(PAGE, list.length - shown)}, còn {list.length - shown} đơn
         </Button>
       )}
       {picking && (

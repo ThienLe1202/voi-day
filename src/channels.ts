@@ -92,6 +92,18 @@ export function gapsOf(b: Book, c: Online, all = levels(b)): Gap[] {
     .filter((g) => g.shown !== g.right)
     .sort((x, y) => Number(y.over) - Number(x.over) || y.shown - y.right - (x.shown - x.right))
 }
+/** Vì sao kênh nên hiện số đó: "kho bán được 2 − giữ lại 1 = nên hiện 1". Dùng chung cho màn Tổng quan và khung từng kênh. */
+export function whyRight(b: Book, c: Online, g: Gap, all: Levels) {
+  const free = Math.max(0, all[g.variant]?.free ?? 0),
+    { buffer } = b.sync[c]
+  return !free
+    ? 'kho đã hết, nên hiện 0'
+    : g.right !== Math.max(0, free - buffer)
+      ? `nên hiện ${g.right}`
+      : buffer
+        ? `kho bán được ${free} − giữ lại ${buffer} = nên hiện ${g.right}`
+        : `kho bán được ${free}, nên hiện ${g.right}`
+}
 /** Đẩy số tồn đúng lên kênh. Đây là mô phỏng trên dữ liệu mẫu, không gọi tới sàn nào. */
 export const push = (b: Book, c: Online): Book => ({
   ...b,

@@ -3,17 +3,19 @@ import { CaretRightIcon } from '@phosphor-icons/react'
 
 /** Nhóm dòng có tên nhóm. `card` thì các dòng nằm trong một thẻ, không thì tràn hết chiều ngang. */
 export const ListGroup = ({
+  id,
   title,
   end,
   card,
   children,
 }: {
+  /** mốc để cuộn tới nhóm này */ id?: string
   title?: ReactNode
   /** nút nằm cùng hàng với tên nhóm */ end?: ReactNode
   card?: boolean
   children: ReactNode
 }) => (
-  <section className={card ? 'm-group m-card' : 'm-group'}>
+  <section id={id} className={card ? 'm-group m-card' : 'm-group'} style={id ? { scrollMarginTop: 120 } : undefined}>
     {title && (
       <div className="m-group-head">
         <h2>{title}</h2>

@@ -1,11 +1,11 @@
 import { type ComponentProps, useState } from 'react'
-import { BankIcon, CopyIcon, MoneyIcon, TruckIcon } from '@phosphor-icons/react'
+import { BankIcon, CopyIcon, MoneyIcon, PhoneIcon, TruckIcon } from '@phosphor-icons/react'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Dialog } from '@/components/ui/dialog'
 import { Textarea } from '@/components/ui/textarea'
 import { Cell, ListGroup, PageContent } from '@/components/mobile'
-import { EditDialog, type ItemPanel, SourceField, itemStatus, reminder } from '../ItemDialog'
+import { EditDialog, type ItemPanel, PlanFacts, SourceField, itemStatus, reminder } from '../ItemDialog'
 import { type Source, dong, offsetOf, shortDate } from '../data'
 import { PAY, TEAM, countOf, totalOf } from '../shop'
 import { SOURCE, type Split } from '../source'
@@ -32,6 +32,7 @@ export function ItemDetail({
   purchase,
   onOpen,
   plan,
+  phone,
 }: Props) {
   const deposit = item.done ? undefined : orders.find((x) => x.itemId === item.id)?.deposit?.amount
   const [source, setSource] = useState<Source | undefined>(item.source ?? (item.done ? undefined : 'bank'))
@@ -95,12 +96,7 @@ export function ItemDetail({
               </div>
             )}
           </dl>
-          {plan && (
-            <p className="pt-2 text-meta text-muted-foreground">
-              Dự kiến {dong(item.amount)} từ {shortDate(plan.from)} đến {shortDate(item.date)}. Đã bán {dong(plan.sold)}
-              , {plan.left ? `còn ${dong(plan.left)} trong dự báo.` : 'đủ mức dự kiến.'}
-            </p>
-          )}
+          {plan && <PlanFacts item={item} plan={plan} />}
         </section>
 
         {split ? (
@@ -146,6 +142,11 @@ export function ItemDetail({
           </section>
         )}
 
+        {!item.done && item.kind === 'in' && phone && (
+          <ListGroup card>
+            <Cell media={<PhoneIcon size={20} />} title={phone} note="Gọi" href={`tel:${phone.replace(/\s/g, '')}`} />
+          </ListGroup>
+        )}
         {purchase && (
           <ListGroup card title="Từ đơn nhập">
             <Cell

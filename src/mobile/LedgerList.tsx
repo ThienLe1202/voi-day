@@ -116,11 +116,11 @@ export function LedgerList({ book, onOpen }: { book: Book; onOpen: (id: string) 
           </div>
           <div>
             <dt>Thu</dt>
-            <dd data-kind="in">{total('in')}</dd>
+            <dd data-kind="in">+{total('in')}</dd>
           </div>
           <div>
             <dt>Chi</dt>
-            <dd data-kind="out">{total('out')}</dd>
+            <dd data-kind="out">−{total('out')}</dd>
           </div>
         </dl>
       )}

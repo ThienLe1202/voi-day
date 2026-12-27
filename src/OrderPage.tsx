@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
-import { CaretRightIcon, CheckIcon } from '@phosphor-icons/react'
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
+import { CaretRightIcon, CheckIcon, CopyIcon, DotsThreeIcon } from '@phosphor-icons/react'
 import { Thumb } from './Products'
 import type { ReturnAsk } from './Return'
 import { type Book, type Item, dong, shortDate } from './data'
@@ -77,7 +78,7 @@ export function Track({ order: o, marks }: { order: Order; marks: ReturnType<typ
 }
 
 /** Nơi nhận của đơn trên mạng. Sửa được cho tới khi đơn rời kho. */
-function Place({ order: o, onSave }: { order: Order; onSave?: (place: string) => void }) {
+function Place({ order: o, onSave, onCopy }: { order: Order; onSave?: (place: string) => void; onCopy: () => void }) {
   const none = noPlace(o)
   const [text, setText] = useState<string | null>(null)
   const edit = useRef<HTMLButtonElement>(null)
@@ -93,6 +94,12 @@ function Place({ order: o, onSave }: { order: Order; onSave?: (place: string) =>
           <p id="order-place" className={none ? 'text-danger' : undefined}>
             {none ? 'Chưa có địa chỉ, thêm rồi mới giao cho vận chuyển được.' : o.place}
           </p>
+          {!none && (
+            <Button variant="secondary" size="sm" onClick={onCopy}>
+              <CopyIcon size={14} />
+              Chép địa chỉ
+            </Button>
+          )}
           {onSave && (
             <Button
               ref={edit}
@@ -126,6 +133,59 @@ function Place({ order: o, onSave }: { order: Order; onSave?: (place: string) =>
             onChange={(e) => setText(e.target.value)}
           />
           <Button size="lg" type="submit" disabled={!text.trim()}>
+            Lưu
+          </Button>
+          <Button variant="secondary" size="lg" type="button" onClick={close}>
+            Huỷ
+          </Button>
+        </form>
+      )}
+    </div>
+  )
+}
+
+/** Lời dặn khi giao. Thêm và sửa được cho tới khi đơn rời kho. */
+function DeliveryNote({ order: o, onSave }: { order: Order; onSave?: (note: string) => void }) {
+  const [text, setText] = useState<string | null>(null)
+  const edit = useRef<HTMLButtonElement>(null)
+  const close = () => {
+    setText(null)
+    setTimeout(() => edit.current?.focus())
+  }
+  if (!o.note && !onSave) return null
+  return (
+    <div className="to">
+      <h2 className="text-subhead">Ghi chú giao hàng</h2>
+      {text === null ? (
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+          <p className={o.note ? 'min-w-0 break-words' : 'text-muted-foreground'}>{o.note ?? 'Chưa có lời dặn nào.'}</p>
+          {onSave && (
+            <Button ref={edit} variant="secondary" size="sm" onClick={() => setText(o.note ?? '')}>
+              {o.note ? 'Sửa ghi chú' : 'Thêm ghi chú'}
+            </Button>
+          )}
+        </div>
+      ) : (
+        <form
+          className="flex flex-wrap gap-2"
+          onSubmit={(e) => {
+            e.preventDefault()
+            onSave?.(text.trim())
+            close()
+          }}
+          onKeyDown={(e) => e.key === 'Escape' && close()}
+        >
+          <Input
+            autoFocus
+            className="min-w-0 grow basis-[220px] max-[560px]:basis-full"
+            aria-label="Ghi chú giao hàng"
+            placeholder="Ví dụ: gọi trước khi giao"
+            maxLength={120}
+            autoComplete="off"
+            value={text}
+            onChange={(e) => setText(e.target.value)}
+          />
+          <Button size="lg" type="submit">
             Lưu
           </Button>
           <Button variant="secondary" size="lg" type="button" onClick={close}>
@@ -188,6 +248,8 @@ export type OrderPageProps = {
   /** huỷ và hoàn đều hỏi lại trước */ onAsk: (ask: ReturnAsk) => void
   onReopen: () => void
   onPlace: (place: string) => void
+  onNote: (note: string) => void
+  onCopy: (text: string, done: string) => void
 }
 
 export function OrderPage({
@@ -202,6 +264,8 @@ export function OrderPage({
   onAsk,
   onReopen,
   onPlace,
+  onNote,
+  onCopy,
 }: OrderPageProps) {
   const title = useRef<HTMLHeadingElement>(null)
   useEffect(() => title.current?.focus({ preventScroll: true }), [])
@@ -251,14 +315,30 @@ export function OrderPage({
               </Button>
             )}
             {next && (
-              <Button
-                size="lg"
-                disabled={o.status === 'pack' && (!!short || noPlace(o))}
-                aria-describedby={short ? 'order-short' : noPlace(o) ? 'order-place' : undefined}
-                onClick={() => onStatus(next.to)}
-              >
-                {next.label}
-              </Button>
+              <div className="flex items-center gap-2">
+                <Button
+                  size="lg"
+                  disabled={o.status === 'pack' && (!!short || noPlace(o))}
+                  aria-describedby={short ? 'order-short' : noPlace(o) ? 'order-place' : undefined}
+                  onClick={() => onStatus(next.to)}
+                >
+                  {next.label}
+                </Button>
+                {waiting && (
+                  <DropdownMenu>
+                    <DropdownMenuTrigger asChild>
+                      <Button variant="secondary" size="icon-lg" aria-label="Việc khác với đơn này">
+                        <DotsThreeIcon size={20} weight="bold" />
+                      </Button>
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent align="end">
+                      <DropdownMenuItem variant="destructive" onSelect={() => onAsk('cancel')}>
+                        Huỷ đơn
+                      </DropdownMenuItem>
+                    </DropdownMenuContent>
+                  </DropdownMenu>
+                )}
+              </div>
             )}
           </header>
           {o.missing && short ? (
@@ -294,7 +374,16 @@ export function OrderPage({
             )
           )}
           {isTracked(o) && <Track order={o} marks={marks} />}
-          {!store && <Place order={o} onSave={waiting ? onPlace : undefined} />}
+          {!store && (
+            <>
+              <Place
+                order={o}
+                onSave={waiting ? onPlace : undefined}
+                onCopy={() => onCopy(o.place, 'Đã chép địa chỉ')}
+              />
+              <DeliveryNote order={o} onSave={waiting ? onNote : undefined} />
+            </>
+          )}
           <h2 className="text-subhead">{countOf(o.lines)} sản phẩm</h2>
           <ul className="lines">
             {o.lines.map((l) => {
@@ -403,13 +492,6 @@ export function OrderPage({
                   {item.name}
                 </Button>
               )}
-            </section>
-          )}
-          {waiting && (
-            <section>
-              <Button variant="destructive" size="lg" onClick={() => onAsk('cancel')}>
-                Huỷ đơn
-              </Button>
             </section>
           )}
           {isOut(o.status) && o.status !== 'back' && (

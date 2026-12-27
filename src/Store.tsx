@@ -28,6 +28,10 @@ type Props = {
   onTask: (t: StoreTask) => void
 }
 
+/** Ca không bán đơn nào và két không lệch thì không có gì để đối chiếu. */
+const idle = (t: ReturnType<typeof shiftStats>, diff: number) => !t.count && !t.refund && !t.swap && !diff
+const short = (n: number) => (n ? millions(n) : dong(0))
+
 export function StoreView({ book, openId, onOpen, onSell, onStaff, onTask }: Props) {
   const app = useApp()
   const [shown, setShown] = useState(6)
@@ -141,7 +145,7 @@ export function StoreView({ book, openId, onOpen, onSell, onStaff, onTask }: Pro
           {shift ? (
             <Button variant="secondary" size="lg" className="mt-4 h-12 w-full" onClick={onStaff}>
               <UserSwitchIcon size={18} />
-              Xem ca của {shift.staff}
+              Sang màn nhân viên của {shift.staff}
             </Button>
           ) : (
             <Button size="lg" className="mt-4 h-12 w-full" onClick={() => onTask({ kind: 'open' })}>
@@ -150,7 +154,7 @@ export function StoreView({ book, openId, onOpen, onSell, onStaff, onTask }: Pro
           )}
         </section>
         {gone.length > 0 && (
-          <ListGroup card title="Cần mang ra cửa hàng">
+          <ListGroup id="can-mang-ra" card title="Cần mang ra cửa hàng">
             {gone.slice(0, 5).map(({ p, v, left }) => (
               <Cell
                 key={v.id}
@@ -183,7 +187,9 @@ export function StoreView({ book, openId, onOpen, onSell, onStaff, onTask }: Pro
                   </span>
                 }
                 noteEnd={
-                  diff ? (
+                  idle(t, diff) ? (
+                    <Badge>Không giao dịch</Badge>
+                  ) : diff ? (
                     <Badge variant={diff < 0 ? 'danger' : 'warning'}>
                       {diff < 0 ? 'Thiếu' : 'Dư'} {dong(Math.abs(diff))}
                     </Badge>
@@ -211,7 +217,12 @@ export function StoreView({ book, openId, onOpen, onSell, onStaff, onTask }: Pro
                 key={p.id}
                 media={<Thumb p={p} />}
                 title={p.name}
-                note={<span>Trong kho {t.on - t.shop}</span>}
+                note={
+                  <span>
+                    Trong kho {t.on - t.shop}
+                    {t.held > 0 && `, giữ cho đơn ${t.held}`}
+                  </span>
+                }
                 noteEnd={
                   <span className="m-stock">
                     <b>{t.shop}</b> tại quầy
@@ -251,10 +262,6 @@ export function StoreView({ book, openId, onOpen, onSell, onStaff, onTask }: Pro
                   <CashRegisterIcon size={16} />
                   Bán tại quầy
                 </Button>
-                <Button variant="secondary" size="lg" onClick={onStaff}>
-                  <UserSwitchIcon size={16} />
-                  Xem ca của {shift.staff}
-                </Button>
               </>
             ) : (
               <Button size="lg" onClick={() => onTask({ kind: 'open' })}>
@@ -263,13 +270,21 @@ export function StoreView({ book, openId, onOpen, onSell, onStaff, onTask }: Pro
             )}
           </div>
           {shift && (
-            <p className="mt-3 text-meta text-muted-foreground">
-              {shift.staff} đếm tiền trong két rồi chốt ca ở bản nhân viên.
-            </p>
+            <div className="mt-4 flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-t pt-4">
+              <p className="min-w-0 flex-[1_1_220px] text-meta text-muted-foreground">
+                {shift.staff} đếm tiền trong két rồi chốt ca ở màn nhân viên.
+              </p>
+              <Button variant="outline" onClick={onStaff}>
+                <UserSwitchIcon size={16} />
+                Sang màn nhân viên
+              </Button>
+            </div>
           )}
         </section>
         <section>
-          <h2 className="text-heading">Cần mang ra cửa hàng</h2>
+          <h2 id="can-mang-ra" className="scroll-mt-6 text-heading">
+            Cần mang ra cửa hàng
+          </h2>
           <p className="mt-1 text-meta text-muted-foreground">
             {gone.length
               ? 'Cửa hàng đã hết nhưng trong kho vẫn còn.'
@@ -327,10 +342,12 @@ export function StoreView({ book, openId, onOpen, onSell, onStaff, onTask }: Pro
                   <span className="text-muted-foreground">{s.staff}</span>
                 </TableCell>
                 <TableCell className="wide num text-right">{t.count}</TableCell>
-                <TableCell className="wide money text-right">{millions(t.cash)}</TableCell>
+                <TableCell className="wide money text-right">{short(t.cash)}</TableCell>
                 <TableCell className="whitespace-normal">
                   <span>
-                    {diff ? (
+                    {idle(t, diff) ? (
+                      <Badge>Không giao dịch</Badge>
+                    ) : diff ? (
                       <Badge variant={diff < 0 ? 'danger' : 'warning'}>
                         {diff < 0 ? 'Thiếu' : 'Dư'} {dong(Math.abs(diff))}
                       </Badge>
@@ -345,7 +362,7 @@ export function StoreView({ book, openId, onOpen, onSell, onStaff, onTask }: Pro
                   )}
                 </TableCell>
                 <TableCell className="text-right">
-                  <span className="money font-semibold">{millions(t.revenue)}</span>
+                  <span className="money font-semibold">{short(t.revenue)}</span>
                 </TableCell>
               </TableRow>
             )
@@ -366,6 +383,9 @@ export function StoreView({ book, openId, onOpen, onSell, onStaff, onTask }: Pro
             <TableHead>Sản phẩm</TableHead>
             <TableHead className="text-right">Cửa hàng</TableHead>
             <TableHead className="wide text-right">Trong kho</TableHead>
+            <TableHead className="wide text-right" title="Hàng đã có khách đặt, không bán cho người khác">
+              Giữ cho đơn
+            </TableHead>
             <TableHead className="wide text-right">Bán tại quầy 14 ngày</TableHead>
             <TableHead>
               <span className="sr-only">Chuyển hàng</span>
@@ -391,6 +411,9 @@ export function StoreView({ book, openId, onOpen, onSell, onStaff, onTask }: Pro
                 <TableCell className="num text-right font-semibold">{t.shop}</TableCell>
                 <TableCell className="wide num text-right">
                   <span className="text-muted-foreground">{t.on - t.shop}</span>
+                </TableCell>
+                <TableCell className="wide num text-right">
+                  <span className="text-muted-foreground">{t.held || '-'}</span>
                 </TableCell>
                 <TableCell className="wide num text-right">
                   <span className="text-muted-foreground">
@@ -497,6 +520,18 @@ export function TransferDialog({
       .filter(([, n]) => n),
     over = list.some(([v, n]) => n > room(v)),
     count = list.reduce((s, [, n]) => s + n, 0)
+  const app = useApp()
+  /** Phân loại cửa hàng đã hết mà kho còn hàng chưa ai đặt, chỉ có nghĩa khi chuyển ra. */
+  const empty = toShop ? p.variants.filter((v) => !all[v.id].shop && depot(all[v.id]) > all[v.id].held) : [],
+    first = (variant && p.variants.some((v) => v.id === variant) ? variant : empty[0]?.id) ?? p.variants[0]?.id
+  /** Các sản phẩm khác đã nhập số trong cùng lần chuyển này. */
+  const others = book.products.filter((x) => x.id !== id && x.variants.some((v) => Number(qty[v.id]))),
+    strayed = others.find((x) => x.variants.some((v) => Number(qty[v.id]) > room(v.id)))
+  const [filled, setFilled] = useState(false)
+  const fill = () => {
+    setQty({ ...qty, ...Object.fromEntries(empty.map((v) => [v.id, String(toBring(book, all[v.id], v.id))])) })
+    setFilled(true)
+  }
   const guard = useLeave(useChanged(list), onClose)
   return (
     <Dialog open onOpenChange={(o) => !o && guard.leave()}>
@@ -525,13 +560,7 @@ export function TransferDialog({
               <label className="text-sm font-medium" htmlFor="v-product">
                 Sản phẩm
               </label>
-              <Select
-                value={id}
-                onValueChange={(v) => {
-                  setId(v)
-                  setQty({})
-                }}
-              >
+              <Select value={id} onValueChange={setId}>
                 <SelectTrigger className="w-full" id="v-product">
                   <SelectValue />
                 </SelectTrigger>
@@ -544,6 +573,14 @@ export function TransferDialog({
                 </SelectContent>
               </Select>
             </div>
+            {empty.length > 0 && (
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="text-meta text-muted-foreground">{empty.length} phân loại cửa hàng đã hết</span>
+                <Button variant="soft" size="sm" type="button" onClick={fill}>
+                  Điền nhanh size hết
+                </Button>
+              </div>
+            )}
             <table className="mini">
               <thead>
                 <tr>
@@ -561,6 +598,7 @@ export function TransferDialog({
                     <td data-state={all[v.id].shop ? undefined : 'out'}>{all[v.id].shop}</td>
                     <td>
                       <Input
+                        autoFocus={!app && v.id === first}
                         className="qty ml-auto h-8 w-16 px-1 text-center"
                         inputMode="numeric"
                         placeholder="0"
@@ -568,19 +606,30 @@ export function TransferDialog({
                         aria-invalid={Number(qty[v.id]) > room(v.id)}
                         aria-label={`Chuyển ${v.name}`}
                         value={qty[v.id] ?? ''}
-                        onChange={(e) => setQty({ ...qty, [v.id]: e.target.value.replace(/\D/g, '').slice(0, 4) })}
+                        onChange={(e) => {
+                          setQty({ ...qty, [v.id]: e.target.value.replace(/\D/g, '').slice(0, 4) })
+                          setFilled(false)
+                        }}
                       />
                     </td>
                   </tr>
                 ))}
               </tbody>
             </table>
+            {others.length > 0 && (
+              <p className="text-meta">
+                Cùng chuyến:{' '}
+                {others
+                  .map((x) => `${x.name} ${x.variants.reduce((s, v) => s + (Number(qty[v.id]) || 0), 0)} món`)
+                  .join(', ')}
+              </p>
+            )}
             <span className={cn('text-meta', over || (tried && !count) ? 'text-danger' : 'text-muted-foreground')}>
               {over
-                ? `Có phân loại chuyển nhiều hơn số đang có ${toShop ? 'trong kho' : 'ở cửa hàng'}.`
+                ? `Có phân loại${strayed ? ` của ${strayed.name}` : ''} chuyển nhiều hơn số đang có ${toShop ? 'trong kho' : 'ở cửa hàng'}.`
                 : tried && !count
                   ? 'Nhập số lượng cho ít nhất một phân loại'
-                  : variant && qty[variant] === hinted[variant]
+                  : filled || (variant && qty[variant] === hinted[variant])
                     ? 'Điền sẵn theo số bán tại quầy 7 ngày qua, ít nhất 1 món. Bạn sửa được.'
                     : 'Tổng tồn không đổi, chỉ đổi chỗ để hàng.'}
             </span>

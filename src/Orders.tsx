@@ -14,6 +14,7 @@ import { MagnifyingGlassIcon, XIcon } from '@phosphor-icons/react'
 import { useApp } from '@/components/mobile'
 import { DatePicker } from './DatePicker'
 import { LeaveBar, useLeave } from './Leave'
+import { Pager, pageOf } from './Pager'
 import { MoneyField, Thumb } from './Products'
 import { Stepper } from './Sell'
 import { ChannelIcon } from './Channels'
@@ -88,11 +89,19 @@ export type OrdersProps = {
 }
 
 /** Bộ lọc và các đơn đang hiện, dùng chung cho bảng trên máy tính và danh sách trên điện thoại. */
-export function useOrderList({ book, tab, channel }: Pick<OrdersProps, 'book' | 'tab' | 'channel'>) {
+export function useOrderList({
+  book,
+  tab,
+  channel,
+  paged = false,
+}: Pick<OrdersProps, 'book' | 'tab' | 'channel'> & {
+  /** máy tính chia trang, điện thoại xem thêm dần */ paged?: boolean
+}) {
   const [query, setQuery] = useState('')
   const [period, setPeriod] = useState('all')
   const [picked, setPicked] = useState<string[]>([])
   const [shown, setShown] = useState(PAGE)
+  const [page, setPage] = useState(0)
   const short = shortOrders(book),
     late = lateOrders(book, short)
   const base = book.orders.filter(
@@ -122,7 +131,7 @@ export function useOrderList({ book, tab, channel }: Pick<OrdersProps, 'book' | 
                 : o.status === t,
         )
   const list = inTab(tab),
-    rows = list.slice(0, shown)
+    rows = paged ? pageOf(list, page) : list.slice(0, shown)
   const next = tab === 'all' || tab === 'short' || tab === 'late' || tab === 'off' ? undefined : NEXT[tab]
   const usable = (o: Order) => tab !== 'pack' || (!short.has(o.id) && !noPlace(o))
   const chosen = picked.filter((id) => rows.some((o) => o.id === id && usable(o))),
@@ -130,6 +139,7 @@ export function useOrderList({ book, tab, channel }: Pick<OrdersProps, 'book' | 
   const reset = () => {
     setPicked([])
     setShown(PAGE)
+    setPage(0)
   }
   const waiting = book.orders.filter((o) => o.status === 'new' || o.status === 'pack').length
   const filtered = query.trim() || channel !== 'all' || period !== 'all'
@@ -142,6 +152,8 @@ export function useOrderList({ book, tab, channel }: Pick<OrdersProps, 'book' | 
     setPicked,
     shown,
     setShown,
+    page,
+    setPage,
     short,
     late,
     inTab,
@@ -165,8 +177,8 @@ export function OrdersView(props: OrdersProps) {
     period,
     setPeriod,
     setPicked,
-    shown,
-    setShown,
+    page,
+    setPage,
     short,
     late,
     inTab,
@@ -179,7 +191,7 @@ export function OrdersView(props: OrdersProps) {
     reset,
     waiting,
     filtered,
-  } = useOrderList(props)
+  } = useOrderList({ ...props, paged: true })
   const tabs = useRef<HTMLDivElement>(null)
   // Trên điện thoại hàng thẻ dài hơn màn hình, nên kéo thẻ đang chọn vào tầm nhìn.
   useEffect(() => {
@@ -426,20 +438,17 @@ export function OrdersView(props: OrdersProps) {
                   : 'Chưa có đơn nào ở bước này.'}
             </p>
           )}
-          {list.length > shown && (
-            <div className="flex mt-4 justify-center">
-              <Button variant="secondary" size="lg" onClick={() => setShown(shown + PAGE)}>
-                Xem thêm {Math.min(PAGE, list.length - shown)} đơn
-              </Button>
-            </div>
-          )}
+          <Pager page={page} total={list.length} unit="đơn" onPage={setPage} />
         </TabsContent>
       </Tabs>
     </>
   )
 }
 
-type Draft = Pick<Order, 'channel' | 'customer' | 'place' | 'lines' | 'due' | 'customerId' | 'pay' | 'deposit'>
+type Draft = Pick<
+  Order,
+  'channel' | 'customer' | 'place' | 'lines' | 'due' | 'customerId' | 'pay' | 'deposit' | 'note'
+> & { phone?: string }
 
 export function OrderDialog({
   book,
@@ -461,6 +470,8 @@ export function OrderDialog({
   const [customer, setCustomer] = useState(who?.name ?? '')
   const [customerId, setCustomerId] = useState(who?.id)
   const [place, setPlace] = useState(who?.place ?? '')
+  const [phone, setPhone] = useState(who?.phone ?? '')
+  const [note, setNote] = useState('')
   const [lines, setLines] = useState<Line[]>([])
   const [due, setDue] = useState(dayAt(14))
   /** Để trống thì cọc đúng mức tối thiểu và tự đổi theo tổng đơn. */
@@ -517,7 +528,13 @@ export function OrderDialog({
           ? `Cọc không quá tổng đơn ${dong(total)}`
           : false
   const noName = (!shop || bulk) && !customer.trim()
-  const started = lines.length > 0 || !!query.trim() || customer !== (who?.name ?? '') || place !== (who?.place ?? '')
+  const started =
+    lines.length > 0 ||
+    !!query.trim() ||
+    customer !== (who?.name ?? '') ||
+    place !== (who?.place ?? '') ||
+    phone !== (who?.phone ?? '') ||
+    !!note
   const guard = useLeave(started, onClose),
     app = useApp()
   return (
@@ -536,6 +553,8 @@ export function OrderDialog({
                 customerId,
                 customer: customer.trim() || WALK_IN,
                 place: shop ? 'Mua tại cửa hàng' : place.trim() || NO_PLACE,
+                phone: shop ? undefined : phone.trim(),
+                note: (!shop && note.trim()) || undefined,
                 lines,
                 due: bulk && deposit < total ? due : undefined,
                 deposit: bulk ? { amount: deposit, by: depositBy } : undefined,
@@ -586,18 +605,48 @@ export function OrderDialog({
                 {tried && noName && <span className="text-meta text-danger">Nhập tên khách</span>}
               </div>
               {!shop && (
-                <div className="field">
-                  <label className="text-sm font-medium" htmlFor="o-place">
-                    Nơi nhận
-                  </label>
-                  <Input
-                    id="o-place"
-                    maxLength={80}
-                    autoComplete="off"
-                    value={place}
-                    onChange={(e) => setPlace(e.target.value)}
-                  />
-                </div>
+                <>
+                  <div className="field">
+                    <label className="text-sm font-medium" htmlFor="o-phone">
+                      Số điện thoại
+                    </label>
+                    <Input
+                      id="o-phone"
+                      type="tel"
+                      inputMode="tel"
+                      maxLength={20}
+                      autoComplete="off"
+                      value={phone}
+                      onChange={(e) => setPhone(e.target.value.replace(/[^\d+ .]/g, ''))}
+                    />
+                  </div>
+                  <div className="field" style={{ gridColumn: '1 / -1' }}>
+                    <label className="text-sm font-medium" htmlFor="o-place">
+                      Địa chỉ nhận hàng
+                    </label>
+                    <Input
+                      id="o-place"
+                      placeholder="Số nhà, đường, quận, tỉnh thành"
+                      maxLength={80}
+                      autoComplete="off"
+                      value={place}
+                      onChange={(e) => setPlace(e.target.value)}
+                    />
+                  </div>
+                  <div className="field" style={{ gridColumn: '1 / -1' }}>
+                    <label className="text-sm font-medium" htmlFor="o-note">
+                      Ghi chú giao hàng
+                    </label>
+                    <Input
+                      id="o-note"
+                      placeholder="Ví dụ: gọi trước khi giao"
+                      maxLength={120}
+                      autoComplete="off"
+                      value={note}
+                      onChange={(e) => setNote(e.target.value)}
+                    />
+                  </div>
+                </>
               )}
               {shop && (
                 <div className="field" style={{ gridColumn: '1 / -1' }}>
@@ -629,6 +678,7 @@ export function OrderDialog({
                       setCustomer(c.name)
                       setCustomerId(c.id)
                       setPlace(c.place)
+                      setPhone(c.phone)
                     }}
                   >
                     <span>
@@ -751,7 +801,9 @@ export function OrderDialog({
                 </div>
               </div>
             )}
-            <div className="flex items-baseline justify-between gap-3">
+            <div className="grand">
+              <span className="text-sm font-medium">Tổng tiền</span>
+              <span className="money text-figure">{dong(total)}</span>
               <span className="text-meta text-muted-foreground">
                 {bulk
                   ? `Đội nhóm giảm 10%.${total > deposit ? ` Còn phải thu ${dong(total - deposit)}.` : ''}`
@@ -759,7 +811,6 @@ export function OrderDialog({
                     ? `Thu tiền và trừ kho ngay${shift ? `, ghi vào ${shift.name.toLowerCase()}` : ''}.`
                     : 'Giữ hàng ngay, trừ kho khi giao cho vận chuyển.'}
               </span>
-              <span className="money text-figure">{dong(total)}</span>
             </div>
             {closed && (
               <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border p-3">

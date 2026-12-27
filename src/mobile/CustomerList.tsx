@@ -90,7 +90,7 @@ export function CustomerList({ book, onOpen }: { book: Book; onOpen: (id: string
       )}
       {list.length > shown && (
         <Button variant="secondary" size="lg" className="mt-4 h-12 w-full" onClick={() => setShown(shown + PAGE)}>
-          Xem thêm {Math.min(PAGE, list.length - shown)} khách
+          Xem thêm {Math.min(PAGE, list.length - shown)}, còn {list.length - shown} khách
         </Button>
       )}
     </>

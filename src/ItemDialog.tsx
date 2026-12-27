@@ -2,7 +2,6 @@ import { type RefObject, useEffect, useRef, useState } from 'react'
 import { cn } from '@/lib/utils'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import { Checkbox } from '@/components/ui/checkbox'
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { InputGroup, InputGroupAddon, InputGroupInput } from '@/components/ui/input-group'
@@ -10,7 +9,8 @@ import { Segmented, SegmentedItem } from '@/components/ui/segmented'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Separator } from '@/components/ui/separator'
 import { Textarea } from '@/components/ui/textarea'
-import { BookmarkSimpleIcon, CopyIcon } from '@phosphor-icons/react'
+import { BookmarkSimpleIcon, CopyIcon, LockSimpleIcon, PhoneIcon } from '@phosphor-icons/react'
+import { Confirm } from './Confirm'
 import { DatePicker } from './DatePicker'
 import { LeaveBar, useChanged, useLeave } from './Leave'
 import { Panel } from './Panel'
@@ -58,11 +58,14 @@ function ItemForm({
   const [done, setDone] = useState(item?.done ?? !owed)
   const [category, setCategory] = useState(item?.category ?? firstOf(initialKind))
   const [tried, setTried] = useState(false)
-  const [plan, setPlan] = useState(true)
+  const [plan, setPlan] = useState(!owed)
+  const [removing, setRemoving] = useState(false)
   const app = useApp(),
     [source, setSource] = useState<Source>('bank'),
     asksSource = app && !item && done
-  const canPlan = !item && !owed && !done && kind === 'in' && SALES.includes(category) && !!date && offsetOf(date) > 0
+  /** tiền bán hàng chưa thu có thể là kế hoạch, hoặc là nợ thật */ const canPlan =
+      !item && !done && kind === 'in' && SALES.includes(category),
+    planned = canPlan && plan
   const verb = kind === 'in' ? 'thu' : 'trả'
   const errors = {
     name: !name.trim() && 'Nhập nội dung',
@@ -70,12 +73,18 @@ function ItemForm({
     date: !date
       ? done
         ? 'Chọn ngày'
-        : `Chọn hạn ${verb}`
-      : done && offsetOf(date) > 0 && 'Giao dịch đã xong không thể ở tương lai',
+        : planned
+          ? 'Chọn ngày cuối của kế hoạch'
+          : `Chọn hạn ${verb}`
+      : planned && offsetOf(date) <= 0
+        ? 'Kế hoạch phải kết thúc sau hôm nay'
+        : done && offsetOf(date) > 0 && 'Giao dịch đã xong không thể ở tương lai',
   }
   const hint = done
     ? 'Ghi vào sổ giao dịch, quỹ hôm nay thay đổi ngay.'
-    : 'Khoản này nằm trong Công nợ, quỹ chưa đổi cho tới khi bạn đánh dấu đã xong.'
+    : planned
+      ? 'Chỉ dùng để dự báo quỹ, không tính là công nợ. Tiền bán thật trong kỳ sẽ được trừ dần vào khoản này.'
+      : `Khoản này nằm trong Công nợ, quỹ chưa đổi cho tới khi bạn bấm Đã ${verb}.`
   /** Khoản đã thu thì ngày không ở tương lai, nên đổi trạng thái có thể phải đổi cả ngày. */
   const setState = (v: boolean) => {
     setDone(v)
@@ -105,10 +114,7 @@ function ItemForm({
         e.preventDefault()
         setTried(true)
         if (!errors.name && !errors.amount && !errors.date)
-          onSave(
-            { kind, name: name.trim(), amount, date, category, done, ...(asksSource && { source }) },
-            canPlan && plan,
-          )
+          onSave({ kind, name: name.trim(), amount, date, category, done, ...(asksSource && { source }) }, planned)
       }}
     >
       <div className="flex flex-col gap-4">
@@ -150,6 +156,17 @@ function ItemForm({
           </>
         )}
         <div className="two">
+          {locked && item && (
+            <div className="field">
+              <span className="flex items-center gap-1.5 text-sm font-medium">
+                Số tiền
+                <LockSimpleIcon size={14} className="text-muted-foreground" aria-hidden="true" />
+              </span>
+              <span className="money flex h-9 items-center text-sm" title="Số tiền tính từ đơn nên không sửa ở đây">
+                {dong(item.amount)}
+              </span>
+            </div>
+          )}
           {!locked && (
             <div className="field">
               <label className="text-sm font-medium" htmlFor="amount">
@@ -171,7 +188,7 @@ function ItemForm({
           )}
           <div className="field">
             <label className="text-sm font-medium" htmlFor="date">
-              {done ? 'Ngày' : `Hạn ${verb}`}
+              {done ? 'Ngày' : planned ? 'Đến hết ngày' : `Hạn ${verb}`}
             </label>
             <DatePicker id="date" value={date} onChange={pickDate} max={item?.done ? dayAt(0) : undefined} />
             {err(errors.date, 'date-e')}
@@ -203,19 +220,19 @@ function ItemForm({
           </div>
         )}
         {canPlan && (
-          <label className="flex items-start gap-2 text-sm">
-            <Checkbox className="mt-0.5" checked={plan} onCheckedChange={(v) => setPlan(v === true)} />
-            <span>
-              Đây là tiền bán hàng dự kiến
-              <span className="block text-muted-foreground">Tiền bán thật trong kỳ sẽ được trừ dần vào khoản này.</span>
-            </span>
-          </label>
+          <div className="field">
+            <span className="text-sm font-medium">Ghi vào đâu</span>
+            <Segmented value={plan ? 'plan' : 'debt'} onValueChange={(v) => setPlan(v === 'plan')}>
+              <SegmentedItem value="plan">Kế hoạch dự báo</SegmentedItem>
+              <SegmentedItem value="debt">Công nợ thật</SegmentedItem>
+            </Segmented>
+          </div>
         )}
         {!item && <span className="text-meta text-muted-foreground">{hint}</span>}
         {bind && guard.asking && <LeaveBar guard={guard} />}
         <div className="flex justify-between gap-3" hidden={!!bind && guard.asking}>
           {onDelete ? (
-            <Button variant="destructive" size="lg" type="button" onClick={onDelete}>
+            <Button variant="destructive" size="lg" type="button" onClick={() => setRemoving(true)}>
               Xoá
             </Button>
           ) : (
@@ -231,6 +248,15 @@ function ItemForm({
           </div>
         </div>
       </div>
+      {removing && item && onDelete && (
+        <Confirm
+          title={`Xoá ${item.name}?`}
+          text={`Khoản ${dong(item.amount)} sẽ biến mất khỏi ${item.done ? 'sổ giao dịch và quỹ hôm nay đổi theo' : item.from ? 'dự báo' : 'Công nợ và dự báo'}.`}
+          action="Xoá khoản"
+          onClose={() => setRemoving(false)}
+          onConfirm={onDelete}
+        />
+      )}
     </form>
   )
 }
@@ -292,8 +318,24 @@ type PanelProps = Required<Omit<FormProps, 'item' | 'initialKind' | 'owed' | 'bi
   orders: Order[]
   purchase?: Purchase
   onOpen: (id: string) => void
-  plan?: { from: string; sold: number; left: number }
+  plan?: Plan
+  /** số của khách đang nợ, để gọi ngay */ phone?: string
 }
+type Plan = { from: string; sold: number; left: number }
+
+/** Ba con số của một khoản dự kiến, để thấy số lớn ở đầu khung từ đâu ra. */
+export const PlanFacts = ({ item, plan }: { item: Item; plan: Plan }) => (
+  <dl className="facts full">
+    <dt>
+      Tổng mục tiêu {shortDate(plan.from)} đến {shortDate(item.date)}
+    </dt>
+    <dd className="money">{dong(item.amount)}</dd>
+    <dt>Đã bán trong kỳ</dt>
+    <dd className="money">{plan.sold ? `−${dong(plan.sold)}` : dong(0)}</dd>
+    <dt>Còn lại trong dự báo (tự tính)</dt>
+    <dd className="money font-semibold">{dong(plan.left)}</dd>
+  </dl>
+)
 
 /** Chi tiết một khoản thu chi, kèm các đơn hàng tạo ra khoản đó. */
 export function ItemPanel({
@@ -308,6 +350,7 @@ export function ItemPanel({
   purchase,
   onOpen,
   plan,
+  phone,
 }: PanelProps) {
   const deposit = item.done ? undefined : orders.find((x) => x.itemId === item.id)?.deposit?.amount
   const [text, setText] = useState(() => reminder(item, deposit))
@@ -348,6 +391,14 @@ export function ItemPanel({
           {item.kind === 'in' ? 'Đã thu' : 'Đã trả'}
         </Button>
       )}
+      {!item.done && item.kind === 'in' && phone && (
+        <Button variant="secondary" size="lg" className="mt-2 w-full" asChild>
+          <a href={`tel:${phone.replace(/\s/g, '')}`}>
+            <PhoneIcon size={16} />
+            Gọi {phone}
+          </a>
+        </Button>
+      )}
       {!item.done && item.kind === 'in' && item.category === TEAM && (
         <div className="mt-6">
           <div className="flex mb-1 items-baseline justify-between">
@@ -365,14 +416,7 @@ export function ItemPanel({
           </Button>
         </div>
       )}
-      {plan && (
-        <div className="note">
-          <div className="text-sm">
-            Dự kiến {dong(item.amount)} từ {shortDate(plan.from)} đến {shortDate(item.date)}. Đã bán {dong(plan.sold)},{' '}
-            {plan.left ? `còn ${dong(plan.left)} trong dự báo.` : 'đủ mức dự kiến.'}
-          </div>
-        </div>
-      )}
+      {plan && <PlanFacts item={item} plan={plan} />}
       {purchase && (
         <div className="note">
           <div className="text-sm">

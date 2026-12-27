@@ -287,7 +287,12 @@ export function StaffApp({ me, book, theme, onTheme, onRole, onSave }: Props) {
                   onClick={() => setFinding(true)}
                 >
                   <MagnifyingGlassIcon size={15} />
-                  <span className="max-[560px]:hidden">Tìm đơn, sản phẩm</span>
+                  {/* Màn bán hàng đã có ô tìm sản phẩm ngay bên dưới, nên ở đây chỉ còn phím tắt. */}
+                  {view === 'quay' ? (
+                    <kbd className="findkey max-[560px]:hidden">Ctrl K</kbd>
+                  ) : (
+                    <span className="max-[560px]:hidden">Tìm đơn, sản phẩm</span>
+                  )}
                 </Button>
                 <DropdownMenu>
                   <DropdownMenuTrigger asChild>

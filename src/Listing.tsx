@@ -10,6 +10,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Textarea } from '@/components/ui/textarea'
 import { EyeIcon, ImageIcon, PaletteIcon, StarIcon, UploadSimpleIcon, XIcon } from '@phosphor-icons/react'
 import { useApp } from '@/components/mobile'
+import { Confirm } from './Confirm'
 import { LeaveBar, useLeave } from './Leave'
 import { ICONS, MoneyField } from './Products'
 import { inkOf, photoOf } from './photos'
@@ -36,6 +37,16 @@ export const STATE = {
 } as const
 export const ListingBadge = ({ state }: { state?: WebListing['state'] }) =>
   state ? <Badge variant={STATE[state][1]}>{STATE[state][0]}</Badge> : <Badge variant="info">Chưa đăng</Badge>
+
+/** Những gì còn thiếu để đăng được lên web, theo từng ô. */
+export const gapsIn = (l: WebListing) => ({
+  title: !l.title.trim() && 'Nhập tên hiển thị',
+  price: !l.price && 'Nhập giá bán',
+  photos: !l.photos.length && 'Thêm ít nhất một ảnh',
+  text: !l.text.trim() && 'Viết vài dòng mô tả',
+  variants: !l.variants.length && 'Chọn ít nhất một phân loại',
+})
+export const canPublish = (l: WebListing) => !Object.values(gapsIn(l)).some(Boolean)
 
 /** Thu nhỏ ảnh trước khi lưu, vì mọi thứ nằm trong bộ nhớ của trình duyệt. */
 async function shrink(file: File) {
@@ -89,6 +100,7 @@ export function ListingDialog({
   const [side, setSide] = useState('edit')
   const [tried, setTried] = useState(false)
   const [broken, setBroken] = useState(false)
+  const [hiding, setHiding] = useState(false)
   /** Màu đang xem ở khung xem trước. Bật tắt size của màu nào thì khung chuyển sang màu đó. */
   const [picked, setPicked] = useState('')
   const photosBox = useRef<HTMLDivElement>(null)
@@ -116,13 +128,7 @@ export function ListingDialog({
     return free <= 0 ? 'Hết hàng trong kho' : free <= web.buffer ? `Còn ${free}, đang giữ lại không bán` : ''
   }
   const profit = Math.round(v.price * (1 - web.fee / 100)) - p.cost
-  const errors = {
-    title: !v.title.trim() && 'Nhập tên hiển thị',
-    price: !v.price && 'Nhập giá bán',
-    photos: !v.photos.length && 'Thêm ít nhất một ảnh',
-    text: !v.text.trim() && 'Viết vài dòng mô tả',
-    variants: !v.variants.length && 'Chọn ít nhất một phân loại',
-  }
+  const errors = gapsIn(v)
   const missing = Object.values(errors).filter(Boolean) as string[]
   const save = (state: WebListing['state']) => {
     setTried(true)
@@ -410,7 +416,7 @@ export function ListingDialog({
           )}
           <div data-actions="" className="actions" hidden={guard.asking}>
             {live ? (
-              <Button variant="ghost" size="lg" type="button" className="hide" onClick={() => save('hidden')}>
+              <Button variant="ghost" size="lg" type="button" className="hide" onClick={() => setHiding(true)}>
                 Ẩn khỏi web
               </Button>
             ) : (
@@ -437,6 +443,15 @@ export function ListingDialog({
             </Button>
           </div>
         </form>
+        {hiding && (
+          <Confirm
+            title={`Ẩn ${saved?.title ?? p.name} khỏi web?`}
+            text="Khách sẽ không thấy và không đặt được sản phẩm này trên web của shop. Trang đã soạn vẫn còn, bạn đăng lại lúc nào cũng được."
+            action="Ẩn khỏi web"
+            onClose={() => setHiding(false)}
+            onConfirm={() => save('hidden')}
+          />
+        )}
       </DialogContent>
     </Dialog>
   )

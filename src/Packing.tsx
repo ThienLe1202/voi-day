@@ -350,6 +350,7 @@ export function PackPage({ order: o, book, from, onSwap, onSend, onMissing, onPr
               <p id="pack-place" className={homeless ? 'text-danger' : undefined}>
                 {homeless ? 'Chưa có địa chỉ. Nhờ chủ shop thêm rồi mới giao được.' : o.place}
               </p>
+              {o.note && <p className="mt-1 break-words">Ghi chú: {o.note}</p>}
             </div>
           )}
           <h2 className="text-subhead">{pack ? 'Lấy hàng' : `${countOf(o.lines)} sản phẩm`}</h2>

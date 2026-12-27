@@ -22,6 +22,7 @@ import {
   MagnifyingGlassIcon,
   PantsIcon,
   PencilSimpleIcon,
+  PlusIcon,
   SneakerIcon,
   TShirtIcon,
   XIcon,
@@ -654,6 +655,8 @@ export function StockDialog({
   )
   const [newName, setNewName] = useState('')
   const [arrived, setArrived] = useState('yes')
+  const [note, setNote] = useState('')
+  /** danh sách sản phẩm đang mở */ const [choosing, setChoosing] = useState(false)
   const [expected, setExpected] = useState(dayAt(7))
   const [paid, setPaid] = useState(termsOf(supplier) ? 'later' : 'now')
   const [due, setDue] = useState(dayAt(termsOf(supplier) || 14))
@@ -674,7 +677,7 @@ export function StockDialog({
     ),
     changed = Object.entries(counted).some(([v, n]) => n !== all[v].on || all[v].lost > 0)
   const isIn = mode === 'in'
-  const guard = useLeave(useChanged([Object.entries(qty).filter(([, n]) => n), costs, newName]), onClose)
+  const guard = useLeave(useChanged([Object.entries(qty).filter(([, n]) => n), costs, newName, note]), onClose)
   return (
     <Dialog open onOpenChange={(o) => !o && guard.leave()}>
       <DialogContent app="page" className="sm:max-w-[520px]" aria-describedby={undefined}>
@@ -694,6 +697,7 @@ export function StockDialog({
                 due,
                 arrived: arrived === 'yes',
                 expected,
+                note: note.trim() || undefined,
               })
           }}
         >
@@ -703,6 +707,8 @@ export function StockDialog({
                 Sản phẩm
               </label>
               <Select
+                open={choosing}
+                onOpenChange={setChoosing}
                 value={id}
                 onValueChange={(v) => {
                   setId(v)
@@ -744,6 +750,11 @@ export function StockDialog({
                   <tr key={v.id}>
                     <th scope="row">
                       {v.name}
+                      {isIn && lackOf(all[v.id]) > 0 && (
+                        <span className="block text-meta font-normal text-danger">
+                          Đang thiếu {lackOf(all[v.id])} cho đơn
+                        </span>
+                      )}
                       {!isIn && all[v.id].lost > 0 && (
                         <span className="block text-meta font-normal text-danger">
                           Không tìm thấy {all[v.id].lost}, đếm lại loại này
@@ -769,6 +780,18 @@ export function StockDialog({
               <span className="-mt-2 text-meta text-muted-foreground">
                 Điền sẵn số còn thiếu cho các đơn đang chờ, bạn sửa được.
               </span>
+            )}
+            {isIn && (
+              <Button
+                variant="soft"
+                size="sm"
+                type="button"
+                className="-mt-1 self-start"
+                onClick={() => setChoosing(true)}
+              >
+                <PlusIcon size={14} />
+                Thêm sản phẩm khác vào đơn nhập này
+              </Button>
             )}
             {isIn ? (
               <>
@@ -845,6 +868,18 @@ export function StockDialog({
                     </div>
                   )}
                 </div>
+                <div className="field">
+                  <label className="text-sm font-medium" htmlFor="k-note">
+                    Ghi chú
+                  </label>
+                  <Input
+                    id="k-note"
+                    maxLength={120}
+                    autoComplete="off"
+                    value={note}
+                    onChange={(e) => setNote(e.target.value)}
+                  />
+                </div>
                 <div className="flex items-baseline justify-between gap-3">
                   <span className={cn('text-meta', tried && !count ? 'text-danger' : 'text-muted-foreground')}>
                     {tried && !count
@@ -869,14 +904,66 @@ export function StockDialog({
   )
 }
 
-const split = (s: string) => [
-  ...new Set(
-    s
-      .split(',')
-      .map((x) => x.trim())
-      .filter(Boolean),
-  ),
-]
+/** Nhập nhiều giá trị, mỗi giá trị thành một thẻ xoá được. Enter, dấu phẩy hoặc rời ô là thêm thẻ. */
+function ChipField({
+  id,
+  label,
+  hint,
+  value,
+  onChange,
+}: {
+  id: string
+  label: string
+  hint: string
+  value: string[]
+  onChange: (v: string[]) => void
+}) {
+  const [text, setText] = useState('')
+  const add = (s: string) => {
+    const next = [...value]
+    for (const x of s.split(',').map((y) => y.trim()))
+      if (x && !next.some((y) => y.toLowerCase() === x.toLowerCase())) next.push(x)
+    setText('')
+    if (next.length > value.length) onChange(next)
+  }
+  return (
+    <div className="field">
+      <label className="text-sm font-medium" htmlFor={id}>
+        {label}
+      </label>
+      <div className="tagbox">
+        {value.map((x) => (
+          <span key={x} className="tag">
+            {x}
+            <button type="button" aria-label={`Bỏ ${x}`} onClick={() => onChange(value.filter((y) => y !== x))}>
+              <XIcon size={12} />
+            </button>
+          </span>
+        ))}
+        <input
+          id={id}
+          autoComplete="off"
+          maxLength={120}
+          aria-describedby={`${id}-hint`}
+          value={text}
+          onChange={(e) => (e.target.value.includes(',') ? add(e.target.value) : setText(e.target.value))}
+          onBlur={() => add(text)}
+          onKeyDown={(e) => {
+            // Đang gõ dấu tiếng Việt thì Enter là của bộ gõ.
+            if (e.nativeEvent.isComposing) return
+            if (e.key === 'Enter') {
+              e.preventDefault()
+              add(text)
+            } else if (e.key === 'Backspace' && !text && value.length) onChange(value.slice(0, -1))
+          }}
+        />
+      </div>
+      <span className="text-meta text-muted-foreground" id={`${id}-hint`}>
+        {hint}
+      </span>
+    </div>
+  )
+}
 
 export function ProductDialog({
   product,
@@ -899,13 +986,11 @@ export function ProductDialog({
   const [price, setPrice] = useState(product?.price ?? 0)
   const [cost, setCost] = useState(product?.cost ?? 0)
   const [min, setMin] = useState(String(product?.min ?? 5))
-  const [colors, setColors] = useState('')
-  const [sizes, setSizes] = useState('')
+  const [c, setColors] = useState<string[]>([])
+  const [s, setSizes] = useState<string[]>([])
   const [tried, setTried] = useState(false)
-  const c = split(colors),
-    s = split(sizes),
-    names =
-      c.length && s.length ? c.flatMap((x) => s.map((y) => `${x}, ${y}`)) : c.length ? c : s.length ? s : ['Một loại']
+  const names =
+    c.length && s.length ? c.flatMap((x) => s.map((y) => `${x}, ${y}`)) : c.length ? c : s.length ? s : ['Một loại']
   const categories = [...new Set(products.filter((p) => p.group === group).flatMap((p) => p.category ?? []))]
   const taken = products.some((p) => p.id !== product?.id && p.sku.toLowerCase() === sku.trim().toLowerCase())
   const errors = {
@@ -916,7 +1001,7 @@ export function ProductDialog({
   }
   const id = product?.id ?? `s${Date.now()}`
   const guard = useLeave(
-    useChanged([name, sku, group, category, sports.join(), gender, brand, price, cost, min, colors, sizes]),
+    useChanged([name, sku, group, category, sports.join(), gender, brand, price, cost, min, c.join(), s.join()]),
     onClose,
   )
   return (
@@ -1062,32 +1147,20 @@ export function ProductDialog({
               />
               <MoneyField id="s-cost" label="Giá vốn" value={cost} onChange={setCost} />
             </div>
+            {price > 0 && cost > 0 && (
+              <p
+                className={cn('-mt-2 text-meta', price < cost ? 'text-danger' : 'text-muted-foreground')}
+                role="status"
+              >
+                {price < cost
+                  ? `Giá bán thấp hơn giá vốn, lỗ ${dong(cost - price)} mỗi ${unitOf(group)}`
+                  : `Lãi gộp ${dong(price - cost)} mỗi ${unitOf(group)}, bằng ${Math.round(((price - cost) / price) * 100)}% giá bán, chưa trừ phí kênh`}
+              </p>
+            )}
             {!product && (
               <div className="two">
-                <div className="field">
-                  <label className="text-sm font-medium" htmlFor="s-colors">
-                    Màu
-                  </label>
-                  <Input
-                    id="s-colors"
-                    placeholder="Trắng, Đen"
-                    autoComplete="off"
-                    value={colors}
-                    onChange={(e) => setColors(e.target.value)}
-                  />
-                </div>
-                <div className="field">
-                  <label className="text-sm font-medium" htmlFor="s-sizes">
-                    Size
-                  </label>
-                  <Input
-                    id="s-sizes"
-                    placeholder={group === 'Giày' ? '39, 40, 41' : 'S, M, L'}
-                    autoComplete="off"
-                    value={sizes}
-                    onChange={(e) => setSizes(e.target.value)}
-                  />
-                </div>
+                <ChipField id="s-colors" label="Màu" hint="Gõ từng màu rồi bấm Enter" value={c} onChange={setColors} />
+                <ChipField id="s-sizes" label="Size" hint="Gõ từng size rồi bấm Enter" value={s} onChange={setSizes} />
               </div>
             )}
             <div className="two">
@@ -1121,9 +1194,22 @@ export function ProductDialog({
               </div>
             </div>
             {!product && (
-              <span className="text-meta text-muted-foreground">
-                Tạo {names.length} phân loại, tồn ban đầu bằng 0. Bấm Nhập hàng để thêm số lượng.
-              </span>
+              <div className="text-meta text-muted-foreground" role="status">
+                <p className="font-medium text-foreground">
+                  {c.length && s.length
+                    ? `${c.length} màu × ${s.length} size = ${names.length} phân loại`
+                    : c.length || s.length
+                      ? `${names.length} phân loại, chia theo ${c.length ? 'màu' : 'size'}`
+                      : 'Chưa nhập màu và size, sản phẩm sẽ chỉ có một loại'}
+                </p>
+                {(c.length > 0 || s.length > 0) && (
+                  <p className="break-words">
+                    {names.slice(0, 6).join(' · ')}
+                    {names.length > 6 && ` và ${names.length - 6} loại khác`}
+                  </p>
+                )}
+                <p>Tồn ban đầu bằng 0. Bấm Nhập hàng để thêm số lượng.</p>
+              </div>
             )}
             <Actions guard={guard} label="Lưu" />
           </div>

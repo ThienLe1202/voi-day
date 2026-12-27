@@ -297,6 +297,12 @@ export function PurchasePanel({
         })}
       </ul>
       <dl className="facts full">
+        {o.note && (
+          <>
+            <dt>Ghi chú</dt>
+            <dd className="break-words">{o.note}</dd>
+          </>
+        )}
         <dt>Nhà cung cấp</dt>
         <dd>
           <Button variant="inline" size="inline" className="rowbtn" onClick={() => onOpen(supplier.id)}>

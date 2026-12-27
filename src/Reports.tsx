@@ -5,17 +5,36 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { SalesPlot, salesByDay } from './Bars'
 import { Figure, Short } from './Figure'
 import { Thumb } from './Products'
-import { type Book, millions, offsetOf, sum } from './data'
+import { type Book, dong, millions, offsetOf, sum } from './data'
 import { ChannelIcon } from './Channels'
 import { measure as measureAll } from './channels'
 import { CHANNELS, type Channel, type Order, type Product, isSale } from './shop'
 import { Cell, Chips, Dash, ListGroup, useApp } from '@/components/mobile'
 import { PageHead, Row } from './views'
 import { Button } from '@/components/ui/button'
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
+import { InfoIcon } from '@phosphor-icons/react'
 
 /** Các khoản trả theo tháng. */
 const MONTHLY = ['Lương', 'Mặt bằng & vận hành', 'Thuế & phí']
 const percent = (n: number) => `${(n * 100).toLocaleString('vi-VN', { maximumFractionDigits: 1 })}%`
+
+/** Chi phí trả theo tháng chỉ tính phần của kỳ đang xem. Nút i cho xem số gốc của 30 ngày. */
+const Shared = ({ n, name, total }: { n: number; name: string; total: number }) => (
+  <small className="shared">
+    Phân bổ {n}/30 ngày gần nhất
+    <Popover>
+      <PopoverTrigger asChild>
+        <button type="button" aria-label={`${name}: xem số gốc của 30 ngày`}>
+          <InfoIcon size={15} />
+        </button>
+      </PopoverTrigger>
+      <PopoverContent className="w-auto max-w-[260px] p-3 text-sm" align="start">
+        {name} 30 ngày qua là <b className="money">{dong(Math.round(total))}</b>. Kỳ {n} ngày tính {n}/30 số này.
+      </PopoverContent>
+    </Popover>
+  </small>
+)
 
 export function ReportsView({
   book,
@@ -115,9 +134,13 @@ export function ReportsView({
       <section className="figures" aria-label="Số chính trong kỳ">
         <Figure label="Doanh thu" n={now.revenue} note={change(now.revenue, before?.revenue)} />
         <Figure
-          label="Lãi sau phí kênh"
+          label="Lãi gộp sau phí kênh"
           n={now.profit}
-          note={now.revenue ? `${percent(now.profit / now.revenue)} doanh thu` : 'Chưa có doanh thu'}
+          note={
+            now.revenue
+              ? `${percent(now.profit / now.revenue)} doanh thu, đã trừ giá vốn ${millions(now.cost)}`
+              : 'Chưa có doanh thu'
+          }
         />
         <Figure label="Đơn bán được" n={now.count} count note={change(now.count, before?.count)} />
         <Figure
@@ -167,8 +190,8 @@ export function ReportsView({
                     [
                       ['Đơn', c.count],
                       ['Hoàn, huỷ', percent(c.failed)],
-                      ['Phí kênh', c.fee ? `−${millions(c.fee)}` : '-'],
-                      ['Lãi sau phí', millions(c.profit), percent(c.revenue ? c.profit / c.revenue : 0)],
+                      ['Phí kênh', c.fee ? `−${millions(c.fee)}` : dong(0)],
+                      ['Lãi gộp sau phí', millions(c.profit), percent(c.revenue ? c.profit / c.revenue : 0)],
                     ] as const
                   ).map(([k, v, share]) => (
                     <div key={k}>
@@ -202,7 +225,7 @@ export function ReportsView({
             {costs.map((c) => [
               <dt key={c.name}>
                 {c.name}
-                {n < 30 && MONTHLY.includes(c.name) && <small>{n} ngày của chi phí 30 ngày qua</small>}
+                {n < 30 && MONTHLY.includes(c.name) && <Shared n={n} name={c.name} total={(c.total * 30) / n} />}
               </dt>,
               <dd key={`${c.name}-n`} className="money">
                 −{millions(c.total)}
