@@ -298,6 +298,8 @@ export function PastShifts({ me, book }: { me: string; book: Book }) {
             <TableRow>
               <TableHead>Ca</TableHead>
               <TableHead className="text-right">Đơn</TableHead>
+              <TableHead className="wide text-right">Tiền lẻ đầu ca</TableHead>
+              <TableHead className="wide text-right">Đếm được cuối ca</TableHead>
               <TableHead className="text-right">Kiểm két</TableHead>
             </TableRow>
           </TableHeader>
@@ -312,6 +314,10 @@ export function PastShifts({ me, book }: { me: string; book: Book }) {
                   {s.note && <div className="text-meta text-muted-foreground">{s.note}</div>}
                 </TableHead>
                 <TableCell className="num text-right">{shiftStats(book, s).count}</TableCell>
+                <TableCell className="wide money text-right">
+                  <span className="text-muted-foreground">{dong(s.float)}</span>
+                </TableCell>
+                <TableCell className="wide money text-right">{dong(s.counted ?? 0)}</TableCell>
                 <TableCell className="text-right">
                   <GapBadge gap={gapOf(book, s)} />
                 </TableCell>

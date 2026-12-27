@@ -4,7 +4,18 @@ import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { ActionBar, Cell, ListEmpty, ListFilter, ListGroup, ScreenHead } from '@/components/mobile'
 import { ChannelIcon } from '../Channels'
-import { type OrdersProps, type OrderTab, PAGE, StatusBadge, TABS, summary, tabName, useOrderList } from '../Orders'
+import {
+  type OrdersProps,
+  type OrderTab,
+  PAGE,
+  OFF,
+  StatusBadge,
+  TABS,
+  inOff,
+  summary,
+  tabName,
+  useOrderList,
+} from '../Orders'
 import { Thumb } from '../Products'
 import { dong, offsetOf, shortDate } from '../data'
 import { CHANNELS, type Order, findVariant, totalOf } from '../shop'
@@ -12,7 +23,7 @@ import { PERIOD_CHIPS, Weighted } from '../views'
 
 const dayName = (date: string) => ({ 0: 'Hôm nay', [-1]: 'Hôm qua' })[offsetOf(date)] ?? `Ngày ${shortDate(date)}`
 /** Thẻ nào chỉ chứa một trạng thái thì dòng không cần nhắc lại trạng thái đó. */
-const MIXED: OrderTab[] = ['all', 'short', 'late']
+const MIXED: OrderTab[] = ['all', 'short', 'late', 'off']
 
 export function OrderList(props: OrdersProps) {
   const { book, tab, setTab, channel, setChannel, onOpen, onAdvance } = props
@@ -44,6 +55,7 @@ export function OrderList(props: OrdersProps) {
   const clear = () => {
     setPeriod('all')
     setChannel('all')
+    if (inOff(tab)) setTab('off')
     reset()
   }
   const days = new Map<string, Order[]>()
@@ -133,7 +145,7 @@ export function OrderList(props: OrdersProps) {
         main={{
           label: 'Trạng thái đơn',
           items: TABS.map((t) => ({ id: t, label: tabName(t), count: inTab(t).length })),
-          value: tab,
+          value: inOff(tab) ? 'off' : tab,
           onChange: (t) => {
             setTab(t as OrderTab)
             stopPicking()
@@ -141,6 +153,22 @@ export function OrderList(props: OrdersProps) {
           },
         }}
         more={[
+          ...(inOff(tab)
+            ? [
+                {
+                  label: 'Loại hoàn, huỷ',
+                  items: OFF.map((t) => ({
+                    id: t === 'off' ? 'all' : t,
+                    label: t === 'off' ? 'Mọi loại' : tabName(t),
+                  })),
+                  value: tab === 'off' ? 'all' : tab,
+                  onChange: (v: string) => {
+                    setTab(v === 'all' ? 'off' : (v as OrderTab))
+                    reset()
+                  },
+                },
+              ]
+            : []),
           {
             label: 'Ngày đặt',
             items: PERIOD_CHIPS,

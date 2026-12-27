@@ -47,11 +47,22 @@ import {
 } from './shop'
 import { PERIODS, PageHead, Row } from './views'
 
-export type OrderTab = Status | 'all' | 'short' | 'late'
-export const TABS: OrderTab[] = ['all', 'new', 'pack', 'short', 'late', 'ship', 'done', 'back', 'cancel', 'return']
+export type OrderTab = Status | 'all' | 'short' | 'late' | 'off'
+/** Đơn hoàn và huỷ nằm chung một thẻ `off`, chọn tiếp từng loại bằng ô lọc trong thẻ đó. */
+export const TABS: OrderTab[] = ['all', 'new', 'pack', 'short', 'late', 'ship', 'done', 'off']
+export const OFF: OrderTab[] = ['off', 'back', 'cancel', 'return']
+export const inOff = (t: OrderTab) => OFF.includes(t)
 export const PAGE = 40
 export const tabName = (t: OrderTab) =>
-  t === 'all' ? 'Tất cả' : t === 'short' ? 'Thiếu hàng' : t === 'late' ? 'Trễ hẹn' : STATUS[t].label
+  t === 'all'
+    ? 'Tất cả'
+    : t === 'short'
+      ? 'Thiếu hàng'
+      : t === 'late'
+        ? 'Trễ hẹn'
+        : t === 'off'
+          ? 'Hoàn, huỷ'
+          : STATUS[t].label
 
 export const StatusBadge = ({ status }: { status: Status }) => (
   <Badge variant={STATUS[status].badge}>{STATUS[status].label}</Badge>
@@ -101,10 +112,18 @@ export function useOrderList({ book, tab, channel }: Pick<OrdersProps, 'book' | 
   const inTab = (t: OrderTab) =>
     t === 'all'
       ? base
-      : base.filter((o) => (t === 'short' ? short.has(o.id) : t === 'late' ? late.has(o.id) : o.status === t))
+      : base.filter((o) =>
+          t === 'short'
+            ? short.has(o.id)
+            : t === 'late'
+              ? late.has(o.id)
+              : t === 'off'
+                ? inOff(o.status)
+                : o.status === t,
+        )
   const list = inTab(tab),
     rows = list.slice(0, shown)
-  const next = tab === 'all' || tab === 'short' || tab === 'late' ? undefined : NEXT[tab]
+  const next = tab === 'all' || tab === 'short' || tab === 'late' || tab === 'off' ? undefined : NEXT[tab]
   const usable = (o: Order) => tab !== 'pack' || (!short.has(o.id) && !noPlace(o))
   const chosen = picked.filter((id) => rows.some((o) => o.id === id && usable(o))),
     free = rows.filter(usable)
@@ -191,7 +210,7 @@ export function OrdersView(props: OrdersProps) {
       />
       <Tabs
         className="gap-0"
-        value={tab}
+        value={inOff(tab) ? 'off' : tab}
         onValueChange={(v) => {
           setTab(v as OrderTab)
           reset()
@@ -205,7 +224,7 @@ export function OrdersView(props: OrdersProps) {
             </TabsTrigger>
           ))}
         </TabsList>
-        <TabsContent value={tab} className="min-w-0">
+        <TabsContent value={inOff(tab) ? 'off' : tab} className="min-w-0">
           <div className="filters">
             <InputGroup className="listfind">
               <InputGroupInput
@@ -260,7 +279,27 @@ export function OrdersView(props: OrdersProps) {
                 ))}
               </SelectContent>
             </Select>
-            {filtered && (
+            {inOff(tab) && (
+              <Select
+                value={tab}
+                onValueChange={(v) => {
+                  setTab(v as OrderTab)
+                  reset()
+                }}
+              >
+                <SelectTrigger variant={tab === 'off' ? 'default' : 'soft'} aria-label="Loại hoàn, huỷ">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {OFF.map((t) => (
+                    <SelectItem key={t} value={t}>
+                      {t === 'off' ? 'Mọi loại' : tabName(t)}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            )}
+            {(filtered || (inOff(tab) && tab !== 'off')) && (
               <Button
                 variant="ghost"
                 size="lg"
@@ -269,6 +308,7 @@ export function OrdersView(props: OrdersProps) {
                   setQuery('')
                   setChannel('all')
                   setPeriod('all')
+                  if (inOff(tab)) setTab('off')
                   reset()
                 }}
               >

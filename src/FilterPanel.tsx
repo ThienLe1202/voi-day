@@ -6,7 +6,7 @@ import { Toggle } from '@/components/ui/toggle'
 import { FadersHorizontalIcon, XIcon } from '@phosphor-icons/react'
 import { Panel, useWide } from './Panel'
 import type { Book } from './data'
-import { FACETS, type Filters, NO_FILTERS, countActive, optionsOf, toggled } from './filters'
+import { FACETS, type Facet, type Filters, NO_FILTERS, countActive, optionsOf, sizeRows, toggled } from './filters'
 
 type Props = {
   book: Book
@@ -58,6 +58,24 @@ export function FilterButton(props: Props) {
 function Options({ book, filters: f, onChange, countOf, onDone }: Props & { onDone: () => void }) {
   const options = optionsOf(book, f),
     total = countOf(f)
+  const row = (key: Facet, list: string[]) => (
+    <div className="optrow">
+      {list.map((x) => {
+        const on = f[key].includes(x)
+        return (
+          <Toggle
+            key={x}
+            className="opt"
+            pressed={on}
+            disabled={!on && !countOf({ ...f, [key]: [x] })}
+            onPressedChange={() => onChange(toggled(f, key, x))}
+          >
+            {x}
+          </Toggle>
+        )
+      })}
+    </div>
+  )
   return (
     <div className="filterbody">
       <div className="facets">
@@ -70,22 +88,14 @@ function Options({ book, filters: f, onChange, countOf, onDone }: Props & { onDo
             options[key].length > 0 && (
               <div key={key} role="group" aria-label={title}>
                 <div className="text-label">{title}</div>
-                <div className="optrow">
-                  {options[key].map((x) => {
-                    const on = f[key].includes(x)
-                    return (
-                      <Toggle
-                        key={x}
-                        className="opt"
-                        pressed={on}
-                        disabled={!on && !countOf({ ...f, [key]: [x] })}
-                        onPressedChange={() => onChange(toggled(f, key, x))}
-                      >
-                        {x}
-                      </Toggle>
-                    )
-                  })}
-                </div>
+                {key === 'sizes'
+                  ? sizeRows(options.sizes).map(([name, list], _, rows) => (
+                      <div key={name}>
+                        {rows.length > 1 && <div className="optname">{name}</div>}
+                        {row(key, list)}
+                      </div>
+                    ))
+                  : row(key, options[key])}
               </div>
             ),
         )}
@@ -106,7 +116,7 @@ function Options({ book, filters: f, onChange, countOf, onDone }: Props & { onDo
 export function ActiveFilters({ filters: f, onChange }: Pick<Props, 'filters' | 'onChange'>) {
   if (!countActive(f)) return null
   const drop = (name: string, next: Filters) => (
-    <Button key={name} variant="soft" size="sm" aria-label={`Bỏ lọc ${name}`} onClick={() => onChange(next)}>
+    <Button key={name} variant="secondary" size="sm" aria-label={`Bỏ lọc ${name}`} onClick={() => onChange(next)}>
       {name}
       <XIcon size={12} />
     </Button>

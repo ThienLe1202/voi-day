@@ -741,6 +741,12 @@
     overflow-x: auto;
     scrollbar-width: none;
   }
+  /* Thẻ sát nhau hơn khi khung hẹp, để đủ mọi thẻ mà không phải kéo ngang. */
+  @container main (max-width: 960px) {
+    .scrolltabs > [data-slot='tabs-trigger'] {
+      padding-inline: 6px !important;
+    }
+  }
   .count {
     margin-left: 6px;
     font-size: 12px;
@@ -2979,13 +2985,32 @@
     }
   }
   /* Khung chi tiết đang mở mà bảng còn hẹp thì bớt hai cột đã có trong khung, để mỗi dòng giữ một hàng chữ. */
+  /* Cột tên vừa đủ chữ, phần rộng còn lại chia đều cho các cột sau. */
+  .goods th:first-child {
+    width: 300px;
+  }
+  .goods thead th:not(:first-child) {
+    width: 12%;
+  }
   @container main (max-width: 1000px) {
     .app[data-panel] .goods .extra {
       display: none;
     }
+    .app[data-panel] .goods thead th:not(:first-child) {
+      width: 16%;
+    }
     /* Nhường chỗ cho tên sản phẩm. */
     .app[data-panel] .goods :is(th, td):not(:first-child) {
       padding-inline: 4px !important;
+    }
+  }
+  /* Khung hẹp nữa thì bớt cột số để tên dài vẫn nằm một dòng. */
+  @container main (max-width: 720px) {
+    .app[data-panel] .goods thead th:not(:first-child) {
+      width: 13%;
+    }
+    .app[data-panel] .goods thead th:nth-child(2) {
+      width: 15%;
     }
   }
   @container main (min-width: 780px) {
@@ -3210,7 +3235,7 @@
 
 /* Bảng lọc */
 .filterpop {
-  width: 440px;
+  width: min(484px, 100vw - 32px);
   padding: 0;
 }
 .filterpop .filterbody {
@@ -3230,6 +3255,15 @@
 }
 .facets .optrow {
   margin-top: 8px;
+}
+.optname {
+  margin-top: 8px;
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--muted-foreground);
+}
+.optname + .optrow {
+  margin-top: 4px;
 }
 .filterfoot {
   display: flex;

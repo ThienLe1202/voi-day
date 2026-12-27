@@ -34,7 +34,6 @@ import {
   variantHealth,
 } from './shop'
 import { barcodeOf, findBarcode, isBarcode, useScanner } from './scanner'
-import type { Shift } from './store'
 import { PageHead } from './views'
 import { ScreenHead, useApp } from '@/components/mobile'
 
@@ -569,7 +568,6 @@ export function sell(b: Book, c: Cart): { book: Book; order: Order } {
 
 type Props = {
   book: Book
-  shift: Shift
   cart: Cart
   setCart: (c: Cart) => void
   onPay: () => void
@@ -577,7 +575,7 @@ type Props = {
   /** máy quét vừa đọc một mã: đóng các hộp đang che màn bán hàng */ onScan: () => void
 }
 
-export function SellView({ book, shift, cart, setCart, onPay, onDrop, onScan }: Props) {
+export function SellView({ book, cart, setCart, onPay, onDrop, onScan }: Props) {
   const [query, setQuery] = useState('')
   const [filters, setFilters] = useState(NO_FILTERS)
   const [picking, setPicking] = useState<Product | null>(null)
@@ -639,7 +637,7 @@ export function SellView({ book, shift, cart, setCart, onPay, onDrop, onScan }: 
       <div className="sell">
         <div className="min-w-0">
           {/* Nằm trong cột trái để giỏ hàng bắt đầu ngay từ đầu trang, đủ chỗ trên laptop. */}
-          {!app && <PageHead title="Bán tại quầy" note={`${shift.name} của ${shift.staff}, mở từ ${shift.from}.`} />}
+          {!app && <PageHead title="Bán tại quầy" />}
           <div className="filters">
             <InputGroup>
               <InputGroupInput

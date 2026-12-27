@@ -27,7 +27,7 @@ export const NO_FILTERS: Filters = {
 export const FACETS: [key: Facet, title: string][] = [
   ['sports', 'Bộ môn'],
   ['genders', 'Giới tính'],
-  ['brands', 'Hãng'],
+  ['brands', 'Thương hiệu'],
   ['sizes', 'Size còn hàng'],
   ['prices', 'Giá bán'],
 ]
@@ -70,6 +70,13 @@ export function passes(p: Product, f: Filters, query: string, all: Levels) {
 
 const LETTERS = ['XS', 'S', 'M', 'L', 'XL', 'XXL']
 const sizeOrder = (s: string) => (LETTERS.includes(s) ? 1000 + LETTERS.indexOf(s) : Number(s) || 2000)
+
+/** Size giày là số, size quần áo là chữ. Tách riêng để không trộn hai loại trong một hàng. */
+export const sizeRows = (sizes: string[]): [name: string, sizes: string[]][] =>
+  [
+    ['Giày', sizes.filter((s) => Number(s))] as [string, string[]],
+    ['Quần áo, vớ', sizes.filter((s) => !Number(s))] as [string, string[]],
+  ].filter(([, list]) => list.length)
 
 /** Các lựa chọn của từng mục, lấy từ hàng đang có. Size chỉ lấy trong danh mục đang xem. */
 export function optionsOf(b: Book, f: Filters): Record<Facet, string[]> {

@@ -255,7 +255,7 @@ export function StaffApp({ me, book, theme, onTheme, onRole, onSave }: Props) {
             </nav>
             <div className="pins">
               <h2>Ca đang mở</h2>
-              <p>{open ? `${open.staff}, từ ${open.from}` : 'Chưa mở ca'}</p>
+              <p>{open ? `${open.name} của ${open.staff}, từ ${open.from}` : 'Chưa mở ca'}</p>
             </div>
           </header>
         )}
@@ -357,7 +357,6 @@ export function StaffApp({ me, book, theme, onTheme, onRole, onSave }: Props) {
           {view === 'quay' && mine && (
             <SellView
               book={book}
-              shift={mine}
               cart={cart}
               setCart={setCart}
               onPay={pay}
