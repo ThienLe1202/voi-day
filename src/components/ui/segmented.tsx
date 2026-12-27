@@ -12,6 +12,8 @@ function Segmented({
   value: string
   onValueChange: (value: string) => void
   children: React.ReactNode
+  style?: React.CSSProperties
+  'aria-label'?: string
 }) {
   return (
     <ToggleGroup

@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Cell, ListEmpty, ListFilter, ListGroup, ScreenHead } from '@/components/mobile'
-import { Kind, PAGE, SEGMENTS, type Segment, fits } from '../Customers'
+import { Kind, PAGE, SEGMENTS, type Segment, customerTitle, fits } from '../Customers'
 import { type Book, dong, millions, offsetOf, shortDate } from '../data'
 import { type CustomerStat, customerStats } from '../shop'
 import { PERIOD_CHIPS, Weighted } from '../views'
@@ -16,8 +16,7 @@ export function CustomerList({ book, onOpen }: { book: Book; onOpen: (id: string
   const [debt, setDebt] = useState('all')
   const [period, setPeriod] = useState('all')
   const [shown, setShown] = useState(PAGE)
-  const all = customerStats(book),
-    buyers = all.filter((s) => s.count)
+  const all = customerStats(book)
   /** khách khớp bảng lọc, để đếm cho từng thẻ nhóm khách */ const base = all.filter(
     (s) =>
       (debt === 'all' || (debt === 'owe' ? s.debt > 0 : s.late > 0)) &&
@@ -31,19 +30,7 @@ export function CustomerList({ book, onOpen }: { book: Book; onOpen: (id: string
   }
   return (
     <>
-      <ScreenHead
-        title={
-          <Weighted
-            parts={[
-              [1, String(buyers.filter((s) => s.count > 1).length)],
-              [4, 'trên'],
-              [3, `${buyers.length} khách`],
-              [4, 'đã'],
-              [2, 'quay lại mua'],
-            ]}
-          />
-        }
-      />
+      <ScreenHead title={<Weighted parts={customerTitle(all)} />} />
       <ListFilter
         title="Lọc khách hàng"
         result={`${list.length} khách`}

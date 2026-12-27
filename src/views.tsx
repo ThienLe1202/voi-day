@@ -116,7 +116,7 @@ export const Row = ({
   onOpen,
   children,
 }: { t: { id: string }; children: ReactNode } & Omit<ViewProps, 'book'>) => (
-  <TableRow className="row" data-open={openId === t.id ? '' : undefined} onClick={() => onOpen(t.id)}>
+  <TableRow className="row" data-id={t.id} data-open={openId === t.id ? '' : undefined} onClick={() => onOpen(t.id)}>
     {children}
   </TableRow>
 )

@@ -1128,13 +1128,14 @@ export function App() {
       )}
       {customer && (
         <CustomerPanel
-          key={`khach-${customer.id}${customer.note}`}
+          key="khach"
           customer={customer}
           book={book}
           onClose={() => setOpenId(null)}
           onOpen={open}
           onEdit={() => setPerson({ customer })}
           onOrder={() => setOrdering({ customer })}
+          onRemind={remind}
           onNote={(note) =>
             save('Đã lưu ghi chú', {
               ...book,

@@ -879,6 +879,7 @@ export type CustomerStat = {
   returned: number
   debt: number
   late: number
+  /** ngày hẹn trả sớm nhất trong các khoản còn nợ, trống nếu không nợ */ due: string
 }
 /** Số liệu mua hàng của từng khách, khách chi nhiều nhất trước. */
 export function customerStats(b: Book): CustomerStat[] {
@@ -901,6 +902,7 @@ export function customerStats(b: Book): CustomerStat[] {
         returned: orders.length - good.length,
         debt: owed.reduce((s, t) => s + t.amount, 0),
         late: owed.filter((t) => offsetOf(t.date) < 0).reduce((s, t) => s + t.amount, 0),
+        due: owed.reduce((d, t) => (!d || t.date < d ? t.date : d), ''),
       }
     })
     .sort((x, y) => y.spent - x.spent)

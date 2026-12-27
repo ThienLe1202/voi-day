@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { type CSSProperties, type KeyboardEvent, type ReactNode, useEffect, useRef, useState } from 'react'
 import { cn, matches } from '@/lib/utils'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -6,16 +6,24 @@ import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { InputGroup, InputGroupAddon, InputGroupInput } from '@/components/ui/input-group'
 import { Segmented, SegmentedItem } from '@/components/ui/segmented'
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { Textarea } from '@/components/ui/textarea'
-import { CopyIcon, MagnifyingGlassIcon, PencilSimpleIcon, PlusIcon, XIcon } from '@phosphor-icons/react'
+import {
+  CaretDownIcon,
+  CaretUpIcon,
+  CopyIcon,
+  MagnifyingGlassIcon,
+  PencilSimpleIcon,
+  PlusIcon,
+} from '@phosphor-icons/react'
+import { reminder } from './ItemDialog'
 import { useChanged, useLeave } from './Leave'
 import { Panel } from './Panel'
 import { Actions } from './Products'
+import { Roll } from './Roll'
 import { type Book, byDate, dong, millions, offsetOf, shortDate } from './data'
 import { type Customer, type CustomerStat, STATUS, TEAM, customerStats, totalOf } from './shop'
-import { Name, PageHead, Row, Stats } from './views'
+import { Name, PageHead, type Phrase, Row } from './views'
 
 export const PAGE = 40
 export const SEGMENTS = {
@@ -41,10 +49,43 @@ export const Kind = ({ s }: { s: CustomerStat }) =>
   ) : s.count >= 5 ? (
     <Badge variant="success">Khách quen</Badge>
   ) : s.count > 1 ? (
-    <Badge variant="moving">Quay lại</Badge>
+    <Badge>Quay lại</Badge>
   ) : (
     <Badge>{s.count ? 'Mua một lần' : 'Chưa mua'}</Badge>
   )
+
+/** Có đội nhóm quá hẹn thì tiêu đề nói việc đó trước, không thì nói tỉ lệ khách quay lại. */
+export function customerTitle(all: CustomerStat[]): Phrase {
+  const late = all.filter((s) => s.late),
+    buyers = all.filter((s) => s.count)
+  return late.length
+    ? [
+        [3, `${late.length} đội nhóm`],
+        [2, 'quá hẹn trả'],
+        [1, millions(late.reduce((t, s) => t + s.late, 0))],
+      ]
+    : [
+        [1, String(buyers.filter((s) => s.count > 1).length)],
+        [4, 'trên'],
+        [3, `${buyers.length} khách`],
+        [4, 'đã'],
+        [2, 'quay lại mua'],
+      ]
+}
+
+type SortKey = 'due' | 'count' | 'last' | 'debt' | 'spent'
+type Sort = { key: SortKey; up: boolean }
+/** Đội nhóm xếp theo hạn trả gần nhất, các nhóm khác theo số tiền đã mua. */
+const firstSort = (g: Segment): Sort => (g === 'bulk' ? { key: 'due', up: true } : { key: 'spent', up: false })
+const sorted = (list: CustomerStat[], { key, up }: Sort) =>
+  list.toSorted((a, b) => {
+    // Khách chưa có ngày (không nợ, chưa mua) luôn nằm cuối, dù xếp chiều nào.
+    if (!a[key] !== !b[key]) return a[key] ? -1 : 1
+    const d = a[key] < b[key] ? -1 : a[key] > b[key] ? 1 : 0
+    return (up ? d : -d) || b.spent - a.spent
+  })
+const lateDays = (s: CustomerStat) => (s.due ? Math.max(0, -offsetOf(s.due)) : 0)
+const lastBuy = (s: CustomerStat) => (!s.last ? 'Chưa mua' : offsetOf(s.last) ? shortDate(s.last) : 'Hôm nay')
 
 export function CustomersView({
   book,
@@ -57,46 +98,103 @@ export function CustomersView({
 }) {
   const [query, setQuery] = useState('')
   const [segment, setSegment] = useState<Segment>('all')
+  const [sort, setSort] = useState(firstSort('all'))
   const [shown, setShown] = useState(PAGE)
+  const body = useRef<HTMLTableSectionElement>(null)
   const all = customerStats(book),
     buyers = all.filter((s) => s.count),
-    back = buyers.filter((s) => s.count > 1)
-  const list = all.filter(
-    (s) =>
-      fits(s, segment) &&
+    group = all.filter((s) => fits(s, segment))
+  const list = sorted(
+    group.filter((s) =>
       matches(
         `${s.customer.name} ${s.customer.phone} ${s.customer.phone.replace(/ /g, '')} ${s.customer.place}`,
         query,
       ),
+    ),
+    sort,
   )
-  const retail = buyers.filter((s) => s.customer.kind === 'retail'),
-    spent = retail.reduce((t, s) => t + s.spent, 0),
-    debt = all.reduce((t, s) => t + s.debt, 0),
-    late = all.filter((s) => s.late)
-  const filtered = query || segment !== 'all'
+  const total = (g: CustomerStat[], k: 'spent' | 'count' | 'debt' | 'late') => g.reduce((t, s) => t + s[k], 0)
+  const paying = group.filter((s) => s.count).length,
+    back = buyers.filter((s) => s.count > 1).length
+  const names = Object.entries(SEGMENTS) as [Segment, string][]
+  const bulk = segment === 'bulk'
+
+  // Đóng khung chi tiết thì tiêu điểm về đúng khách vừa xem, kể cả khi đã đổi khách lúc khung đang mở.
+  const seen = useRef(openId)
+  useEffect(() => {
+    const was = seen.current
+    seen.current = openId
+    if (was && !openId)
+      body.current?.querySelector<HTMLElement>(`[data-id="${was}"] .rowbtn`)?.focus({ preventScroll: true })
+  }, [openId])
+  /** Mũi tên lên, xuống đi qua từng khách. Khung chi tiết đang mở thì đổi theo. */
+  const walk = (e: KeyboardEvent<HTMLElement>) => {
+    const step = e.key === 'ArrowDown' ? 1 : e.key === 'ArrowUp' ? -1 : 0
+    if (!step) return
+    const rows = [...e.currentTarget.querySelectorAll<HTMLElement>('.rowbtn')],
+      next = rows[rows.indexOf(e.target as HTMLElement) + step]
+    if (!next) return
+    e.preventDefault()
+    next.focus()
+    if (openId) next.click()
+  }
+  const pick = (g: Segment) => {
+    setSegment(g)
+    setSort(firstSort(g))
+    setShown(PAGE)
+  }
+  const head = (key: SortKey, label: string, className = '', upFirst = false) => {
+    const on = sort.key === key,
+      Icon = on && sort.up ? CaretUpIcon : CaretDownIcon
+    return (
+      <TableHead className={className} aria-sort={on ? (sort.up ? 'ascending' : 'descending') : undefined}>
+        <button
+          className="sorter"
+          data-on={on ? '' : undefined}
+          onClick={() => {
+            setSort({ key, up: on ? !sort.up : upFirst })
+            setShown(PAGE)
+          }}
+        >
+          {label}
+          <Icon size={12} weight="bold" aria-hidden="true" />
+        </button>
+      </TableHead>
+    )
+  }
+  const figure = (label: string, text: string, alert = false) => (
+    <div>
+      <div className="text-meta text-muted-foreground">{label}</div>
+      <Roll text={text} className={cn('text-figure', alert && 'text-danger')} />
+    </div>
+  )
+  const note = `${back} trên ${buyers.length} khách đã quay lại mua.`
   return (
     <>
       <PageHead
-        title={[
-          [1, String(back.length)],
-          [4, 'trên'],
-          [3, `${buyers.length} khách`],
-          [4, 'đã'],
-          [2, 'quay lại mua'],
-        ]}
-        note={
-          late.length
-            ? `${late.length} đội nhóm quá hẹn trả ${millions(late.reduce((t, s) => t + s.late, 0))}.`
-            : 'Không có đội nhóm nào quá hẹn trả.'
-        }
+        title={customerTitle(all)}
+        note={all.some((s) => s.late) ? note : 'Không có đội nhóm nào quá hẹn trả.'}
       />
-      <Stats
-        items={[
-          ['Khách trong danh sách', String(all.length)],
-          ['Mỗi khách lẻ đã mua', millions(retail.length ? spent / retail.length : 0)],
-          ['Đội nhóm còn phải trả', millions(debt), late.length > 0],
-        ]}
-      />
+      <Segmented
+        className="slide mb-4"
+        value={segment}
+        onValueChange={(v) => pick(v as Segment)}
+        aria-label="Nhóm khách"
+        style={{ '--n': names.length, '--at': names.findIndex(([g]) => g === segment) } as CSSProperties}
+      >
+        {names.map(([g, label]) => (
+          <SegmentedItem key={g} value={g}>
+            {label}
+            <span className="count">{all.filter((s) => fits(s, g)).length}</span>
+          </SegmentedItem>
+        ))}
+      </Segmented>
+      <div className="stats groupstats">
+        {figure('Đã mua', millions(total(group, 'spent')))}
+        {figure('Số đơn', String(total(group, 'count')))}
+        {figure('Mỗi khách đã mua', millions(paying ? total(group, 'spent') / paying : 0))}
+        {figure('Còn phải trả', millions(total(group, 'debt')), total(group, 'late') > 0)}
+      </div>
       <div className="filters">
         <InputGroup className="listfind">
           <InputGroupInput
@@ -113,80 +211,81 @@ export function CustomersView({
             <MagnifyingGlassIcon size={16} />
           </InputGroupAddon>
         </InputGroup>
-        <Select
-          value={segment}
-          onValueChange={(v) => {
-            setSegment(v as Segment)
-            setShown(PAGE)
-          }}
-        >
-          <SelectTrigger variant={segment === 'all' ? 'default' : 'soft'} aria-label="Nhóm khách">
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            {Object.entries(SEGMENTS).map(([k, v]) => (
-              <SelectItem key={k} value={k}>
-                {v}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-        {filtered && (
-          <Button
-            variant="ghost"
-            size="lg"
-            className="mx-1 text-muted-foreground"
-            onClick={() => {
-              setQuery('')
-              setSegment('all')
-            }}
-          >
-            <XIcon size={16} />
-            Xoá lọc
-          </Button>
-        )}
+        <span className="sr-only" role="status">
+          {query && `${list.length} khách khớp`}
+        </span>
       </div>
       {list.length ? (
         <Table>
           <TableHeader>
             <TableRow>
               <TableHead>Khách</TableHead>
-              <TableHead>Nhóm</TableHead>
-              <TableHead className="wide text-right">Số đơn</TableHead>
-              <TableHead className="wide">Mua gần nhất</TableHead>
-              <TableHead className="wide text-right">Còn phải trả</TableHead>
-              <TableHead className="text-right">Đã mua</TableHead>
+              {bulk ? head('due', 'Hẹn trả', '', true) : <TableHead>Nhóm</TableHead>}
+              {head('last', 'Mua gần nhất', 'wide')}
+              {head('count', 'Số đơn', 'wide text-right')}
+              {bulk && head('debt', 'Còn phải trả', 'text-right')}
+              {head('spent', 'Đã mua', 'text-right')}
             </TableRow>
           </TableHeader>
-          <TableBody>
+          <TableBody ref={body} key={segment} className="grouprows" onKeyDown={walk}>
             {list.slice(0, shown).map((s) => (
               <Row key={s.customer.id} t={s.customer} openId={openId} onOpen={onOpen}>
                 <Name t={s.customer}>
-                  <div className="text-meta text-muted-foreground">{s.customer.place || 'Chưa có địa chỉ'}</div>
+                  <div className="text-meta text-muted-foreground">
+                    <span className="whitespace-nowrap">{s.customer.place || 'Chưa có địa chỉ'}</span>
+                    {!bulk && s.debt > 0 && (
+                      <span className={cn('money', s.late && 'text-danger')}>
+                        {s.late ? `, quá hẹn trả ${millions(s.late)}` : `, còn phải trả ${millions(s.debt)}`}
+                      </span>
+                    )}
+                  </div>
                 </Name>
                 <TableCell>
-                  <Kind s={s} />
+                  {!bulk ? (
+                    <Kind s={s} />
+                  ) : s.due ? (
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="num">{shortDate(s.due)}</span>
+                      {lateDays(s) > 0 && <Badge variant="danger">Quá {lateDays(s)} ngày</Badge>}
+                    </div>
+                  ) : (
+                    <span className="text-muted-foreground">Đã trả đủ</span>
+                  )}
                 </TableCell>
+                <TableCell className="wide num text-muted-foreground">{lastBuy(s)}</TableCell>
                 <TableCell className="wide num text-right">{s.count}</TableCell>
-                <TableCell className="wide">
-                  <span className="text-muted-foreground">
-                    {!s.last ? 'Chưa mua' : offsetOf(s.last) ? shortDate(s.last) : 'Hôm nay'}
-                  </span>
-                </TableCell>
-                <TableCell className="wide text-right">
-                  <span className={cn('money', s.late ? 'text-danger' : 'text-muted-foreground')}>
-                    {s.debt ? millions(s.debt) : '-'}
-                  </span>
-                </TableCell>
+                {bulk && (
+                  <TableCell className="text-right">
+                    <span className={cn('money font-semibold', s.late && 'text-danger')}>
+                      {s.debt ? dong(s.debt) : '0 ₫'}
+                    </span>
+                  </TableCell>
+                )}
                 <TableCell className="text-right">
-                  <span className="money font-semibold">{dong(s.spent)}</span>
+                  <span className={cn('money', !bulk && 'font-semibold')}>{dong(s.spent)}</span>
                 </TableCell>
               </Row>
             ))}
           </TableBody>
         </Table>
       ) : (
-        <p className="my-6 text-muted-foreground">Không tìm thấy khách. Thử từ khoá hoặc nhóm khác.</p>
+        <div className="my-10 flex flex-col items-center gap-3 text-center">
+          <p className="text-muted-foreground">
+            {query ? `Không có khách nào khớp "${query}" trong nhóm ${SEGMENTS[segment]}.` : 'Nhóm này chưa có khách.'}
+          </p>
+          {query && (
+            <div className="flex gap-3">
+              {segment !== 'all' && (
+                <Button variant="soft" size="lg" onClick={() => pick('all')}>
+                  Tìm trong mọi khách
+                </Button>
+              )}
+              <Button variant="secondary" size="lg" onClick={() => setQuery('')}>
+                Xoá từ khoá
+              </Button>
+            </div>
+          )}
+        </div>
       )}
       {list.length > shown && (
         <div className="flex mt-4 justify-center">
@@ -206,15 +305,32 @@ type PanelProps = {
   onOpen: (id: string) => void
   onEdit: () => void
   onOrder: () => void
+  onRemind: (id: string, text: string) => void
   onNote: (note: string) => void
   onCopy: (text: string) => void
 }
-export function CustomerPanel({ customer: c, book, onClose, onOpen, onEdit, onOrder, onNote, onCopy }: PanelProps) {
+/** Đổi khách thì khung đứng yên, chỉ nội dung thay, nên nút Tạo đơn luôn ở một chỗ. */
+export function CustomerPanel({
+  customer: c,
+  book,
+  onClose,
+  onOpen,
+  onEdit,
+  onOrder,
+  onRemind,
+  onNote,
+  onCopy,
+}: PanelProps) {
   const s = customerStats(book).find((x) => x.customer.id === c.id)!,
     debts = book.items
       .filter((t) => !t.done && t.kind === 'in' && t.category === TEAM && t.name === c.name)
       .sort(byDate)
-  const [note, setNote] = useState(c.note)
+  const fact = (label: string, value: ReactNode) => (
+    <div>
+      <dt>{label}</dt>
+      <dd className="money">{value}</dd>
+    </div>
+  )
   return (
     <Panel
       title={c.name}
@@ -231,14 +347,47 @@ export function CustomerPanel({ customer: c, book, onClose, onOpen, onEdit, onOr
         </Button>
       }
     >
-      <div className="money mt-1 text-display">{dong(s.spent)}</div>
-      <div className="flex mt-2 mb-6">
+      <div className="mt-1 flex h-6 items-center gap-2 text-meta text-muted-foreground">
         <Kind s={s} />
+        <span className="truncate">{c.place || 'Chưa có địa chỉ'}</span>
       </div>
-      <Button size="lg" className="w-full" onClick={onOrder}>
+      <div className="mt-5 text-meta text-muted-foreground">Đã mua</div>
+      <div className="money text-display">{dong(s.spent)}</div>
+      <dl className="trio">
+        {fact('Số đơn', s.count)}
+        {fact('Mỗi đơn', s.count ? millions(s.spent / s.count) : '-')}
+        {fact('Gần nhất', lastBuy(s))}
+      </dl>
+      <Button size="lg" className="mt-5 w-full" onClick={onOrder}>
         <PlusIcon size={16} />
         Tạo đơn cho khách
       </Button>
+      {debts.map((t) => {
+        const late = -offsetOf(t.date),
+          deposit = book.orders.find((o) => o.itemId === t.id)?.deposit?.amount
+        return (
+          <section key={t.id} className="owe">
+            <div className="flex items-baseline justify-between gap-3">
+              <span>Còn phải trả</span>
+              <b className="money">{dong(t.amount)}</b>
+            </div>
+            <p>
+              Hẹn {shortDate(t.date)}
+              {late > 0 && <em>, quá {late} ngày</em>}
+              {t.reminded && `. Đã nhắc ${offsetOf(t.reminded) ? shortDate(t.reminded) : 'hôm nay'}`}
+            </p>
+            <div className="mt-3 flex flex-wrap gap-2">
+              <Button variant="soft" onClick={() => onRemind(t.id, reminder(t, deposit))}>
+                <CopyIcon size={15} />
+                Chép lời nhắc
+              </Button>
+              <Button variant="ghost" onClick={() => onOpen(t.id)}>
+                Xem khoản này
+              </Button>
+            </div>
+          </section>
+        )
+      })}
       <dl className="facts full">
         <dt>Điện thoại</dt>
         <dd>
@@ -259,12 +408,6 @@ export function CustomerPanel({ customer: c, book, onClose, onOpen, onEdit, onOr
             'Chưa có'
           )}
         </dd>
-        <dt>Địa chỉ</dt>
-        <dd>{c.place || 'Chưa có'}</dd>
-        <dt>Số đơn</dt>
-        <dd>{s.count}</dd>
-        <dt>Mỗi đơn trung bình</dt>
-        <dd className="money">{s.count ? dong(Math.round(s.spent / s.count)) : '-'}</dd>
         {s.returned > 0 && (
           <>
             <dt>Hoàn, huỷ</dt>
@@ -272,51 +415,7 @@ export function CustomerPanel({ customer: c, book, onClose, onOpen, onEdit, onOr
           </>
         )}
       </dl>
-      {debts.length > 0 && (
-        <>
-          <div className="mt-6 mb-1 text-label">Còn phải trả</div>
-          <ul className="lines">
-            {debts.map((t) => {
-              const late = -offsetOf(t.date)
-              return (
-                <li key={t.id}>
-                  <span>
-                    <Button variant="inline" size="inline" className="rowbtn" onClick={() => onOpen(t.id)}>
-                      Hẹn trả {shortDate(t.date)}
-                    </Button>
-                    {late > 0 && (
-                      <small>
-                        <em>Quá {late} ngày</em>
-                      </small>
-                    )}
-                  </span>
-                  <b className="money">{dong(t.amount)}</b>
-                </li>
-              )
-            })}
-          </ul>
-        </>
-      )}
-      <div className="field mt-6">
-        <label className="text-sm font-medium" htmlFor="k-note">
-          Ghi chú
-        </label>
-        <Textarea
-          id="k-note"
-          rows={3}
-          maxLength={300}
-          placeholder="Size giày, size áo, brand hay mua"
-          value={note}
-          onChange={(e) => setNote(e.target.value)}
-        />
-        {note !== c.note && (
-          <div className="flex mt-1 justify-end">
-            <Button variant="soft" size="sm" onClick={() => onNote(note)}>
-              Lưu ghi chú
-            </Button>
-          </div>
-        )}
-      </div>
+      <NoteField key={c.id} note={c.note} onNote={onNote} />
       <div className="mt-6 mb-1 text-label">Đơn hàng</div>
       {s.orders.length ? (
         <ul className="lines">
@@ -339,6 +438,47 @@ export function CustomerPanel({ customer: c, book, onClose, onOpen, onEdit, onOr
       )}
       {s.orders.length > 8 && <p className="mt-2 text-meta text-muted-foreground">và {s.orders.length - 8} đơn khác</p>}
     </Panel>
+  )
+}
+
+function NoteField({ note, onNote }: { note: string; onNote: (note: string) => void }) {
+  const [text, setText] = useState(note),
+    [saved, setSaved] = useState(note),
+    box = useRef<HTMLTextAreaElement>(null)
+  // Ghi chú đổi từ bên ngoài, ví dụ bấm Hoàn tác, thì ô nhập theo.
+  if (saved !== note) {
+    setSaved(note)
+    setText(note)
+  }
+  return (
+    <div className="field mt-6">
+      <label className="text-sm font-medium" htmlFor="k-note">
+        Ghi chú
+      </label>
+      <Textarea
+        ref={box}
+        id="k-note"
+        rows={3}
+        maxLength={300}
+        placeholder="Size giày, size áo, brand hay mua"
+        value={text}
+        onChange={(e) => setText(e.target.value)}
+      />
+      {text !== note && (
+        <div className="flex mt-1 justify-end">
+          <Button
+            variant="soft"
+            size="sm"
+            onClick={() => {
+              box.current?.focus()
+              onNote(text)
+            }}
+          >
+            Lưu ghi chú
+          </Button>
+        </div>
+      )}
+    </div>
   )
 }
 
