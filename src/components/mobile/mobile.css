@@ -588,6 +588,7 @@ html[data-app] main [data-variant='line'] > [data-slot='tabs-trigger']::after {
   gap: 8px;
 }
 .m-head h1 {
+  white-space: pre-line;
   flex: 1;
   min-width: 0;
   margin: 0;

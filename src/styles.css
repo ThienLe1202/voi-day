@@ -2572,6 +2572,7 @@
     }
   }
   .shelf > button {
+    position: relative;
     display: flex;
     flex-direction: column;
     min-width: 0;
@@ -2594,11 +2595,90 @@
   .shelf b {
     font-weight: 500;
   }
+  .shelf strong {
+    font-size: 15px;
+    line-height: 22px;
+    font-weight: 600;
+  }
+  .shelf [data-state='low'] {
+    color: var(--warning);
+  }
+  .shelf [data-state='out'] {
+    color: var(--danger);
+  }
+  .shelf .taken {
+    position: absolute;
+    top: 8px;
+    right: 8px;
+    padding: 2px 8px;
+    border-radius: 999px;
+    background: var(--primary);
+    color: var(--primary-foreground);
+    font-size: 12px;
+    line-height: 18px;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    animation: taken 160ms ease-out;
+  }
+  @keyframes taken {
+    from {
+      transform: scale(0.85);
+    }
+  }
   .shelf small,
   .cartbar small {
     font-size: 13px;
     line-height: 18px;
     color: var(--muted-foreground);
+  }
+  /* Tổng tiền là số cần nhìn nhất, tiền thối đứng sau. */
+  .paying {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    align-items: baseline;
+    gap: 4px 12px;
+    margin: 0;
+  }
+  .paying dt {
+    font-weight: 500;
+  }
+  .paying small {
+    margin-left: 4px;
+    font-size: 13px;
+    font-weight: 400;
+    color: var(--muted-foreground);
+  }
+  .paying dd {
+    margin: 0;
+    font-size: var(--type-figure);
+    line-height: var(--type-figure-line);
+    font-weight: 600;
+    text-align: right;
+  }
+  .paying .change {
+    font-size: 14px;
+    line-height: 20px;
+    font-weight: 400;
+  }
+  .paying dt.change {
+    color: var(--muted-foreground);
+  }
+  .paying dd.change {
+    font-weight: 500;
+  }
+  .paying [data-missing] {
+    color: var(--danger);
+  }
+  /* Phần tổng và nút Thu tiền luôn ở đáy khung, các ô phía trên cuộn bên dưới. */
+  .payfoot {
+    position: sticky;
+    /* Bù khoảng đệm 24px của khung cuộn để chữ không ló ra bên dưới. */
+    bottom: -24px;
+    z-index: 1;
+    margin: 0 -24px -24px;
+    padding: 12px 24px 24px;
+    border-top: 1px solid var(--border-subtle);
+    background: var(--card);
   }
   .cartlines li {
     display: grid;
@@ -2761,9 +2841,21 @@
     .cart {
       position: sticky;
       top: 24px;
-      max-height: calc(100dvh - 48px);
+      /* Trừ thanh trên cùng, để đáy giỏ hàng nằm trong màn hình ngay khi chưa cuộn trang. */
+      max-height: calc(100dvh - 96px);
       overflow-y: auto;
+      scroll-padding-bottom: 170px;
       display: block;
+    }
+  }
+  /* Khung chi tiết đang mở mà bảng còn hẹp thì bớt hai cột đã có trong khung, để mỗi dòng giữ một hàng chữ. */
+  @container main (max-width: 1000px) {
+    .app[data-panel] .goods .extra {
+      display: none;
+    }
+    /* Nhường chỗ cho tên sản phẩm. */
+    .app[data-panel] .goods :is(th, td):not(:first-child) {
+      padding-inline: 4px !important;
     }
   }
   @container main (min-width: 780px) {

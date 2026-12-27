@@ -92,7 +92,7 @@ export const PageHead = ({ title, note }: { title: string | Phrase; note?: strin
   if (app) return <ScreenHead title={text} note={note} />
   return (
     <div className="mb-6">
-      <h1 className="text-title text-balance">{text}</h1>
+      <h1 className="text-title text-balance whitespace-pre-line">{text}</h1>
       <p className="mt-1 text-sm text-muted-foreground">{note}</p>
     </div>
   )

@@ -39,7 +39,7 @@ export function OpenShift({
   const gap = money - kept
   return (
     <div className="opening">
-      <PageHead title={`Chào ${me}, mở ca để bắt đầu bán`} note="Đếm tiền lẻ có sẵn trong két rồi nhập vào đây." />
+      <PageHead title={`Chào ${me},\nMở ca để bắt đầu bán`} note="Đếm tiền lẻ có sẵn trong két rồi nhập vào đây." />
       <form
         className="flex flex-col gap-4"
         onSubmit={(e) => {

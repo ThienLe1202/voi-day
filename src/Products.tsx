@@ -14,6 +14,8 @@ import { Toggle } from '@/components/ui/toggle'
 import {
   ArrowsLeftRightIcon,
   BackpackIcon,
+  CaretDownIcon,
+  CaretUpIcon,
   ClipboardTextIcon,
   DownloadSimpleIcon,
   MagnifyingGlassIcon,
@@ -38,6 +40,7 @@ import {
   type Group,
   SPORTS,
   type Health,
+  type Level,
   type Line,
   type Product,
   type Receipt,
@@ -78,6 +81,33 @@ export const FILTERS: [Health | 'all', string][] = [
 ]
 const left = (n: number | null) => (n === null ? 'Chưa bán' : n > 90 ? 'Hơn 90 ngày' : n ? `${n} ngày` : 'Hết')
 
+type ProductRow = { p: Product; t: Level; h: { state: Health; text: string } }
+const NEED = { out: 0, low: 1, ok: 2, slow: 2 }
+/** Sản phẩm chưa bán được cái nào không có số ngày, luôn xếp sau. */
+const days = (r: ProductRow) => daysLeft(r.t) ?? Infinity
+/** Hết hàng lên đầu, rồi sắp hết, rồi các loại còn lại. Cùng mức thì hàng sắp bán hết sớm hơn đứng trước. */
+const byNeed = (a: ProductRow, b: ProductRow) =>
+  NEED[a.h.state] - NEED[b.h.state] || (days(a) < days(b) ? -1 : days(a) > days(b) ? 1 : 0)
+
+const COLUMNS = {
+  depot: (r: ProductRow) => r.t.on - r.t.shop,
+  shop: (r: ProductRow) => r.t.shop,
+  free: (r: ProductRow) => r.t.free,
+  days: (r: ProductRow) => daysLeft(r.t),
+  price: (r: ProductRow) => r.p.price,
+}
+type Sort = { key: keyof typeof COLUMNS; up: boolean }
+/** Không chọn cột nào thì giữ thứ tự theo mức cần nhập. */
+const sorted = (list: ProductRow[], sort: Sort | null) =>
+  sort
+    ? list.toSorted((a, b) => {
+        const x = COLUMNS[sort.key](a),
+          y = COLUMNS[sort.key](b)
+        if (x === null || y === null) return x === y ? 0 : x === null ? 1 : -1
+        return sort.up ? x - y : y - x
+      })
+    : list
+
 /** Bộ lọc và các sản phẩm đang hiện, dùng chung cho bảng trên máy tính và danh sách trên điện thoại. */
 export function useProductList(book: Book) {
   const [query, setQuery] = useState('')
@@ -86,13 +116,15 @@ export function useProductList(book: Book) {
   const [state, setState] = useState<string>('all')
   const all = levels(book)
   const rows = book.products.map((p) => ({ p, t: sumLevels(p, all), h: productHealth(p, all) }))
-  const list = rows.filter(
-    ({ p, h }) =>
-      (group === 'all' || p.group === group) &&
-      (brand === 'all' || p.brand === brand) &&
-      (state === 'all' || h.state === state) &&
-      matches(`${p.sku} ${p.brand} ${p.name} ${p.variants.map((v) => v.name).join(' ')}`, query),
-  )
+  const list = rows
+    .toSorted(byNeed)
+    .filter(
+      ({ p, h }) =>
+        (group === 'all' || p.group === group) &&
+        (brand === 'all' || p.brand === brand) &&
+        (state === 'all' || h.state === state) &&
+        matches(`${p.sku} ${p.brand} ${p.name} ${p.variants.map((v) => v.name).join(' ')}`, query),
+    )
   const variants = book.products.flatMap((p) => p.variants.map((v) => variantHealth(p, all[v.id]))),
     out = variants.filter((h) => h === 'out').length,
     low = variants.filter((h) => h === 'low').length
@@ -113,6 +145,28 @@ export function ProductsView({
 }) {
   const { query, setQuery, group, setGroup, brand, setBrand, state, setState, rows, list, out, low, filtered } =
     useProductList(book)
+  const [sort, setSort] = useState<Sort | null>(null)
+  /** Bấm lần đầu xếp số nhỏ trước (giá thì cao trước), lần hai đảo chiều, lần ba về thứ tự cần nhập. */
+  const head = (key: Sort['key'], label: string, className = '', upFirst = true) => {
+    const on = sort?.key === key,
+      Icon = (on ? sort.up : upFirst) ? CaretUpIcon : CaretDownIcon
+    return (
+      <TableHead
+        className={cn('text-right', className)}
+        aria-sort={on ? (sort.up ? 'ascending' : 'descending') : undefined}
+      >
+        <button
+          type="button"
+          className="sorter"
+          data-on={on ? '' : undefined}
+          onClick={() => setSort(!on ? { key, up: upFirst } : sort.up === upFirst ? { key, up: !upFirst } : null)}
+        >
+          {label}
+          <Icon size={12} weight="bold" aria-hidden="true" />
+        </button>
+      </TableHead>
+    )
+  }
   return (
     <>
       <PageHead
@@ -212,20 +266,20 @@ export function ProductsView({
         )}
       </div>
       {list.length ? (
-        <Table>
+        <Table className="goods">
           <TableHeader>
             <TableRow>
               <TableHead>Sản phẩm</TableHead>
               <TableHead>Tình trạng</TableHead>
-              <TableHead className="wide text-right">Trong kho</TableHead>
-              <TableHead className="wide text-right">Cửa hàng</TableHead>
-              <TableHead className="text-right">Bán được</TableHead>
-              <TableHead className="wide text-right">Đủ bán</TableHead>
-              <TableHead className="wide text-right">Giá bán</TableHead>
+              {head('depot', 'Trong kho', 'wide')}
+              {head('shop', 'Cửa hàng', 'wide')}
+              {head('free', 'Bán được')}
+              {head('days', 'Đủ bán', 'wide extra')}
+              {head('price', 'Giá bán', 'wide extra', false)}
             </TableRow>
           </TableHeader>
           <TableBody>
-            {list.map(({ p, t, h }) => (
+            {sorted(list, sort).map(({ p, t, h }) => (
               <Row key={p.id} t={p} openId={openId} onOpen={onOpen}>
                 <TableHead scope="row" className="h-auto py-3 whitespace-normal">
                   <div className="flex items-center gap-3">
@@ -252,10 +306,10 @@ export function ProductsView({
                 <TableCell className="num text-right">
                   <span className="font-semibold">{t.free}</span>
                 </TableCell>
-                <TableCell className="wide text-right">
+                <TableCell className="wide extra text-right whitespace-nowrap">
                   <span className="text-muted-foreground">{left(daysLeft(t))}</span>
                 </TableCell>
-                <TableCell className="wide money text-right">{dong(p.price)}</TableCell>
+                <TableCell className="wide extra money text-right">{dong(p.price)}</TableCell>
               </Row>
             ))}
           </TableBody>

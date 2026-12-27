@@ -28,6 +28,7 @@ import {
   createOrder,
   findVariant,
   levels,
+  productHealth,
   sumLevels,
   totalOf,
   variantHealth,
@@ -384,6 +385,8 @@ function Checkout({
   title?: boolean
 }) {
   const [tried, setTried] = useState(false)
+  const app = useApp(),
+    form = useRef<HTMLFormElement>(null)
   const { lines, pay, given } = cart,
     total = totalOf(lines),
     cash = pay === 'cash',
@@ -396,6 +399,13 @@ function Checkout({
             .filter((c) => c.kind === 'retail' && matches(`${c.name} ${c.phone} ${c.phone.replace(/ /g, '')}`, typed))
             .slice(0, 4)
         : []
+  // Giỏ dài thì cuộn tới món vừa thêm, vì phần tổng tiền ghim ở đáy có thể đang che nó.
+  const before = useRef(lines.length)
+  useEffect(() => {
+    if (lines.length > before.current)
+      form.current?.parentElement?.querySelector('.cartlines > li:last-child')?.scrollIntoView({ block: 'nearest' })
+    before.current = lines.length
+  }, [lines.length])
   const head = title && (
     <div className="flex min-h-8 items-center justify-between">
       <h2 className="text-subhead">Giỏ hàng</h2>
@@ -415,16 +425,42 @@ function Checkout({
         </p>
       </>
     )
+  const missing = short && given > 0
+  const foot = (
+    <>
+      <dl className="paying">
+        <dt>
+          Tổng tiền <small>{countOf(lines)} món</small>
+        </dt>
+        <dd className="money">{dong(total)}</dd>
+        {cash && (
+          <>
+            <dt className="change">{missing ? 'Còn thiếu' : 'Tiền thối'}</dt>
+            <dd className="change money" data-missing={missing || undefined}>
+              {dong(Math.abs(given && given - total))}
+            </dd>
+          </>
+        )}
+      </dl>
+      {over && <p className="text-meta text-danger">Có món nhiều hơn số còn bán được. Giảm số lượng rồi thu tiền.</p>}
+      <Button size="lg" type="submit" disabled={over}>
+        Thu tiền
+      </Button>
+    </>
+  )
   return (
     <>
       {head}
       <CartLines book={book} all={all} lines={lines} setLines={(l) => setCart({ ...cart, lines: l })} />
       <form
+        ref={form}
         noValidate
         className="mt-4 flex flex-col gap-4"
         onSubmit={(e) => {
           e.preventDefault()
           setTried(true)
+          // Ô tiền có thể đang bị cuộn khuất, nên đưa con trỏ về đó để thấy lỗi.
+          if (short) document.getElementById('g-given')?.focus()
           if (over || short) return
           // Đơn sau bắt đầu sạch, không mang theo lỗi của đơn này.
           setTried(false)
@@ -494,33 +530,12 @@ function Checkout({
             </div>
           </>
         )}
-        <dl className="result mt-0">
-          {cash ? (
-            <>
-              <dt>
-                Tổng tiền<small>{countOf(lines)} món</small>
-              </dt>
-              <dd className="money">{dong(total)}</dd>
-              <dt className="total">Tiền thối</dt>
-              <dd className="total money">{dong(Math.max(0, given - total))}</dd>
-            </>
-          ) : (
-            <>
-              <dt className="total">
-                Tổng tiền<small>{countOf(lines)} món</small>
-              </dt>
-              <dd className="total money">{dong(total)}</dd>
-            </>
-          )}
-        </dl>
-        {over && <p className="text-meta text-danger">Có món nhiều hơn số còn bán được. Giảm số lượng rồi thu tiền.</p>}
         {!cash && (
           <p className="text-meta text-muted-foreground">Kiểm tra tiền đã vào tài khoản rồi mới bấm Thu tiền.</p>
         )}
-        <div data-actions="" className="grid">
-          <Button size="lg" type="submit" disabled={over}>
-            Thu tiền
-          </Button>
+        {/* Tổng tiền và nút đi cùng nhau, luôn ghim ở đáy khung; trên điện thoại dùng thanh nút sẵn có của trang. */}
+        <div data-actions={app ? '' : undefined} className={cn('grid gap-3', !app && 'payfoot')}>
+          {foot}
         </div>
       </form>
     </>
@@ -611,7 +626,7 @@ export function SellView({ book, shift, cart, setCart, onPay, onDrop, onScan }: 
   }
   return (
     <>
-      {app ? (
+      {app && (
         <ScreenHead
           title="Bán tại quầy"
           end={
@@ -620,11 +635,11 @@ export function SellView({ book, shift, cart, setCart, onPay, onDrop, onScan }: 
             </a>
           }
         />
-      ) : (
-        <PageHead title="Bán tại quầy" note={`${shift.name} của ${shift.staff}, mở từ ${shift.from}.`} />
       )}
       <div className="sell">
         <div className="min-w-0">
+          {/* Nằm trong cột trái để giỏ hàng bắt đầu ngay từ đầu trang, đủ chỗ trên laptop. */}
+          {!app && <PageHead title="Bán tại quầy" note={`${shift.name} của ${shift.staff}, mở từ ${shift.from}.`} />}
           <div className="filters">
             <InputGroup>
               <InputGroupInput
@@ -676,13 +691,24 @@ export function SellView({ book, shift, cart, setCart, onPay, onDrop, onScan }: 
           {shown.length ? (
             <div className="shelf">
               {shown.map((p) => {
-                const t = sumLevels(p, all)
+                const t = sumLevels(p, all),
+                  health = productHealth(p, all),
+                  taken = cart.lines.reduce((n, l) => n + (p.variants.some((v) => v.id === l.variant) ? l.qty : 0), 0)
                 return (
                   <button type="button" key={p.id} onClick={() => setPicking(p)}>
                     <Photo p={p} />
+                    {/* key theo số lượng để nhãn nảy nhẹ mỗi lần số đổi */}
+                    {taken > 0 && (
+                      <span key={taken} className="taken">
+                        {taken} trong giỏ
+                      </span>
+                    )}
                     <b>{p.name}</b>
-                    <small className="money">{dong(p.price)}</small>
+                    <strong className="money">{dong(p.price)}</strong>
                     <small>{place(t)}</small>
+                    {t.free > 0 && (health.state === 'out' || health.state === 'low') && (
+                      <small data-state={health.state}>{health.text}</small>
+                    )}
                   </button>
                 )
               })}
