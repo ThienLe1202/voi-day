@@ -119,12 +119,17 @@ export const PageHead = ({
   )
 }
 
-export const Stats = ({ items }: { items: [label: string, value: string, alert?: boolean][] }) => (
+export const Stats = ({
+  items,
+}: {
+  items: [label: string, value: string, alert?: boolean, /** chú thích dưới số */ note?: ReactNode][]
+}) => (
   <div className="stats">
-    {items.map(([k, v, alert]) => (
+    {items.map(([k, v, alert, note]) => (
       <div key={k}>
         <div className="text-meta text-muted-foreground">{k}</div>
         <div className={cn('money text-figure', alert ? 'text-danger' : '')}>{v}</div>
+        {note && <div className="statnote mt-0.5 text-meta text-muted-foreground">{note}</div>}
       </div>
     ))}
   </div>
@@ -216,9 +221,9 @@ export function ForecastView({ book, preview, setPreview, onMove, openId, onOpen
             <div className="money text-display">{millions(balance(book))}</div>
             <dl className="facts">
               <dt>Sẽ vào</dt>
-              <dd className="money">{millions(sum(live.filter((t) => t.kind === 'in')))}</dd>
+              <dd className="money">+{millions(sum(live.filter((t) => t.kind === 'in')))}</dd>
               <dt>Sẽ ra</dt>
-              <dd className="money">{millions(sum(live.filter((t) => t.kind === 'out')))}</dd>
+              <dd className="money">−{millions(sum(live.filter((t) => t.kind === 'out')))}</dd>
               <dt>Sau 30 ngày</dt>
               <dd className="money">{millions(curve[DAYS])}</dd>
             </dl>
@@ -256,7 +261,9 @@ export function ForecastView({ book, preview, setPreview, onMove, openId, onOpen
               </div>
             ) : (
               <p className="mt-3 text-meta text-muted-foreground">
-                Kéo một cột sang trái hoặc phải để dời ngày. Bấm vào cột để xem chi tiết.
+                {app
+                  ? 'Chạm vào một cột để xem khoản ngày đó và dời ngày.'
+                  : 'Kéo một cột sang trái hoặc phải để dời ngày. Bấm vào cột để xem chi tiết.'}
               </p>
             )}
           </div>

@@ -646,11 +646,18 @@ function MarketList({
               ...MARKETS.map((c) => ({ id: c as string, label: c as string })),
             ].map((x) => ({ ...x, count: book.market.filter((m) => x.id === 'all' || m.channel === x.id).length })),
             value: channel,
-            onChange: setChannel,
+            onChange: (v) => {
+              setChannel(v)
+              setPage(0)
+            },
           }}
         />
-        <ListGroup title={loose ? `Còn ${loose} tin chưa nối với kho` : 'Mọi tin đã nối với kho'}>
-          {rows.map((m) => {
+        <ListGroup
+          title={
+            loose ? `${rows.length} tin, còn ${loose} tin chưa nối với kho` : `${rows.length} tin, đều đã nối với kho`
+          }
+        >
+          {pageOf(rows, page).map((m) => {
             const p = book.products.find((x) => x.id === m.productId),
               [label, tone] = MARKET_STATE[m.state],
               left = p && onSale(book, m.channel, p, all)
@@ -676,6 +683,7 @@ function MarketList({
             )
           })}
         </ListGroup>
+        <Pager page={page} total={rows.length} unit="tin" onPage={setPage} />
         <div className="mt-4 grid gap-2">
           {MARKETS.filter((c) => channel === 'all' || c === channel).map((c) => (
             <Seller key={c} c={c} size="lg" />
@@ -946,7 +954,7 @@ export function MarketPanel({
               <tr>
                 <th>Phân loại</th>
                 <th>Trên sàn</th>
-                <th>Bán được</th>
+                <th>Có thể bán</th>
               </tr>
             </thead>
             <tbody>

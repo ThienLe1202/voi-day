@@ -275,7 +275,7 @@ export function ProductsView({
               <TableHead>Tình trạng</TableHead>
               {head('depot', 'Trong kho', 'wide')}
               {head('shop', 'Cửa hàng', 'wide')}
-              {head('free', 'Bán được')}
+              {head('free', 'Có thể bán')}
               {head('days', 'Đủ bán', 'wide extra')}
               {head('price', 'Giá bán', 'wide extra', false)}
             </TableRow>
@@ -366,7 +366,7 @@ function VariantTable({ product: p, all }: { product: Product; all: ReturnType<t
           <th>Kho</th>
           <th>Cửa hàng</th>
           <th>Giữ</th>
-          <th>Bán được</th>
+          <th>Có thể bán</th>
         </tr>
       </thead>
       {grouped ? (
@@ -439,7 +439,7 @@ export function ProductPanel({
   return (
     <Panel title={p.name} onClose={onClose}>
       <div className="mt-1 text-display">
-        {t.free} <span className="text-base font-normal text-muted-foreground">bán được</span>
+        {t.free} <span className="text-base font-normal text-muted-foreground">có thể bán</span>
       </div>
       <div className="flex mt-2 mb-6">
         <Badge variant={COLOR[h.state]}>{h.text}</Badge>

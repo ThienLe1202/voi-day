@@ -165,8 +165,12 @@ export function StoreView({ book, openId, onOpen, onSell, onStaff, onTask }: Pro
                     {v.name}, kho còn {left}
                   </span>
                 }
-                chevron
-                onPress={() => onTask({ kind: 'move', product: p.id, variant: v.id })}
+                action={{
+                  label: 'Chuyển',
+                  name: `Chuyển ${p.name}, ${v.name} ra cửa hàng`,
+                  run: () => onTask({ kind: 'move', product: p.id, variant: v.id }),
+                }}
+                onPress={() => onOpen(p.id)}
               />
             ))}
           </ListGroup>

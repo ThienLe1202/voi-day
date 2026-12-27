@@ -8,20 +8,19 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { MagnifyingGlassIcon } from '@phosphor-icons/react'
 import { ChannelIcon } from './Channels'
 import { summary } from './Orders'
+import { Pager, pageOf } from './Pager'
 import { type Book, offsetOf, shortDate } from './data'
 import { STATUS, type Status, findVariant, lateOrders } from './shop'
 import { PageHead, Row } from './views'
 import { Cell, ListFilter, ListGroup, ScreenHead, SearchField, useApp } from '@/components/mobile'
 import { Thumb } from './Products'
 
-const PAGE = 40
-
 /** Nhân viên tra mọi đơn để trả lời khách. Chỉ xem, không có doanh thu hay phí kênh. */
 export function StaffOrdersView({ book, onOpen }: { book: Book; onOpen: (code: string) => void }) {
   const app = useApp()
   const [query, setQuery] = useState('')
   const [status, setStatus] = useState<Status | 'all'>('all')
-  const [shown, setShown] = useState(PAGE)
+  const [page, setPage] = useState(0)
   const late = lateOrders(book)
   const hits = book.orders.filter((o) =>
       matches(
@@ -45,7 +44,7 @@ export function StaffOrdersView({ book, onOpen }: { book: Book; onOpen: (code: s
           value={query}
           onSearch={(v) => {
             setQuery(v)
-            setShown(PAGE)
+            setPage(0)
           }}
         />
         <ListFilter
@@ -62,13 +61,13 @@ export function StaffOrdersView({ book, onOpen }: { book: Book; onOpen: (code: s
             value: status,
             onChange: (v) => {
               setStatus(v as Status | 'all')
-              setShown(PAGE)
+              setPage(0)
             },
           }}
         />
         {list.length ? (
           <ListGroup>
-            {list.slice(0, shown).map((o) => {
+            {pageOf(list, page).map((o) => {
               const s = summary(book, o),
                 first = findVariant(book, o.lines[0].variant)
               return (
@@ -103,17 +102,11 @@ export function StaffOrdersView({ book, onOpen }: { book: Book; onOpen: (code: s
                 />
               )
             })}
-            {list.length > shown && (
-              <li>
-                <button type="button" className="m-more" onClick={() => setShown(shown + PAGE)}>
-                  Xem thêm {Math.min(PAGE, list.length - shown)} đơn
-                </button>
-              </li>
-            )}
           </ListGroup>
         ) : (
           <p className="m-empty">Không tìm thấy đơn nào.</p>
         )}
+        <Pager page={page} total={list.length} unit="đơn" onPage={setPage} />
       </>
     )
   return (
@@ -128,7 +121,7 @@ export function StaffOrdersView({ book, onOpen }: { book: Book; onOpen: (code: s
             value={query}
             onChange={(e) => {
               setQuery(e.target.value)
-              setShown(PAGE)
+              setPage(0)
             }}
             onKeyDown={(e) => {
               if (e.key === 'Enter' && query.trim() && list.length === 1) onOpen(list[0].code)
@@ -142,7 +135,7 @@ export function StaffOrdersView({ book, onOpen }: { book: Book; onOpen: (code: s
           value={status}
           onValueChange={(v) => {
             setStatus(v as Status | 'all')
-            setShown(PAGE)
+            setPage(0)
           }}
         >
           <SelectTrigger variant={status === 'all' ? 'default' : 'soft'} aria-label="Trạng thái">
@@ -171,7 +164,7 @@ export function StaffOrdersView({ book, onOpen }: { book: Book; onOpen: (code: s
             </TableRow>
           </TableHeader>
           <TableBody>
-            {list.slice(0, shown).map((o) => {
+            {pageOf(list, page).map((o) => {
               const s = summary(book, o)
               return (
                 <Row key={o.id} t={o} openId={null} onOpen={() => onOpen(o.code)}>
@@ -206,13 +199,7 @@ export function StaffOrdersView({ book, onOpen }: { book: Book; onOpen: (code: s
       ) : (
         <p className="my-6 text-muted-foreground">Không tìm thấy đơn nào.</p>
       )}
-      {list.length > shown && (
-        <div className="mt-4 flex justify-center">
-          <Button variant="secondary" size="lg" onClick={() => setShown(shown + PAGE)}>
-            Xem thêm {Math.min(PAGE, list.length - shown)} đơn
-          </Button>
-        </div>
-      )}
+      <Pager page={page} total={list.length} unit="đơn" onPage={setPage} />
     </>
   )
 }

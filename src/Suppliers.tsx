@@ -57,6 +57,12 @@ export function SuppliersView({ book, tab, setTab, openId, onOpen, onNew }: Prop
   const coming = book.purchases.filter((o) => o.status === 'wait'),
     late = coming.filter(isLate)
   const debt = book.items.filter((t) => t.supplierId && !t.done && t.kind === 'out')
+  /** khoản nợ không gắn với đơn nhập nào trong danh sách bên dưới */ const older = debt.filter(
+      (t) => !book.purchases.some((o) => o.itemId === t.id),
+    ),
+    /** khoản sớm nhất nằm ngay ngoài 7 ngày, để số 0 không làm chủ quan */ next = debt
+      .filter((t) => offsetOf(t.date) > 7 && offsetOf(t.date) <= 14)
+      .sort(byDate)[0]
   const spent = book.items.filter((t) => t.supplierId && t.kind === 'out' && t.done && offsetOf(t.date) > -30)
   const credit = sum(owedBy(book))
   const nameOf = (id: string) => book.suppliers.find((x) => x.id === id)?.name ?? ''
@@ -82,10 +88,23 @@ export function SuppliersView({ book, tab, setTab, openId, onOpen, onNew }: Prop
       <Stats
         items={[
           ['Hàng đang về', String(coming.reduce((s, o) => s + countOf(o.lines), 0))],
-          ['Còn phải trả', millions(sum(debt))],
+          [
+            'Còn phải trả',
+            millions(sum(debt)),
+            false,
+            older.length
+              ? `${debt.length} khoản: ${debt.length - older.length} đơn nhập ${millions(sum(debt) - sum(older))}, ${older.length} khoản khác ${millions(sum(older))}`
+              : `${debt.length} khoản`,
+          ],
           [
             app ? 'Phải trả trong 7 ngày' : 'Trong 7 ngày tới',
             millions(sum(debt.filter((t) => offsetOf(t.date) <= 7))),
+            false,
+            next && (
+              <span className="text-warning">
+                Sắp đến hạn {shortDate(next.date)}: {millions(next.amount)}
+              </span>
+            ),
           ],
           ['Đã trả 30 ngày qua', millions(sum(spent))],
           ...(credit ? [['Nhà cung cấp còn nợ', millions(credit)] as [string, string]] : []),

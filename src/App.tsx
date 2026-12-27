@@ -23,6 +23,7 @@ import {
   HouseIcon,
   MagnifyingGlassIcon,
   PackageIcon,
+  ArrowsClockwiseIcon,
   PlusIcon,
   PresentationChartIcon,
   ReceiptIcon,
@@ -467,19 +468,21 @@ export function App() {
           ? loose
             ? ['Nối sản phẩm', () => setOpenId(loose.id)]
             : ['Đồng bộ tồn', () => save('Đã đồng bộ Shopee và TikTok Shop', MARKETS.reduce(push, book))]
-          : view === 'kenh-ban'
-            ? [
-                'Đăng lên web',
-                () => {
-                  setOpenId(null)
-                  setListing({})
-                },
-              ]
-            : view === 'cua-hang'
-              ? ['Bán tại quầy', () => sellNow()]
-              : view === 'khach-hang'
-                ? ['Thêm khách', () => setPerson({})]
-                : ['Tạo đơn', () => newOrder()]
+          : view === 'kenh-ban' && channelTab === 'all'
+            ? ['Đồng bộ tồn', () => save('Đã đồng bộ ba kênh trên mạng', ONLINE.reduce(push, book))]
+            : view === 'kenh-ban'
+              ? [
+                  'Đăng lên web',
+                  () => {
+                    setOpenId(null)
+                    setListing({})
+                  },
+                ]
+              : view === 'cua-hang'
+                ? ['Bán tại quầy', () => sellNow()]
+                : view === 'khach-hang'
+                  ? ['Thêm khách', () => setPerson({})]
+                  : ['Tạo đơn', () => newOrder()]
   const newOrder = () => {
     setOpenId(null)
     setOrdering({})
@@ -580,7 +583,7 @@ export function App() {
       className="add text-sm font-medium max-[860px]:h-10"
       onClick={onAddClick}
     >
-      <PlusIcon size={15} />
+      {addLabel === 'Đồng bộ tồn' ? <ArrowsClockwiseIcon size={15} /> : <PlusIcon size={15} />}
       {addLabel}
     </Button>
   )
@@ -631,7 +634,8 @@ export function App() {
     onOpen: open,
     onRemind: (text: string) => remind(t.id, text),
   })
-  const listProps = { book, tab, setTab, channel, setChannel, openId, onOpen: open, onAdvance: advance }
+  const needIn = (product: string, need: string[]) => setTask({ mode: 'in', product, need })
+  const listProps = { book, tab, setTab, channel, setChannel, openId, onOpen: open, onAdvance: advance, onBuy: needIn }
   const orderProps = (o: Order) => ({
     order: o,
     book,
@@ -645,7 +649,7 @@ export function App() {
       save(note ? `Đã lưu ghi chú đơn ${o.code}` : `Đã bỏ ghi chú đơn ${o.code}`, setNote(book, o.id, note)),
     onCopy: copy,
     onFound: () => save('Đã gỡ báo thiếu hàng', setMissing(book, o.id)),
-    onBuy: (product: string, need: string[]) => setTask({ mode: 'in', product, need }),
+    onBuy: needIn,
   })
 
   return (

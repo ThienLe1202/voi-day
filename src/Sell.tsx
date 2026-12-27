@@ -20,7 +20,7 @@ import { CategoryBar } from './CategoryBar'
 import { ActiveFilters, FilterButton } from './FilterPanel'
 import { Panel, useWide } from './Panel'
 import { partsOf } from './channels'
-import { type Book, dong } from './data'
+import { type Book, dong, shortDate } from './data'
 import { type Filters, NO_FILTERS, categoriesOf, passes } from './filters'
 import { coverOf, inkOf, photoOf } from './photos'
 import {
@@ -35,6 +35,7 @@ import {
   createOrder,
   findVariant,
   levels,
+  payName,
   productHealth,
   sumLevels,
   totalOf,
@@ -68,12 +69,14 @@ export const Photo = ({ p, color, className }: { p: Product; color?: string; cla
 export function Stepper({
   label,
   value,
+  min = 0,
   max,
   loose,
   onChange,
 }: {
   label: string
   value: number
+  /** ở mức này thì nút bớt tắt */ min?: number
   max: number
   /** cho nhập quá `max`, chỉ báo đỏ */ loose?: boolean
   onChange: (n: number) => void
@@ -85,6 +88,7 @@ export function Stepper({
         size="icon-sm"
         type="button"
         aria-label={`Bớt ${label}`}
+        disabled={value <= min}
         onClick={() => onChange(value - 1)}
       >
         <MinusIcon size={14} />
@@ -176,10 +180,10 @@ export function CartLines({
   )
 }
 export const isOver = (lines: Line[], all: Levels) => lines.some((l) => l.qty > all[l.variant].free)
-export const addLine = (lines: Line[], p: Product, variant: string): Line[] =>
+export const addLine = (lines: Line[], p: Product, variant: string, qty = 1): Line[] =>
   lines.some((l) => l.variant === variant)
-    ? lines.map((l) => (l.variant === variant ? { ...l, qty: l.qty + 1 } : l))
-    : [...lines, { variant, qty: 1, price: p.price }]
+    ? lines.map((l) => (l.variant === variant ? { ...l, qty: l.qty + qty } : l))
+    : [...lines, { variant, qty, price: p.price }]
 
 /** Còn bao nhiêu và lấy ở đâu, đã trừ `taken` là số đang nằm trong giỏ. */
 const stockText = (p: Product, l: Level, taken: number) => {
@@ -187,8 +191,7 @@ const stockText = (p: Product, l: Level, taken: number) => {
     near = Math.min(left, Math.max(0, l.shop - taken)),
     unit = p.group === 'Giày' ? 'đôi' : 'cái'
   if (left <= 0) return taken ? 'đã chọn hết số còn lại' : 'hết hàng'
-  if (!near) return `chỉ còn trong kho ${left} ${unit}, cần vào lấy`
-  return `cửa hàng còn ${near} ${unit}${left > near ? `, trong kho còn ${left - near}` : ''}`
+  return `cửa hàng còn ${near} ${unit}, trong kho còn ${left - near}${near ? '' : ', cần vào kho lấy'}`
 }
 
 /** Chọn màu và size. `query` là chữ đang tìm, để chọn sẵn đúng màu và size khách hỏi. `any` cho đổi sang sản phẩm khác. */
@@ -211,7 +214,7 @@ export function VariantDialog({
   any?: boolean
   label?: string
   onClose: () => void
-  onPick: (p: Product, variant: string) => void
+  onPick: (p: Product, variant: string, qty: number) => void
 }) {
   const [id, setId] = useState(product.id)
   const p = book.products.find((x) => x.id === id)!
@@ -236,6 +239,8 @@ export function VariantDialog({
     setPicked((same.find((x) => partsOf(x.name).size === size) ?? same.find((x) => left(x.id) > 0) ?? same[0]).id)
   }
   const none = left(v.id) <= 0
+  const [typed, setQty] = useState(1),
+    /** đổi sang phân loại còn ít hơn thì số lượng tự hạ theo */ qty = Math.min(typed, Math.max(1, left(v.id)))
   const isLow = (x: string) => variantHealth(p, { ...all[x], free: left(x) }) === 'low'
   // Màn hình thấp thì phần chọn phải cuộn: cuộn sẵn tới size đang chọn.
   const options = useRef<HTMLDivElement>(null)
@@ -250,7 +255,7 @@ export function VariantDialog({
           className="flex min-h-0 flex-col gap-4"
           onSubmit={(e) => {
             e.preventDefault()
-            if (!none) onPick(p, v.id)
+            if (!none) onPick(p, v.id, qty)
           }}
         >
           {any && (
@@ -320,12 +325,20 @@ export function VariantDialog({
                 <div className="field" role="group" aria-label="Size">
                   <div className="flex items-center justify-between">
                     <span className="text-sm font-medium">Size</span>
-                    {sizes.some((x) => isLow(x.id)) && (
-                      <span className="flex items-center gap-1.5 text-meta text-muted-foreground">
-                        <i className="lowdot" aria-hidden="true" />
-                        Sắp hết
-                      </span>
-                    )}
+                    <span className="flex items-center gap-3 text-meta text-muted-foreground">
+                      {sizes.some((x) => isLow(x.id)) && (
+                        <span className="flex items-center gap-1.5">
+                          <i className="lowdot" aria-hidden="true" />
+                          Sắp hết
+                        </span>
+                      )}
+                      {sizes.some((x) => left(x.id) <= 0) && (
+                        <span className="flex items-center gap-1.5">
+                          <i className="outmark" aria-hidden="true" />
+                          Hết hàng
+                        </span>
+                      )}
+                    </span>
                   </div>
                   <div className="sizes">
                     {sizes.map((x) => {
@@ -350,6 +363,16 @@ export function VariantDialog({
               )}
             </div>
           )}
+          <div className="flex items-center justify-between gap-3">
+            <span className="text-sm font-medium">Số lượng</span>
+            <Stepper
+              label={p.name}
+              value={qty}
+              min={1}
+              max={Math.max(1, left(v.id))}
+              onChange={(n) => setQty(Math.max(1, Math.min(n, Math.max(1, left(v.id)))))}
+            />
+          </div>
           <p className="text-sm" role="status">
             <span className="font-medium">{size ? `${color}, size ${size}` : color}:</span>{' '}
             <span className={none ? 'text-danger' : 'text-muted-foreground'}>
@@ -432,7 +455,8 @@ function Checkout({
         </p>
       </>
     )
-  const missing = short && given > 0
+  const missing = short && given > 0,
+    /** chưa biết khách đưa bao nhiêu thì chưa có tiền thối, không ghi 0 ₫ */ blank = short && !given
   const foot = (
     <>
       <dl className="paying">
@@ -444,15 +468,20 @@ function Checkout({
           <>
             <dt className="change">{missing ? 'Còn thiếu' : 'Tiền thối'}</dt>
             <dd className="change money" data-missing={missing || undefined}>
-              {dong(Math.abs(given && given - total))}
+              {blank ? '−' : dong(Math.abs(given - total))}
             </dd>
           </>
         )}
       </dl>
       {over && <p className="text-meta text-danger">Có món nhiều hơn số còn bán được. Giảm số lượng rồi thu tiền.</p>}
-      <Button size="lg" type="submit" disabled={over}>
+      <Button size="lg" type="submit" disabled={over || short} aria-describedby={short ? 'g-why' : undefined}>
         Thu tiền
       </Button>
+      {short && (
+        <p id="g-why" className="text-center text-meta text-muted-foreground">
+          {given ? 'Khách đưa chưa đủ tiền.' : 'Nhập tiền khách đưa hoặc bấm Vừa đủ.'}
+        </p>
+      )}
     </>
   )
   return (
@@ -782,8 +811,8 @@ export function SellView({ book, cart, setCart, onPay, onDrop, onScan }: Props) 
           query={query}
           lines={cart.lines}
           onClose={() => setPicking(null)}
-          onPick={(p, v) => {
-            setCart({ ...cart, lines: addLine(cart.lines, p, v) })
+          onPick={(p, v, n) => {
+            setCart({ ...cart, lines: addLine(cart.lines, p, v, n) })
             setPicking(null)
           }}
         />
@@ -804,11 +833,11 @@ export function DropDialog({ cart, onStay, onDrop }: { cart: Cart; onStay: () =>
             : 'Thông tin khách vừa nhập sẽ bị xoá.'}
         </p>
         <div data-actions="" className="flex justify-end gap-3">
+          <Button variant="secondary" size="lg" autoFocus onClick={onStay}>
+            Nhập tiếp
+          </Button>
           <Button variant="destructive" size="lg" onClick={onDrop}>
             Bỏ đơn
-          </Button>
-          <Button size="lg" autoFocus onClick={onStay}>
-            Nhập tiếp
           </Button>
         </div>
       </DialogContent>
@@ -839,6 +868,15 @@ export function PaidDialog({
         <dl className="result mt-0">
           <dt>Đơn</dt>
           <dd>{o.code}</dd>
+          <dt>Khách</dt>
+          <dd>{o.customer}</dd>
+          <dt>Trả bằng</dt>
+          <dd>{payName(o)}</dd>
+          <dt>Lúc</dt>
+          <dd>
+            {o.at && `${o.at}, `}
+            {shortDate(o.date)}
+          </dd>
           {cash && (
             <>
               <dt>Tổng tiền</dt>

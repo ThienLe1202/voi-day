@@ -53,7 +53,6 @@ export type OrderTab = Status | 'all' | 'short' | 'late' | 'off'
 export const TABS: OrderTab[] = ['all', 'new', 'pack', 'short', 'late', 'ship', 'done', 'off']
 export const OFF: OrderTab[] = ['off', 'back', 'cancel', 'return']
 export const inOff = (t: OrderTab) => OFF.includes(t)
-export const PAGE = 40
 export const tabName = (t: OrderTab) =>
   t === 'all'
     ? 'Tất cả'
@@ -86,21 +85,14 @@ export type OrdersProps = {
   openId: string | null
   onOpen: (id: string) => void
   onAdvance: (ids: string[], to: Status) => void
+  /** nhập các phân loại đơn này đang thiếu */ onBuy: (product: string, need: string[]) => void
 }
 
 /** Bộ lọc và các đơn đang hiện, dùng chung cho bảng trên máy tính và danh sách trên điện thoại. */
-export function useOrderList({
-  book,
-  tab,
-  channel,
-  paged = false,
-}: Pick<OrdersProps, 'book' | 'tab' | 'channel'> & {
-  /** máy tính chia trang, điện thoại xem thêm dần */ paged?: boolean
-}) {
+export function useOrderList({ book, tab, channel }: Pick<OrdersProps, 'book' | 'tab' | 'channel'>) {
   const [query, setQuery] = useState('')
   const [period, setPeriod] = useState('all')
   const [picked, setPicked] = useState<string[]>([])
-  const [shown, setShown] = useState(PAGE)
   const [page, setPage] = useState(0)
   const short = shortOrders(book),
     late = lateOrders(book, short)
@@ -131,14 +123,13 @@ export function useOrderList({
                 : o.status === t,
         )
   const list = inTab(tab),
-    rows = paged ? pageOf(list, page) : list.slice(0, shown)
+    rows = pageOf(list, page)
   const next = tab === 'all' || tab === 'short' || tab === 'late' || tab === 'off' ? undefined : NEXT[tab]
   const usable = (o: Order) => tab !== 'pack' || (!short.has(o.id) && !noPlace(o))
   const chosen = picked.filter((id) => rows.some((o) => o.id === id && usable(o))),
     free = rows.filter(usable)
   const reset = () => {
     setPicked([])
-    setShown(PAGE)
     setPage(0)
   }
   const waiting = book.orders.filter((o) => o.status === 'new' || o.status === 'pack').length
@@ -150,8 +141,6 @@ export function useOrderList({
     setPeriod,
     picked,
     setPicked,
-    shown,
-    setShown,
     page,
     setPage,
     short,
@@ -191,7 +180,7 @@ export function OrdersView(props: OrdersProps) {
     reset,
     waiting,
     filtered,
-  } = useOrderList({ ...props, paged: true })
+  } = useOrderList(props)
   const tabs = useRef<HTMLDivElement>(null)
   // Trên điện thoại hàng thẻ dài hơn màn hình, nên kéo thẻ đang chọn vào tầm nhìn.
   useEffect(() => {

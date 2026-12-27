@@ -5,6 +5,7 @@ import { Cell, ListGroup, Page } from '@/components/mobile'
 import { ChannelIcon } from '../Channels'
 import { Track, isTracked, when } from '../OrderPage'
 import { type PackPageProps, source, usePacking } from '../Packing'
+import { PickScan } from '../PickScan'
 import { Thumb } from '../Products'
 import { dong, offsetOf, shortDate } from '../data'
 import { STATUS, countOf, findVariant, payName, timeline, totalOf } from '../shop'
@@ -79,6 +80,12 @@ export function StaffOrder({
         </section>
       )}
 
+      {picking && (
+        <section className="m-block">
+          <h2 className="pb-3">Kiểm món vừa lấy</h2>
+          <PickScan book={book} lines={o.lines} got={got} onGot={setGot} />
+        </section>
+      )}
       <ListGroup
         card
         title={picking ? `Đã lấy ${got.length} trên ${o.lines.length} loại` : `${countOf(o.lines)} sản phẩm`}
@@ -102,7 +109,7 @@ export function StaffOrder({
               }
               title={product.name}
               value={`× ${l.qty}`}
-              note={variant.name}
+              note={pack ? `${variant.name}, ${product.sku}` : variant.name}
               foot={
                 have !== undefined ? (
                   <em>{o.missing?.includes(l.variant) ? 'Không tìm thấy' : `Chỉ giữ được ${have} trên ${l.qty}`}</em>
@@ -123,7 +130,7 @@ export function StaffOrder({
           {homeless
             ? 'Đơn chưa có địa chỉ. Nhờ chủ shop thêm rồi mới giao được.'
             : left.length
-              ? 'Chạm vào món đã lấy. Món nào không tìm thấy thì để trống rồi bấm Báo thiếu hàng.'
+              ? 'Quét mã hoặc chạm vào món đã lấy. Món nào không tìm thấy thì để trống rồi bấm Báo thiếu hàng.'
               : 'Đã lấy đủ, giao cho vận chuyển được.'}
         </p>
       )}

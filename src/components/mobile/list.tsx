@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react'
 import { CaretRightIcon } from '@phosphor-icons/react'
+import { Button } from '@/components/ui/button'
 
 /** Nhóm dòng có tên nhóm. `card` thì các dòng nằm trong một thẻ, không thì tràn hết chiều ngang. */
 export const ListGroup = ({
@@ -41,6 +42,12 @@ type CellProps = {
   disabled?: boolean
   href?: string
   onPress?: () => void
+  /** nút làm nhanh một việc ngay trên dòng. `under` thì nằm dưới chữ, không thì ở mép phải */ action?: {
+    label: string
+    /** đọc đủ tên việc và tên món cho trình đọc màn hình */ name: string
+    run: () => void
+    under?: boolean
+  }
 }
 /** Một dòng danh sách: cả dòng là một vùng bấm. */
 export function Cell({
@@ -58,6 +65,7 @@ export function Cell({
   disabled,
   href,
   onPress,
+  action,
 }: CellProps) {
   const inside = (
     <>
@@ -91,7 +99,7 @@ export function Cell({
     </>
   )
   return (
-    <li id={id} tabIndex={id ? -1 : undefined}>
+    <li id={id} tabIndex={id ? -1 : undefined} className={action && (action.under ? 'm-act m-act-under' : 'm-act')}>
       {href ? (
         <a className="m-cell" href={href}>
           {inside}
@@ -109,6 +117,11 @@ export function Cell({
         </button>
       ) : (
         <div className="m-cell">{inside}</div>
+      )}
+      {action && (
+        <Button variant="soft" className="h-11" aria-label={action.name} onClick={action.run}>
+          {action.label}
+        </Button>
       )}
     </li>
   )

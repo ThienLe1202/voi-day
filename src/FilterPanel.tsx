@@ -6,6 +6,7 @@ import { Toggle } from '@/components/ui/toggle'
 import { FadersHorizontalIcon, XIcon } from '@phosphor-icons/react'
 import { Panel, useWide } from './Panel'
 import type { Book } from './data'
+import { levels } from './shop'
 import { FACETS, type Facet, type Filters, NO_FILTERS, countActive, optionsOf, sizeRows, toggled } from './filters'
 
 type Props = {
@@ -56,7 +57,7 @@ export function FilterButton(props: Props) {
 }
 
 function Options({ book, filters: f, onChange, countOf, onDone }: Props & { onDone: () => void }) {
-  const options = optionsOf(book, f),
+  const options = optionsOf(book, f, levels(book)),
     total = countOf(f)
   const row = (key: Facet, list: string[]) => (
     <div className="optrow">

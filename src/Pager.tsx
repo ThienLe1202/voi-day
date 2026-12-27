@@ -1,8 +1,9 @@
 import { useRef } from 'react'
 import { CaretLeftIcon, CaretRightIcon } from '@phosphor-icons/react'
 import { Button } from '@/components/ui/button'
+import { useApp } from '@/components/mobile'
 
-/** Số dòng mỗi trang của các bảng dài trên máy tính. */
+/** Số dòng mỗi trang của các bảng dài và danh sách trên điện thoại. */
 export const ROWS = 20
 /** Trang thật sự hiện được: danh sách ngắn lại thì lùi về trang cuối còn dòng. */
 export const pageIn = (page: number, total: number) => Math.min(page, Math.max(0, Math.ceil(total / ROWS) - 1))
@@ -11,7 +12,7 @@ export const pageOf = <T,>(list: T[], page: number) => {
   return list.slice(at, at + ROWS)
 }
 
-/** Chuyển trang dưới bảng: "1–20 / 329 đơn". Vừa một trang thì không hiện. */
+/** Chuyển trang dưới bảng hoặc danh sách: "1–20 / 329 đơn". Vừa một trang thì không hiện. */
 export function Pager({
   page,
   total,
@@ -23,7 +24,8 @@ export function Pager({
   unit: string
   onPage: (page: number) => void
 }) {
-  const box = useRef<HTMLElement>(null),
+  const app = useApp(),
+    box = useRef<HTMLElement>(null),
     at = pageIn(page, total),
     last = Math.ceil(total / ROWS) - 1
   if (last < 1) return null
@@ -31,6 +33,7 @@ export function Pager({
     onPage(to)
     // Trang mới đọc từ dòng đầu, nên kéo đầu bảng về tầm nhìn nếu nó đã trôi lên trên.
     requestAnimationFrame(() => {
+      if (app) return scrollTo(0, 0)
       const table = box.current?.previousElementSibling
       if (table && table.getBoundingClientRect().top < 0) table.scrollIntoView({ block: 'start' })
     })

@@ -13,8 +13,10 @@ import {
   CaretDownIcon,
   CaretUpIcon,
   CopyIcon,
+  HandCoinsIcon,
   MagnifyingGlassIcon,
   PencilSimpleIcon,
+  PhoneIcon,
   PlusIcon,
 } from '@phosphor-icons/react'
 import { reminder } from './ItemDialog'
@@ -27,7 +29,6 @@ import { type Book, byDate, dong, millions, offsetOf, shortDate } from './data'
 import { type Customer, type CustomerStat, STATUS, TEAM, customerStats, totalOf } from './shop'
 import { Name, PageHead, type Phrase, Row } from './views'
 
-export const PAGE = 40
 export const SEGMENTS = {
   all: 'Mọi khách',
   bulk: 'Đội nhóm',
@@ -397,8 +398,17 @@ export function CustomerPanel({
                 <CopyIcon size={15} />
                 Chép lời nhắc
               </Button>
-              <Button variant="ghost" onClick={() => onOpen(t.id)}>
-                Xem khoản này
+              {c.phone && (
+                <Button variant="secondary" asChild>
+                  <a href={`tel:${c.phone.replace(/\s/g, '')}`}>
+                    <PhoneIcon size={15} />
+                    Gọi
+                  </a>
+                </Button>
+              )}
+              <Button variant="secondary" onClick={() => onOpen(t.id)}>
+                <HandCoinsIcon size={15} />
+                Thu tiền
               </Button>
             </div>
           </section>

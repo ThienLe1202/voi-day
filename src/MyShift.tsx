@@ -5,7 +5,7 @@ import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { Textarea } from '@/components/ui/textarea'
-import { LockKeyIcon, PackageIcon, SneakerIcon } from '@phosphor-icons/react'
+import { LockKeyIcon, PackageIcon, SneakerIcon, WarningCircleIcon } from '@phosphor-icons/react'
 import { LeaveBar, useLeave } from './Leave'
 import { summary } from './Orders'
 import { MoneyField } from './Products'
@@ -15,8 +15,10 @@ import { type Shift, gapOf, shiftName, shiftStats } from './store'
 import { PageHead, Stats } from './views'
 import { Cell, ListGroup, useApp } from '@/components/mobile'
 
-const GapBadge = ({ gap }: { gap: number }) =>
-  gap ? (
+const GapBadge = ({ gap, idle }: { gap: number; /** ca không bán đơn nào */ idle?: boolean }) =>
+  idle && !gap ? (
+    <Badge>Không giao dịch</Badge>
+  ) : gap ? (
     <Badge variant={gap < 0 ? 'danger' : 'warning'}>
       {gap < 0 ? 'Thiếu' : 'Dư'} {dong(Math.abs(gap))}
     </Badge>
@@ -179,7 +181,7 @@ export function MyShift({ shift, book, onClose }: { shift: Shift; book: Book; on
         {head}
         <Button size="lg" className="mb-6 max-[560px]:w-full" onClick={onClose}>
           <LockKeyIcon size={16} />
-          Chốt ca
+          Bắt đầu chốt ca
         </Button>
       </div>
       {stats}
@@ -258,6 +260,14 @@ export function MyShift({ shift, book, onClose }: { shift: Shift; book: Book; on
   )
 }
 
+/** Ca không bán, không hoàn đơn nào thì két khớp cũng chẳng nói lên điều gì. */
+const isIdle = (b: Book, s: Shift) => {
+  const t = shiftStats(b, s)
+  return !t.count && !t.refund && !t.swap
+}
+/** Tiền mặt nộp lại cho chủ shop sau khi để tiền lẻ cho ca sau. */
+const handedIn = (s: Shift) => (s.counted ?? 0) - (s.kept ?? 0)
+
 export function PastShifts({ me, book }: { me: string; book: Book }) {
   const [shown, setShown] = useState(5)
   const app = useApp()
@@ -275,8 +285,13 @@ export function PastShifts({ me, book }: { me: string; book: Book }) {
                 {dayLabel(s.date)}, {s.from} đến {s.to}
               </span>
             }
-            noteEnd={<GapBadge gap={gapOf(book, s)} />}
-            foot={s.note && <span>{s.note}</span>}
+            noteEnd={<GapBadge gap={gapOf(book, s)} idle={isIdle(book, s)} />}
+            foot={
+              <span>
+                Tiền mặt bán ra {dong(shiftStats(book, s).cash)}, nộp {dong(handedIn(s))}
+                {s.note && <span className="block">{s.note}</span>}
+              </span>
+            }
           />
         ))}
         {!mine.length && <Cell title="Chưa có ca nào đã chốt" />}
@@ -299,7 +314,9 @@ export function PastShifts({ me, book }: { me: string; book: Book }) {
               <TableHead>Ca</TableHead>
               <TableHead className="text-right">Đơn</TableHead>
               <TableHead className="wide text-right">Tiền lẻ đầu ca</TableHead>
+              <TableHead className="wide text-right">Tiền mặt bán ra</TableHead>
               <TableHead className="wide text-right">Đếm được cuối ca</TableHead>
+              <TableHead className="wide text-right">Tiền nộp</TableHead>
               <TableHead className="text-right">Kiểm két</TableHead>
             </TableRow>
           </TableHeader>
@@ -317,9 +334,11 @@ export function PastShifts({ me, book }: { me: string; book: Book }) {
                 <TableCell className="wide money text-right">
                   <span className="text-muted-foreground">{dong(s.float)}</span>
                 </TableCell>
+                <TableCell className="wide money text-right">{dong(shiftStats(book, s).cash)}</TableCell>
                 <TableCell className="wide money text-right">{dong(s.counted ?? 0)}</TableCell>
+                <TableCell className="wide money text-right">{dong(handedIn(s))}</TableCell>
                 <TableCell className="text-right">
-                  <GapBadge gap={gapOf(book, s)} />
+                  <GapBadge gap={gapOf(book, s)} idle={isIdle(book, s)} />
                 </TableCell>
               </TableRow>
             ))}
@@ -397,6 +416,17 @@ export function CloseShift({
               </dd>
             </dl>
             {gap !== 0 && (
+              <div className="gapwarn" role="alert">
+                <WarningCircleIcon size={20} weight="fill" aria-hidden="true" />
+                <div>
+                  <b>
+                    Két {gap < 0 ? 'thiếu' : 'dư'} {dong(Math.abs(gap))}
+                  </b>
+                  <p>Đếm lại một lần nữa. Vẫn lệch thì ghi lý do, chủ shop sẽ thấy cả hai.</p>
+                </div>
+              </div>
+            )}
+            {gap !== 0 && (
               <div className="field">
                 <label className="text-sm font-medium" htmlFor="c-note">
                   Lý do {gap < 0 ? 'thiếu' : 'dư'}
@@ -420,8 +450,9 @@ export function CloseShift({
               error={tried && tooMuch && 'Nhiều hơn số tiền đếm được'}
             />
             <p className="text-meta text-muted-foreground">
-              {!tooMuch && `Mang nộp ${dong(counted - kept)}. `}
-              {gap ? 'Chủ shop sẽ thấy phần chênh lệch và lý do.' : ''}
+              {tooMuch
+                ? `Két chỉ có ${dong(counted)}, để lại tối đa chừng đó.`
+                : `Sửa được nếu ca sau cần nhiều hay ít tiền lẻ hơn. Mang nộp ${dong(counted - kept)}.`}
             </p>
             {guard.asking ? (
               leaving
@@ -431,7 +462,7 @@ export function CloseShift({
                   Đếm lại
                 </Button>
                 <Button size="lg" type="submit">
-                  Chốt ca
+                  Xác nhận chốt ca
                 </Button>
               </div>
             )}
@@ -477,13 +508,16 @@ export function CloseShift({
                   </tr>
                 ))}
                 <tr>
-                  <th scope="row">Tờ nhỏ hơn</th>
+                  <th scope="row">
+                    <label htmlFor="c-small">Tiền lẻ khác (₫)</label>
+                    <small>Tổng các tờ dưới 10.000 ₫</small>
+                  </th>
                   <td colSpan={2}>
                     <Input
                       className="qty ml-auto h-8 w-28 px-2 text-right"
                       inputMode="numeric"
                       placeholder="0 ₫"
-                      aria-label="Tổng tiền các tờ dưới 10.000 ₫"
+                      id="c-small"
                       value={small ? small.toLocaleString('vi-VN') : ''}
                       onChange={(e) => setSmall(Number(e.target.value.replace(/\D/g, '').slice(0, 7)))}
                     />

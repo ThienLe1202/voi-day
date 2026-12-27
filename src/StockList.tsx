@@ -174,7 +174,7 @@ export function StockList({ book, gaps, onOpen, onSync }: Props) {
                     <span>Các kênh đều ổn</span>
                   )
                 }
-                foot={`Còn bán được ${free}`}
+                foot={`Có thể bán ${free}`}
                 chevron
                 onPress={() => setOpened(p.id)}
               />
@@ -336,7 +336,7 @@ function StockRow({
             {p.name}
           </button>
           <p>
-            Còn bán được <b>{free}</b>
+            Có thể bán <b>{free}</b>
           </p>
         </div>
         <div className="say">

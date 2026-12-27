@@ -400,6 +400,12 @@ export function ListingDialog({
                 })}
                 {hint(errors.variants)}
               </fieldset>
+              {/* Điện thoại: để xa nút Cập nhật ở đáy, tránh chạm nhầm. Vẫn hỏi lại trước khi ẩn. */}
+              {live && app && (
+                <Button variant="secondary" size="lg" type="button" className="h-12" onClick={() => setHiding(true)}>
+                  Ẩn khỏi web
+                </Button>
+              )}
             </div>
             <div className="pane">
               <p className="aside">
@@ -415,7 +421,7 @@ export function ListingDialog({
             </div>
           )}
           <div data-actions="" className="actions" hidden={guard.asking}>
-            {live ? (
+            {live && app ? null : live ? (
               <Button variant="ghost" size="lg" type="button" className="hide" onClick={() => setHiding(true)}>
                 Ẩn khỏi web
               </Button>

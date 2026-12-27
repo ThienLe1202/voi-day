@@ -51,11 +51,11 @@ import { SlipDialog, type SlipTask } from './Slip'
 import { StaffOrdersView } from './StaffOrders'
 import { StaffStockPanel, StaffStockView } from './StaffStock'
 import { TransferDialog } from './Store'
-import { SwapView, swappable } from './Swap'
-import { type Book, dong } from './data'
+import { SwapView, SwappedDialog, swappable } from './Swap'
+import { type Book, dayAt, dong } from './data'
 import { type Role, RoleMenu, type StaffView, staffOrderFromHash, staffViewFromHash } from './role'
 import { type Product, STATUS, levels, setMissing, setStatus, swap, takeBack, totalOf, transfer } from './shop'
-import { closeShift, openShift, startShift } from './store'
+import { clock, closeShift, openShift, startShift } from './store'
 import { keepCart, loadCart } from './kept'
 import { THEMES, type Theme } from './theme'
 
@@ -99,6 +99,7 @@ export function StaffApp({ me, book, theme, onTheme, onRole, onSave }: Props) {
   const [dropping, setDropping] = useState<{ then?: () => void } | null>(null)
   const [paid, setPaid] = useState<Paid | null>(null)
   const [slip, setSlip] = useState<SlipTask | null>(null)
+  /** vừa đổi trả xong, hỏi có in phiếu không */ const [swapped, setSwapped] = useState<SlipTask | null>(null)
   const [tab, setTab] = useState<PackTab>('ready')
   const [openId, setOpenId] = useState<string | null>(null)
   const [adding, setAdding] = useState<Product | null>(null)
@@ -381,12 +382,30 @@ export function StaffApp({ me, book, theme, onTheme, onRole, onSave }: Props) {
               book={book}
               code={swapping.code}
               onDone={(r) => {
+                const back = r.order.lines
+                    .filter((l) => r.back[l.variant])
+                    .map((l) => ({ ...l, qty: Math.min(l.qty, r.back[l.variant]) })),
+                  note = {
+                    from: r.order.code,
+                    back,
+                    fresh: r.lines,
+                    more: totalOf(r.lines) - totalOf(back),
+                    by: r.by,
+                    reason: r.reason,
+                  }
                 if (r.lines.length) {
                   const made = swap(book, r.order.id, r.back, r.lines, r.reason, r.broken, r.by)
                   onSave(`Đã đổi hàng, đơn mới ${made.order.code}`, made.book)
+                  setSwapped({ kind: 'swap', order: made.order, swap: note, by: me })
                 } else {
                   const by = r.by === 'bank' && r.order.pay === 'cash' ? 'bank' : undefined
                   onSave(`Đã trả tiền đơn ${r.order.code}`, takeBack(book, r.order.id, r.back, r.reason, r.broken, by))
+                  setSwapped({
+                    kind: 'swap',
+                    order: { ...r.order, date: dayAt(0), at: clock() },
+                    swap: note,
+                    by: me,
+                  })
                 }
                 setSwapping({ n: swapping.n + 1 })
               }}
@@ -428,6 +447,7 @@ export function StaffApp({ me, book, theme, onTheme, onRole, onSave }: Props) {
             Icon,
             on: view === id || (id === 'quay' && view === 'doi-tra'),
             count: id === 'dong-goi' ? waiting : 0,
+            locked: id !== 'quay' || mine ? undefined : open ? `${open.staff} đang đứng ca` : 'cần mở ca trước',
           }))}
         />
       )}
@@ -452,8 +472,8 @@ export function StaffApp({ me, book, theme, onTheme, onRole, onSave }: Props) {
           product={adding}
           lines={cart.lines}
           onClose={() => setAdding(null)}
-          onPick={(p, v) => {
-            setCart({ ...cart, lines: addLine(cart.lines, p, v) })
+          onPick={(p, v, n) => {
+            setCart({ ...cart, lines: addLine(cart.lines, p, v, n) })
             setAdding(null)
             go('quay')
           }}
@@ -483,6 +503,9 @@ export function StaffApp({ me, book, theme, onTheme, onRole, onSave }: Props) {
       )}
       {paid && !slip && (
         <PaidDialog paid={paid} onPrint={() => setSlip({ kind: 'bill', ...paid })} onNext={() => setPaid(null)} />
+      )}
+      {swapped && !slip && (
+        <SwappedDialog task={swapped} onPrint={() => setSlip(swapped)} onClose={() => setSwapped(null)} />
       )}
       {slip && <SlipDialog book={book} task={slip} onClose={() => setSlip(null)} />}
       {dropping && (

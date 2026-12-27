@@ -65,7 +65,7 @@ export const seeGap = (b: Book, id: string): Book => ({
   ...b,
   shifts: b.shifts.map((s) => (s.id === id ? { ...s, seen: true } : s)),
 })
-const clock = () => new Date().toTimeString().slice(0, 5)
+export const clock = () => new Date().toTimeString().slice(0, 5)
 export const shiftName = () => (new Date().getHours() < 15 ? 'Ca sáng' : 'Ca chiều')
 export const startShift = (b: Book, v: Pick<Shift, 'name' | 'staff' | 'float'>): Book => ({
   ...b,

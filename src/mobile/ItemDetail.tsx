@@ -84,7 +84,7 @@ export function ItemDetail({
                   <dd className="money">{dong(gross)}</dd>
                 </div>
                 <div>
-                  <dt>Phí kênh</dt>
+                  <dt>Phí kênh ({((fee / gross) * 100).toLocaleString('vi-VN', { maximumFractionDigits: 1 })}%)</dt>
                   <dd className="money">−{dong(fee)}</dd>
                 </div>
               </>

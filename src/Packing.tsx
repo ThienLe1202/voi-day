@@ -11,6 +11,7 @@ import { ChannelIcon } from './Channels'
 import { Track, isTracked, when } from './OrderPage'
 import { keepGot, loadGot } from './kept'
 import { summary } from './Orders'
+import { PickScan } from './PickScan'
 import { Thumb } from './Products'
 import { ONLINE, depot } from './channels'
 import { type Book, dong, offsetOf, shortDate } from './data'
@@ -354,6 +355,11 @@ export function PackPage({ order: o, book, from, onSwap, onSend, onMissing, onPr
             </div>
           )}
           <h2 className="text-subhead">{pack ? 'Lấy hàng' : `${countOf(o.lines)} sản phẩm`}</h2>
+          {picking && (
+            <div className="mt-3">
+              <PickScan book={book} lines={o.lines} got={got} onGot={setGot} />
+            </div>
+          )}
           <ul className="lines">
             {o.lines.map((l) => {
               const { product, variant } = findVariant(book, l.variant),
@@ -373,6 +379,7 @@ export function PackPage({ order: o, book, from, onSwap, onSend, onMissing, onPr
                     <span>
                       {product.name}
                       <small>
+                        {pack && `${product.sku}, `}
                         {variant.name}
                         {have !== undefined ? (
                           <em>

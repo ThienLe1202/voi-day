@@ -2,12 +2,13 @@ import { useState } from 'react'
 import { CheckIcon } from '@phosphor-icons/react'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
+import { orderFacts } from '../OrderPage'
+import { Pager } from '../Pager'
 import { ActionBar, Cell, ListEmpty, ListFilter, ListGroup, ScreenHead } from '@/components/mobile'
 import { ChannelIcon } from '../Channels'
 import {
   type OrdersProps,
   type OrderTab,
-  PAGE,
   OFF,
   StatusBadge,
   TABS,
@@ -26,13 +27,13 @@ const dayName = (date: string) => ({ 0: 'Hôm nay', [-1]: 'Hôm qua' })[offsetOf
 const MIXED: OrderTab[] = ['all', 'short', 'late', 'off']
 
 export function OrderList(props: OrdersProps) {
-  const { book, tab, setTab, channel, setChannel, onOpen, onAdvance } = props
+  const { book, tab, setTab, channel, setChannel, onOpen, onAdvance, onBuy } = props
   const {
     period,
     setPeriod,
     setPicked,
-    shown,
-    setShown,
+    page,
+    setPage,
     short,
     late,
     inTab,
@@ -66,6 +67,8 @@ export function OrderList(props: OrdersProps) {
     const s = summary(book, o),
       first = findVariant(book, o.lines[0].variant),
       on = chosen.includes(o.id),
+      /** thẻ Thiếu hàng: món chưa đặt nhập thì nhập ngay từ dòng này */ facts =
+        tab === 'short' ? orderFacts(book, o) : undefined,
       thumb = <Thumb p={first.product} color={first.variant.name} />
     return (
       <Cell
@@ -98,10 +101,25 @@ export function OrderList(props: OrdersProps) {
         }
         badges={
           <>
+            {facts?.arriving && <Badge variant="moving">Hàng về {shortDate(facts.arriving.expected)}</Badge>}
             {late.has(o.id) && <Badge variant="danger">Trễ {late.get(o.id)} ngày</Badge>}
             {short.has(o.id) && tab !== 'short' && <Badge variant="danger">Thiếu hàng</Badge>}
             {MIXED.includes(tab) && <StatusBadge status={o.status} />}
           </>
+        }
+        action={
+          facts?.unbought
+            ? {
+                label: 'Nhập hàng',
+                name: `Nhập hàng cho đơn ${o.code}`,
+                run: () =>
+                  onBuy(
+                    findVariant(book, facts.unbought!).product.id,
+                    facts.lacking.filter((id) => !facts.coming(id)),
+                  ),
+                under: true,
+              }
+            : undefined
         }
         picked={picking ? on : undefined}
         disabled={picking && !usable(o)}
@@ -149,7 +167,7 @@ export function OrderList(props: OrdersProps) {
           onChange: (t) => {
             setTab(t as OrderTab)
             stopPicking()
-            setShown(PAGE)
+            setPage(0)
           },
         }}
         more={[
@@ -219,11 +237,15 @@ export function OrderList(props: OrdersProps) {
           onClear={filtered ? clear : undefined}
         />
       )}
-      {list.length > shown && (
-        <Button variant="secondary" size="lg" className="mt-4 h-12 w-full" onClick={() => setShown(shown + PAGE)}>
-          Xem thêm {Math.min(PAGE, list.length - shown)}, còn {list.length - shown} đơn
-        </Button>
-      )}
+      <Pager
+        page={page}
+        total={list.length}
+        unit="đơn"
+        onPage={(p) => {
+          setPage(p)
+          setPicked([])
+        }}
+      />
       {picking && (
         <ActionBar fixed>
           <Button variant="secondary" onClick={stopPicking}>

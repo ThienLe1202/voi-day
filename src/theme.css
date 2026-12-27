@@ -107,6 +107,10 @@
   --avatar-foreground: #1b3e47;
   --swatch-ring: #88888866; /* viền chấm chọn màu sản phẩm */
 
+  /* Mã vạch trên phiếu: luôn mực đen trên nền trắng để máy quét đọc được */
+  --barcode-ink: #000000;
+  --barcode-paper: #ffffff;
+
   /* Hộp Sửa trang bán */
   --pane: #f5f6f8; /* nền cột xem trước */
   --line: #e5e7eb; /* đường chia cột, chia thanh nút */
@@ -131,11 +135,11 @@
   color-scheme: dark;
 
   /* Nền và bề mặt */
-  --background: #111113;
-  --sidebar: #18191b;
-  --grouped: #0b0b0d;
-  --card: #18191b;
-  --popover: #18191b;
+  --background: #0f1115; /* bậc 1: nền trang */
+  --sidebar: #171a21;
+  --grouped: #0f1115;
+  --card: #171a21; /* bậc 2: thẻ */
+  --popover: #20242e; /* bậc 3: hộp thoại, menu, bảng trượt */
   --subtle: #d8f4f609;
   --muted: #ddeaf814;
   --muted-hover: #d3edf81d;
@@ -154,9 +158,9 @@
   --popover-foreground: #edeef0;
 
   /* Viền */
-  --border: #d9edfe25;
-  --border-subtle: #d3edf81d;
-  --border-strong: #d6ebfd30;
+  --border: #ffffff14;
+  --border-subtle: #ffffff14;
+  --border-strong: #ffffff29;
   --input: #d9edff40;
   --ring: #435db1;
 
@@ -176,7 +180,7 @@
   --danger: #ff92ad;
   --danger-soft: #fe2a8b2a;
   --danger-soft-hover: #fd158741;
-  --destructive: #e93d82;
+  --destructive: #f76a9f;
   --invalid-ring: #e93d8266;
   --warning: #ffca16;
   --positive: #3dd68c;
@@ -206,7 +210,7 @@
   --chart-out: #5a6169;
   --chart-bar: #304384;
   --chart-compare: #696e77;
-  --chart-limit: #e93d82;
+  --chart-limit: #f76a9f;
   --chart-below: #fd278f51;
   --chart-grid: #d3edf81d;
   --chart-axis: #5a6169;
@@ -233,8 +237,8 @@
   --swatch-ring: #88888866;
 
   /* Hộp Sửa trang bán */
-  --pane: #111113;
-  --line: #d3edf81d;
+  --pane: #171a21;
+  --line: #ffffff14;
   --note: #b0b4ba;
   --quiet: #b0b4ba;
   --alert: #ff9592;

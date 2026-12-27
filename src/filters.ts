@@ -78,9 +78,10 @@ export const sizeRows = (sizes: string[]): [name: string, sizes: string[]][] =>
     ['Quần áo, vớ', sizes.filter((s) => !Number(s))] as [string, string[]],
   ].filter(([, list]) => list.length)
 
-/** Các lựa chọn của từng mục, lấy từ hàng đang có. Size chỉ lấy trong danh mục đang xem. */
-export function optionsOf(b: Book, f: Filters): Record<Facet, string[]> {
-  const inCategory = b.products.filter((p) => f.category === 'all' || categoryOf(p) === f.category)
+/** Các lựa chọn của từng mục, lấy từ hàng đang có. Size chỉ lấy từ hàng khớp danh mục và các điều kiện khác đang chọn,
+    nên chọn Chạy bộ và Nữ thì không còn size quần áo hay size giày không liên quan. */
+export function optionsOf(b: Book, f: Filters, all: Levels): Record<Facet, string[]> {
+  const inCategory = b.products.filter((p) => passes(p, { ...f, sizes: [] }, '', all))
   const sizes = inCategory.flatMap((p) => p.variants.map((v) => partsOf(v.name).size)).filter(Boolean)
   return {
     sports: SPORTS.filter((x) => b.products.some((p) => p.sports?.includes(x))),

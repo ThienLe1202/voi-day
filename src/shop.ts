@@ -1,5 +1,5 @@
 import { type Book, type Item, dayAt, offsetOf } from './data'
-import { openShift } from './store'
+import { clock, openShift } from './store'
 
 /** `opening` là tồn đầu kỳ của cả shop, `shop` là phần trong đó nằm ở cửa hàng. */
 export type Variant = { id: string; name: string; opening: number; shop: number }
@@ -33,6 +33,7 @@ export type Order = {
   place: string
   lines: Line[]
   date: string
+  /** giờ thu tiền tại quầy, để in trên hoá đơn */ at?: string
   status: Status
   confirmed?: string
   shipped?: string
@@ -525,6 +526,7 @@ export function createOrder(
     date: dayAt(0),
     status: 'pack',
     confirmed: dayAt(0),
+    ...(v.channel === 'Cửa hàng' && { at: clock() }),
     shiftId: v.channel === 'Cửa hàng' ? openShift(b)?.id : undefined,
     fee: v.channel === 'Cửa hàng' ? 0 : Math.round((totalOf(v.lines) * b.sync[v.channel].fee) / 100),
   }

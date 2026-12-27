@@ -48,6 +48,11 @@ export function LedgerList({ book, onOpen }: { book: Book; onOpen: (id: string) 
   const list = of(kind).sort((a, b) => byDate(b, a))
   const days = Object.entries(Object.groupBy(list, (t) => t.date)) as [string, Item[]][]
   const total = (k: Kind) => dong(sum(base.filter((t) => t.kind === k)))
+  const pickKind = (v: string) => {
+    setKind(v as Pick)
+    // Danh mục đang lọc thuộc loại kia thì bỏ, không thì danh sách luôn trống.
+    if (v !== 'all' && !CATEGORIES[v as Kind].includes(category)) setCategory('all')
+  }
   const filtered = kind !== 'all' || category !== 'all' || period !== 'all' || source !== 'all'
   return (
     <>
@@ -69,13 +74,15 @@ export function LedgerList({ book, onOpen }: { book: Book; onOpen: (id: string) 
           label: 'Loại giao dịch',
           items: Object.entries(KINDS).map(([id, label]) => ({ id, label, count: of(id as Pick).length })),
           value: kind,
-          onChange: (v) => {
-            setKind(v as Pick)
-            // Danh mục đang lọc thuộc loại kia thì bỏ, không thì danh sách luôn trống.
-            if (v !== 'all' && !CATEGORIES[v as Kind].includes(category)) setCategory('all')
-          },
+          onChange: pickKind,
         }}
         more={[
+          {
+            label: 'Loại',
+            items: Object.entries(KINDS).map(([id, label]) => ({ id, label })),
+            value: kind,
+            onChange: pickKind,
+          },
           {
             label: 'Khoảng ngày',
             items: PERIOD_CHIPS,
@@ -129,11 +136,9 @@ export function LedgerList({ book, onOpen }: { book: Book; onOpen: (id: string) 
           key={date}
           title={dayLabel(date)}
           end={
-            items.length > 1 && (
-              <span className="m-group-sum">
-                <SignedMoney n={net(items)} />
-              </span>
-            )
+            <span className="m-group-sum">
+              <SignedMoney n={net(items)} />
+            </span>
           }
         >
           {items.map((t) => (

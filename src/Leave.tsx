@@ -37,11 +37,11 @@ export const LeaveBar = ({
   <div role="alert" className="flex flex-wrap items-center justify-between gap-3 rounded-lg border p-3">
     <span className="text-sm font-medium">{ask}</span>
     <div className="ml-auto flex gap-3">
+      <Button variant="secondary" size="lg" type="button" ref={focus} onClick={guard.stay}>
+        {stay}
+      </Button>
       <Button variant="destructive" size="lg" type="button" onClick={guard.drop}>
         {drop}
-      </Button>
-      <Button size="lg" type="button" ref={focus} onClick={guard.stay}>
-        {stay}
       </Button>
     </div>
   </div>

@@ -1,13 +1,15 @@
 import { useState } from 'react'
 import { matches } from '@/lib/utils'
 import { Button } from '@/components/ui/button'
+import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog'
 import { Checkbox } from '@/components/ui/checkbox'
 import { InputGroup, InputGroupAddon, InputGroupInput } from '@/components/ui/input-group'
 import { Segmented, SegmentedItem } from '@/components/ui/segmented'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
-import { CaretRightIcon, MagnifyingGlassIcon } from '@phosphor-icons/react'
+import { BankIcon, CaretRightIcon, MagnifyingGlassIcon } from '@phosphor-icons/react'
 import { summary } from './Orders'
 import { Thumb } from './Products'
+import type { SlipTask } from './Slip'
 import { CartLines, Stepper, VariantDialog, addLine, isOver } from './Sell'
 import { type Book, dayLabel, dong, offsetOf } from './data'
 import { type Line, type Order, PAY, countOf, findVariant, levels, totalOf } from './shop'
@@ -27,12 +29,14 @@ export type SwapResult = {
   lines: Line[]
   reason: string
   broken: boolean
-  by?: 'cash' | 'bank'
+  by: 'cash' | 'bank'
 }
 
+/** Số ngày khách được đổi, trả tính từ ngày mua. */
+export const RETURN_DAYS = 30
 /** Nhân viên đổi trả được đơn tại quầy trong 30 ngày. Đơn đội nhóm do chủ shop xử lý. */
 export const swappable = (o: Order) =>
-  o.channel === 'Cửa hàng' && o.status === 'done' && o.pay !== 'later' && offsetOf(o.date) > -31
+  o.channel === 'Cửa hàng' && o.status === 'done' && o.pay !== 'later' && offsetOf(o.date) >= -RETURN_DAYS
 
 export function SwapView({
   book,
@@ -54,6 +58,7 @@ export function SwapView({
   const [way, setWay] = useState('swap')
   const [lines, setLines] = useState<Line[]>([])
   const [reason, setReason] = useState(REASONS[0])
+  /** hàng lỗi thì để riêng, không bán lại */ const [broken, setBroken] = useState(false)
   /** cách trả phần chênh, để trống thì theo đơn cũ */
   const [typedBy, setBy] = useState<'cash' | 'bank'>()
   const [picking, setPicking] = useState(false)
@@ -90,7 +95,6 @@ export function SwapView({
     worth = totalOf(returned),
     fresh = swapping ? totalOf(lines) : 0,
     more = fresh - worth,
-    broken = reason === 'Hàng lỗi',
     shift = openShift(book),
     canCash = more >= 0 || (!!shift && shiftStats(book, shift).expected >= -more),
     /** đơn trả chuyển khoản thì tiền hoàn cũng chuyển khoản */ choice = swapping || order?.pay === 'cash',
@@ -183,7 +187,12 @@ export function SwapView({
         {order && (
           <>
             <p className="note m-0 block">
-              Đơn {order.code}, bán {soldOn(order)}. {order.pay && `Khách trả ${PAY[order.pay].toLowerCase()}.`}
+              Đơn {order.code}, bán {soldOn(order)}.{' '}
+              {order.pay && (
+                <>
+                  Khách trả <b>{PAY[order.pay].toLowerCase()}</b>.
+                </>
+              )}
             </p>
             <div>
               <h2 className="text-subhead">Khách mang lại</h2>
@@ -248,7 +257,14 @@ export function SwapView({
               <label className="text-sm font-medium" htmlFor="d-reason">
                 Lý do
               </label>
-              <Select value={reason} onValueChange={setReason}>
+              <Select
+                value={reason}
+                onValueChange={(r) => {
+                  setReason(r)
+                  // Lý do gợi ý sẵn tình trạng, nhân viên xem hàng rồi vẫn sửa được.
+                  setBroken(r === 'Hàng lỗi')
+                }}
+              >
                 <SelectTrigger className="w-full" id="d-reason">
                   <SelectValue />
                 </SelectTrigger>
@@ -260,6 +276,16 @@ export function SwapView({
                   ))}
                 </SelectContent>
               </Select>
+            </div>
+            <div className="field">
+              <span className="text-sm font-medium">Tình trạng hàng trả</span>
+              <Segmented value={broken ? 'yes' : 'no'} onValueChange={(v) => setBroken(v === 'yes')}>
+                <SegmentedItem value="no">Còn bán được</SegmentedItem>
+                <SegmentedItem value="yes">Lỗi, hư</SegmentedItem>
+              </Segmented>
+              <span className="text-meta text-muted-foreground">
+                {broken ? 'Để riêng, không cộng vào tồn.' : 'Cộng lại vào tồn ở cửa hàng.'}
+              </span>
             </div>
           </>
         )}
@@ -295,6 +321,16 @@ export function SwapView({
               )}
             </div>
           )}
+          {!choice && ready && (
+            <div className="field mt-4">
+              <span className="text-sm font-medium">Trả lại khách bằng</span>
+              <span className="flex items-center gap-2 text-sm">
+                <BankIcon size={16} className="text-muted-foreground" />
+                Chuyển khoản
+              </span>
+              <span className="text-meta text-muted-foreground">Đơn này khách đã trả bằng chuyển khoản.</span>
+            </div>
+          )}
           <p className="mt-4 mb-4 text-meta text-muted-foreground">
             {ready
               ? `${stock}${moved} ${till}`
@@ -318,8 +354,8 @@ export function SwapView({
       lines={lines}
       label="Chọn món này"
       onClose={() => setPicking(false)}
-      onPick={(p, v) => {
-        setLines(addLine(lines, p, v))
+      onPick={(p, v, n) => {
+        setLines(addLine(lines, p, v, n))
         setPicking(false)
       }}
     />
@@ -339,5 +375,54 @@ export function SwapView({
       {body}
       {picker}
     </>
+  )
+}
+
+/** Đổi trả xong: nhắc số tiền phải đưa hoặc thu của khách và cho in phiếu, giống lúc vừa thu tiền. */
+export function SwappedDialog({
+  task: { order: o, swap },
+  onPrint,
+  onClose,
+}: {
+  task: SlipTask
+  onPrint: () => void
+  onClose: () => void
+}) {
+  if (!swap) return null
+  const { more, by, from, fresh } = swap
+  return (
+    <Dialog open onOpenChange={(open) => !open && onClose()}>
+      <DialogContent className="sm:max-w-[420px]" aria-describedby={undefined}>
+        <DialogTitle>{fresh.length ? 'Đã đổi hàng' : 'Đã trả tiền'}</DialogTitle>
+        <div>
+          <div className="text-meta text-muted-foreground">
+            {!more
+              ? 'Hai bên bằng tiền nhau'
+              : `${more > 0 ? 'Thu thêm của khách' : 'Trả lại khách'} bằng ${PAY[by].toLowerCase()}`}
+          </div>
+          <div className="money text-display">{dong(Math.abs(more))}</div>
+        </div>
+        <dl className="result mt-0">
+          <dt>Đơn cũ</dt>
+          <dd>{from}</dd>
+          {fresh.length > 0 && (
+            <>
+              <dt>Đơn mới</dt>
+              <dd>{o.code}</dd>
+            </>
+          )}
+          <dt>Khách</dt>
+          <dd>{o.customer}</dd>
+        </dl>
+        <div data-actions="" className="flex justify-end gap-3">
+          <Button variant="secondary" size="lg" onClick={onPrint}>
+            In phiếu đổi, trả
+          </Button>
+          <Button size="lg" autoFocus onClick={onClose}>
+            Xong
+          </Button>
+        </div>
+      </DialogContent>
+    </Dialog>
   )
 }
