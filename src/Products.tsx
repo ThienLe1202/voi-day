@@ -15,6 +15,7 @@ import {
   ArrowsLeftRightIcon,
   BackpackIcon,
   CaretDownIcon,
+  CaretRightIcon,
   CaretUpIcon,
   ClipboardTextIcon,
   DownloadSimpleIcon,
@@ -26,7 +27,7 @@ import {
   XIcon,
 } from '@phosphor-icons/react'
 import { ChannelIcon } from './Channels'
-import { onSale, priceOn } from './channels'
+import { onSale, partsOf, priceOn } from './channels'
 import { coverOf, photoOf } from './photos'
 import { STATE } from './Listing'
 import { DatePicker } from './DatePicker'
@@ -209,11 +210,11 @@ export function ProductsView({
           </InputGroupAddon>
         </InputGroup>
         <Select value={brand} onValueChange={setBrand}>
-          <SelectTrigger variant={brand === 'all' ? 'default' : 'soft'} aria-label="Brand">
+          <SelectTrigger variant={brand === 'all' ? 'default' : 'soft'} aria-label="Thương hiệu">
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
-            <SelectItem value="all">Mọi brand</SelectItem>
+            <SelectItem value="all">Mọi thương hiệu</SelectItem>
             <SelectSeparator />
             {[...new Set(book.products.map((p) => p.brand))].sort().map((b) => (
               <SelectItem key={b} value={b}>
@@ -330,6 +331,86 @@ export type StockTask =
     }
   | { mode: 'new' }
 
+const MARK = { out: 'Hết', low: 'Sắp hết' } as const
+/** Từ số này trở xuống thì mở sẵn mọi màu, nhiều hơn thì gộp lại để khung không dài. */
+const FEW_VARIANTS = 6
+
+/** Tồn từng phân loại, gộp theo màu. Dòng màu ghi sẵn size nào hết hoặc sắp hết nên không cần mở cũng thấy. */
+function VariantTable({ product: p, all }: { product: Product; all: ReturnType<typeof levels> }) {
+  const rows = p.variants.map((v) => ({ ...partsOf(v.name), id: v.id, l: all[v.id], s: variantHealth(p, all[v.id]) })),
+    colors = [...new Set(rows.map((r) => r.color))],
+    grouped = colors.length > 1 && rows.some((r) => r.size)
+  const [open, setOpen] = useState(() => (rows.length <= FEW_VARIANTS ? colors : []))
+  const line = (r: (typeof rows)[number], label: string) => (
+    <tr key={r.id}>
+      <th scope="row">
+        <span className="state">
+          {label}
+          {(r.s === 'out' || r.s === 'low') && <em data-state={r.s}>{MARK[r.s]}</em>}
+        </span>
+      </th>
+      <td>{r.l.on - r.l.shop}</td>
+      <td>{r.l.shop}</td>
+      <td>{r.l.held}</td>
+      <td data-state={r.s}>{r.l.free}</td>
+    </tr>
+  )
+  return (
+    <table className={cn('mini', grouped && 'bycolor')}>
+      <thead>
+        <tr>
+          <th>{grouped ? 'Màu, size' : 'Phân loại'}</th>
+          <th>Kho</th>
+          <th>Cửa hàng</th>
+          <th>Giữ</th>
+          <th>Bán được</th>
+        </tr>
+      </thead>
+      {grouped ? (
+        colors.map((c, i) => {
+          const list = rows.filter((r) => r.color === c),
+            on = open.includes(c),
+            sum = (f: (l: Level) => number) => list.reduce((n, r) => n + f(r.l), 0),
+            sizes = (s: Health) => list.filter((r) => r.s === s).map((r) => r.size)
+          return (
+            <tbody key={c} id={`mau-${i}`}>
+              <tr className="color">
+                <th scope="rowgroup">
+                  <button
+                    type="button"
+                    aria-expanded={on}
+                    aria-controls={`mau-${i}`}
+                    onClick={() => setOpen((o) => (o.includes(c) ? o.filter((x) => x !== c) : [...o, c]))}
+                  >
+                    <CaretRightIcon size={12} weight="bold" aria-hidden="true" />
+                    {c}
+                  </button>
+                  {!on &&
+                    (['out', 'low'] as const).map(
+                      (s) =>
+                        sizes(s).length > 0 && (
+                          <em key={s} data-state={s}>
+                            {MARK[s]} size {sizes(s).join(', ')}
+                          </em>
+                        ),
+                    )}
+                </th>
+                <td>{sum((l) => l.on - l.shop)}</td>
+                <td>{sum((l) => l.shop)}</td>
+                <td>{sum((l) => l.held)}</td>
+                <td>{sum((l) => l.free)}</td>
+              </tr>
+              {on && list.map((r) => line(r, r.size))}
+            </tbody>
+          )
+        })
+      ) : (
+        <tbody>{p.variants.map((v, i) => line(rows[i], v.name))}</tbody>
+      )}
+    </table>
+  )
+}
+
 export function ProductPanel({
   product: p,
   book,
@@ -378,32 +459,7 @@ export function ProductPanel({
           Sửa
         </Button>
       </div>
-      <table className="mini">
-        <thead>
-          <tr>
-            <th>Phân loại</th>
-            <th>Kho</th>
-            <th>Cửa hàng</th>
-            <th>Giữ</th>
-            <th>Bán được</th>
-          </tr>
-        </thead>
-        <tbody>
-          {p.variants.map((v) => {
-            const l = all[v.id],
-              s = variantHealth(p, l)
-            return (
-              <tr key={v.id}>
-                <th scope="row">{v.name}</th>
-                <td>{l.on - l.shop}</td>
-                <td>{l.shop}</td>
-                <td>{l.held}</td>
-                <td data-state={s}>{l.free}</td>
-              </tr>
-            )
-          })}
-        </tbody>
-      </table>
+      <VariantTable key={p.id} product={p} all={all} />
       <div className="mt-6 mb-1 text-label">Bày bán ở</div>
       <ul className="lines">
         {CHANNELS.map((c) => {
@@ -435,28 +491,28 @@ export function ProductPanel({
                       : dong(priceOn(book, c, p.variants[0].id))}
                 </small>
               </span>
-              {page ? (
+              {page && (
                 <Button variant="soft" size="sm" onClick={onList}>
                   {state ? 'Sửa trang bán' : 'Đăng lên web'}
                 </Button>
-              ) : (
-                <b>{q ?? '-'}</b>
               )}
+              <b>{q ?? '-'}</b>
             </li>
           )
         })}
       </ul>
+      <div className="mt-6 text-label">Giá và thông số</div>
       <dl className="facts full">
-        <dt>Brand</dt>
-        <dd>{p.brand}</dd>
-        <dt>Mã sản phẩm</dt>
-        <dd>{p.sku}</dd>
         <dt>Giá bán</dt>
         <dd className="money">{dong(p.price)}</dd>
         <dt>Giá vốn</dt>
         <dd className="money">{dong(p.cost)}</dd>
         <dt>Lãi mỗi {unitOf(p.group)}</dt>
         <dd className="money">{dong(p.price - p.cost)}</dd>
+        <dt>Thương hiệu</dt>
+        <dd>{p.brand}</dd>
+        <dt>Mã sản phẩm</dt>
+        <dd>{p.sku}</dd>
         <dt>Báo sắp hết khi còn</dt>
         <dd>{p.min} mỗi loại</dd>
         {t.coming > 0 && (
@@ -852,7 +908,7 @@ export function ProductDialog({
   const taken = products.some((p) => p.id !== product?.id && p.sku.toLowerCase() === sku.trim().toLowerCase())
   const errors = {
     name: !name.trim() && 'Nhập tên sản phẩm',
-    brand: !brand.trim() && 'Nhập brand',
+    brand: !brand.trim() && 'Nhập thương hiệu',
     sku: !sku.trim() ? 'Nhập mã' : taken && 'Mã này đã dùng',
     price: !price && 'Nhập giá bán',
   }
@@ -905,7 +961,7 @@ export function ProductDialog({
             <div className="two">
               <div className="field">
                 <label className="text-sm font-medium" htmlFor="s-brand">
-                  Brand
+                  Thương hiệu
                 </label>
                 <Input
                   id="s-brand"

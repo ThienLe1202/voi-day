@@ -124,6 +124,7 @@
   --gain-soft: #ecfdf5;
   --mock-button: #27272a; /* nút Thêm vào giỏ trong khung xem trước */
   --photo-button: #111827a6; /* nút nằm trên ảnh */
+  --photo-line: #0000001a; /* viền mảnh quanh ảnh, chỉ dùng ở nền tối */
 }
 
 .dark {
@@ -138,7 +139,7 @@
   --subtle: #d8f4f609;
   --muted: #ddeaf814;
   --muted-hover: #d3edf81d;
-  --selected: #2e3135;
+  --selected: #565c64;
   --field: #d9edff13;
   --field-hover: #d9edff20;
   --highlight: #2d2305;
@@ -248,4 +249,5 @@
   --gain-soft: #22ff991e;
   --mock-button: #edeef0;
   --photo-button: #111827a6;
+  --photo-line: #ffffff2e;
 }

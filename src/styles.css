@@ -836,6 +836,107 @@
   .mini :is(th, td):first-child {
     text-align: left;
   }
+  .mini em {
+    display: flex;
+    align-items: baseline;
+    gap: 6px;
+    font-size: 12px;
+    line-height: 16px;
+    font-style: normal;
+    font-weight: 500;
+  }
+  .mini em::before {
+    content: '';
+    flex: none;
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: currentColor;
+    translate: 0 -1px;
+  }
+  .mini em[data-state='low']::before {
+    background: none;
+    box-shadow: inset 0 0 0 1.5px currentColor;
+  }
+  .mini .state {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0 8px;
+  }
+  .mini td[data-state='out'],
+  .mini td[data-state='low'] {
+    font-weight: 600;
+  }
+  /* Bảng gộp theo màu: dòng màu đứng yên, các size hiện ra ngay bên dưới. */
+  .bycolor {
+    table-layout: fixed;
+  }
+  .bycolor thead th {
+    width: 20%;
+  }
+  .bycolor thead th:first-child {
+    width: 36%;
+  }
+  .bycolor thead th:nth-child(2) {
+    width: 13%;
+  }
+  .bycolor thead th:nth-child(4) {
+    width: 11%;
+  }
+  .bycolor .color {
+    position: relative;
+    cursor: pointer;
+  }
+  .bycolor .color:hover {
+    background: var(--subtle);
+  }
+  .bycolor .color :is(th, td) {
+    font-weight: 500;
+    vertical-align: top;
+  }
+  .bycolor .color em {
+    margin: 2px 0 0 18px;
+  }
+  .bycolor button {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    text-align: left;
+    cursor: pointer;
+  }
+  .bycolor button::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+  }
+  .bycolor button:focus-visible {
+    outline: none;
+  }
+  .bycolor button:focus-visible::after {
+    outline: 2px solid var(--ring);
+    border-radius: 4px;
+  }
+  .bycolor button svg {
+    flex: none;
+    color: var(--muted-foreground);
+    transition: rotate 160ms ease-out;
+  }
+  .bycolor button[aria-expanded='true'] svg {
+    rotate: 90deg;
+  }
+  .bycolor tr:not(.color) th[scope='row'] {
+    padding-left: 18px;
+  }
+  .bycolor tbody tr:not(.color) {
+    animation: sizes-in 160ms ease-out;
+  }
+  @keyframes sizes-in {
+    from {
+      opacity: 0;
+      translate: 0 -4px;
+    }
+  }
   .two {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
@@ -2049,6 +2150,14 @@
     width: 100%;
     aspect-ratio: 1;
     border-radius: 8px;
+  }
+  /* Nền tối: hạ sáng ảnh nền trắng, viền mảnh để ảnh nền đen không chìm. Ảnh đang soạn cho trang bán giữ màu thật. */
+  .dark :is(img.photo, img.thumb, .colors img) {
+    outline: 1px solid var(--photo-line);
+    outline-offset: -1px;
+  }
+  .dark :is(img.photo, img.thumb, .colors img):not(.listing *) {
+    filter: brightness(0.86);
   }
   .photo.small {
     flex: none;

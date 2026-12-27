@@ -49,8 +49,8 @@ export function ProductList({ book, onOpen, lost }: { book: Book; onOpen: (id: s
         more={[
           { label: 'Nhóm hàng', items: options('Mọi nhóm', GROUPS), value: group, onChange: setGroup },
           {
-            label: 'Brand',
-            items: options('Mọi brand', [...new Set(book.products.map((p) => p.brand))].sort()),
+            label: 'Thương hiệu',
+            items: options('Mọi thương hiệu', [...new Set(book.products.map((p) => p.brand))].sort()),
             value: brand,
             onChange: setBrand,
           },

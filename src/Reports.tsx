@@ -220,7 +220,7 @@ export function ReportsView({
             <h2>Bán gì có lãi</h2>
             <Segmented className="w-fit" value={by} onValueChange={setBy}>
               <SegmentedItem value="product">Sản phẩm</SegmentedItem>
-              <SegmentedItem value="brand">Brand</SegmentedItem>
+              <SegmentedItem value="brand">Thương hiệu</SegmentedItem>
             </Segmented>
           </header>
           {app ? (
@@ -247,7 +247,7 @@ export function ReportsView({
             <Table className="mt-2">
               <TableHeader>
                 <TableRow>
-                  <TableHead>{by === 'brand' ? 'Brand' : 'Sản phẩm'}</TableHead>
+                  <TableHead>{by === 'brand' ? 'Thương hiệu' : 'Sản phẩm'}</TableHead>
                   <TableHead className="text-right">Đã bán</TableHead>
                   <TableHead className="wide text-right">Doanh thu</TableHead>
                   <TableHead className="wide text-right">Tỉ lệ lãi</TableHead>

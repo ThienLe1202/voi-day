@@ -65,9 +65,9 @@ export function StaffStockView({
           }}
           more={[
             {
-              label: 'Brand',
+              label: 'Thương hiệu',
               items: [
-                { id: 'all', label: 'Mọi brand' },
+                { id: 'all', label: 'Mọi thương hiệu' },
                 ...[...new Set(book.products.map((p) => p.brand))].sort().map((b) => ({ id: b, label: b })),
               ],
               value: brand,
@@ -128,11 +128,11 @@ export function StaffStockView({
           </InputGroupAddon>
         </InputGroup>
         <Select value={brand} onValueChange={setBrand}>
-          <SelectTrigger variant={brand === 'all' ? 'default' : 'soft'} aria-label="Brand">
+          <SelectTrigger variant={brand === 'all' ? 'default' : 'soft'} aria-label="Thương hiệu">
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
-            <SelectItem value="all">Mọi brand</SelectItem>
+            <SelectItem value="all">Mọi thương hiệu</SelectItem>
             <SelectSeparator />
             {[...new Set(book.products.map((p) => p.brand))].sort().map((b) => (
               <SelectItem key={b} value={b}>

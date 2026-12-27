@@ -406,7 +406,7 @@ export function SupplierPanel({
       <dl className="facts full">
         <dt>Điện thoại</dt>
         <dd>{x.phone || 'Chưa có'}</dd>
-        <dt>Brand, mặt hàng</dt>
+        <dt>Thương hiệu, mặt hàng</dt>
         <dd>{x.supplies || 'Chưa ghi'}</dd>
         <dt>Thời hạn trả</dt>
         <dd>{x.terms ? `${x.terms} ngày` : 'Trả ngay'}</dd>
@@ -518,7 +518,7 @@ export function SupplierDialog({
         >
           <div className="flex flex-col gap-4">
             {field('name', 'Tên')}
-            {field('supplies', 'Brand, mặt hàng', 'Vunaro, Ozuvi')}
+            {field('supplies', 'Thương hiệu, mặt hàng', 'Vunaro, Ozuvi')}
             <div className="two">
               {field('phone', 'Điện thoại')}
               <div className="field">

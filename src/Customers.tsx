@@ -460,7 +460,7 @@ function NoteField({ note, onNote }: { note: string; onNote: (note: string) => v
         id="k-note"
         rows={3}
         maxLength={300}
-        placeholder="Size giày, size áo, brand hay mua"
+        placeholder="Size giày, size áo, thương hiệu hay mua"
         value={text}
         onChange={(e) => setText(e.target.value)}
       />
