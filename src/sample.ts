@@ -7,6 +7,7 @@ import {
   type Online,
   type WebListing,
   autoSync,
+  gapsOf,
   push,
   setSync,
 } from './channels'
@@ -314,7 +315,7 @@ const PRODUCTS: Row[] = [
     'Phụ kiện',
     520,
     850,
-    ['Đen', 'Xanh navy'],
+    ['Trắng', 'Xanh navy'],
     ONE,
     3,
     9,
@@ -466,7 +467,7 @@ const DONE: Money[] = [
 /** Mẫu giày nhiều màu và size, để thử hộp chọn màu và size với một sản phẩm lớn. Màu và size viết theo thứ tự hiện ra. */
 const WIDE = {
   sku: 'HX-STR',
-  colors: ['Xanh lá', 'Trắng', 'Xanh dương', 'Xanh ngọc', 'Đỏ', 'Kem nâu'],
+  colors: ['Xanh lá', 'Trắng', 'Xanh dương', 'Xanh mint', 'Đỏ', 'Kem nâu'],
   sizes: Array.from({ length: 15 }, (_, i) => String(36 + i / 2)),
   /** [tồn bán được, trong đó ở cửa hàng], các loại còn lại là 3 và 2 */
   stock: {
@@ -509,10 +510,12 @@ const RECOLOR: Record<string, Record<string, string>> = {
   'VN-DRY': { Đen: 'Xanh ngọc', Trắng: 'Đỏ' },
   'KD-TEE': { Đen: 'Cam đất', 'Xanh rêu': 'Xanh lá' },
   'BR-GYM': { Xám: 'Xanh lá' },
+  'KD-BAG': { Đen: 'Trắng' },
   'HX-STR': {
     Đen: 'Xanh lá',
     'Xanh navy': 'Xanh dương',
-    'Xanh rêu': 'Xanh ngọc',
+    'Xanh rêu': 'Xanh mint',
+    'Xanh ngọc': 'Xanh mint',
     'Đỏ đô': 'Đỏ',
     'Vàng nghệ': 'Kem nâu',
   },
@@ -521,6 +524,11 @@ const RECOLOR: Record<string, Record<string, string>> = {
 const MORE: Record<string, { had: string[]; add: string[]; opening: number; shop: number }> = {
   'KD-WND': { had: ['Đen'], add: ['Xanh cổ vịt', 'Đỏ đô', 'Tím nhạt'], opening: 3, shop: 2 },
   'VN-SOC': { had: ['Trắng', 'Đen'], add: ['Hồng', 'Xanh mint'], opening: 9, shop: 5 },
+  'KD-MAX': { had: ['Đen'], add: ['Trắng'], opening: 3, shop: 2 },
+  'OZ-LIT': { had: ['Xanh mint', 'Hồng'], add: ['Xanh lá'], opening: 3, shop: 2 },
+  'VN-SHO': { had: ['Đen', 'Xám'], add: ['Cam đỏ'], opening: 6, shop: 3 },
+  'KD-JOG': { had: ['Đen'], add: ['Xám', 'Xanh navy'], opening: 4, shop: 2 },
+  'KD-BAG': { had: ['Trắng', 'Xanh navy'], add: ['Xanh rêu'], opening: 9, shop: 4 },
 }
 const isSample = (p: Product) => /^(s\d{1,2}|wide)$/.test(p.id)
 /** Đổi và thêm màu của hàng mẫu cho khớp ảnh. Sổ đã lưu từ trước cũng được đổi. Mã phân loại giữ nguyên nên đơn cũ không lệch. */
@@ -529,7 +537,8 @@ export function withColors(b: Book): Book {
     const [color, ...rest] = name.split(', ')
     return [RECOLOR[sku]?.[color] ?? color, ...rest].join(', ')
   }
-  const added: Record<string, { ids: string[]; colors: string[] }> = {}
+  const added: Record<string, { ids: string[]; had: string[]; colors: string[] }> = {},
+    art = (c: string) => `art:${c}`
   const products = b.products.map((p) => {
     if (!isSample(p)) return p
     const variants = p.variants.map((v) => ({ ...v, name: renamed(p.sku, v.name) })),
@@ -540,12 +549,12 @@ export function withColors(b: Book): Book {
       extra = more.add.flatMap((c, i) =>
         sizes.map((s, k) => ({
           id: `${p.id}.m${i}${k}`,
-          name: `${c}, ${s}`,
+          name: s ? `${c}, ${s}` : c,
           opening: more.opening,
           shop: more.shop,
         })),
       )
-    added[p.id] = { ids: extra.map((v) => v.id), colors: more.add }
+    added[p.id] = { ids: extra.map((v) => v.id), had: more.had, colors: more.add }
     return { ...p, variants: [...variants, ...extra] }
   })
   const skuOf = new Map(b.products.filter(isSample).map((p) => [p.id, p.sku]))
@@ -556,12 +565,19 @@ export function withColors(b: Book): Book {
     const photos = l.photos.map((x) => (x.startsWith('art:') ? `art:${renamed(sku, x.slice(4))}` : x))
     return {
       ...l,
-      photos: more && photos.length ? [...photos, ...more.colors.map((c) => `art:${c}`)].slice(0, 6) : photos,
+      photos: more ? [...(photos.length ? photos : more.had.map(art)), ...more.colors.map(art)].slice(0, 6) : photos,
       photoColors: l.photoColors?.map((c) => renamed(sku, c)),
       variants: more ? [...l.variants, ...more.ids] : l.variants,
     }
   })
-  return { ...b, products, listings }
+  const next = { ...b, products, listings }
+  if (!Object.keys(added).length) return next
+  // Màu mới thêm coi như đã đồng bộ lên các kênh đang bán, để không báo lệch tồn giả.
+  return ONLINE.reduce((book, c) => {
+    const { pushed } = book.sync[c],
+      fresh = gapsOf(book, c).filter((g) => /\.m\d+$/.test(g.variant) && pushed[g.variant] === undefined)
+    return setSync(book, c, { pushed: { ...pushed, ...Object.fromEntries(fresh.map((g) => [g.variant, g.right])) } })
+  }, next)
 }
 
 /** Danh mục nhỏ, bộ môn và giới tính của hàng mẫu, theo mã sản phẩm. */

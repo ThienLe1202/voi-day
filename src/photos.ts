@@ -5,17 +5,17 @@ const FILES = import.meta.glob<string>('./photos/*.jpg', { eager: true, query: '
 /** Ảnh của từng màu, theo mã sản phẩm. Sản phẩm không có ở đây thì hiện hình vẽ của nhóm hàng. */
 const PHOTOS: Record<string, Record<string, string>> = {
   'VN-RUN': { Đen: 'giay-den', Trắng: 'giay-trang-navy' },
-  'VN-CRT': { Trắng: 'giay-trang-xanh' },
+  'VN-CRT': { Trắng: 'thuong-ngay-trang' },
   'KD-RET': { 'Kem nâu': 'giay-kem-nau', Đen: 'giay-den' },
-  'KD-MAX': { Đen: 'giay-den-do' },
-  'OZ-LIT': { 'Xanh mint': 'giay-xanh-mint', Hồng: 'giay-hong' },
-  'HX-CLS': { 'Xanh dương': 'giay-xanh-duong', Trắng: 'giay-trang-navy' },
+  'KD-MAX': { Đen: 'giay-den-do', Trắng: 'giay-trang-xanh' },
+  'OZ-LIT': { 'Xanh mint': 'giay-xanh-mint', Hồng: 'giay-hong', 'Xanh lá': 'giay-xanh-la' },
+  'HX-CLS': { 'Xanh dương': 'thuong-ngay-xanh-duong', Trắng: 'thuong-ngay-trang' },
   'TR-EZY': { Đỏ: 'giay-do', 'Xanh ngọc': 'giay-xanh-ngoc' },
   'HX-STR': {
-    'Xanh lá': 'giay-xanh-la',
-    Trắng: 'giay-xanh-mint',
-    'Xanh dương': 'giay-xanh-duong',
-    'Xanh ngọc': 'giay-xanh-ngoc',
+    'Xanh lá': 'thuong-ngay-xanh-la',
+    Trắng: 'thuong-ngay-trang',
+    'Xanh dương': 'thuong-ngay-xanh-duong',
+    'Xanh mint': 'thuong-ngay-xanh-mint',
     Đỏ: 'giay-do',
     'Kem nâu': 'giay-kem-nau',
   },
@@ -29,6 +29,10 @@ const PHOTOS: Record<string, Record<string, string>> = {
     'Tím nhạt': 'khoac-tim-nhat',
   },
   'VN-SOC': { Trắng: 'vo-trang', Đen: 'vo-den', Hồng: 'vo-hong', 'Xanh mint': 'vo-xanh-mint' },
+  'VN-SHO': { Đen: 'short-den', Xám: 'short-xam', 'Cam đỏ': 'short-cam-do' },
+  'KD-JOG': { Đen: 'jogger-den', Xám: 'jogger-xam', 'Xanh navy': 'jogger-xanh-navy' },
+  'KD-BAG': { Trắng: 'balo-trang', 'Xanh navy': 'balo-xanh-navy', 'Xanh rêu': 'balo-xanh-reu' },
+  'BR-CAP': { Đen: 'non-den' },
 }
 export const photoOf = (p: Product, color: string): string | undefined =>
   FILES[`./photos/${PHOTOS[p.sku]?.[color]}.jpg`]
@@ -53,6 +57,7 @@ const INK: Record<string, [string, string]> = {
   'Xanh mint': ['#b5dccb', '#1f4d3c'],
   'Xanh lá': ['#5aa52c', '#f0fbe6'],
   'Cam đất': ['#c0603f', '#fff0ea'],
+  'Cam đỏ': ['#e5614c', '#fff0ea'],
   'Xanh cổ vịt': ['#1f3f45', '#dff3f6'],
   'Tím nhạt': ['#a898b8', '#2f2440'],
 }
