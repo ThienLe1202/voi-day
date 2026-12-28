@@ -67,10 +67,10 @@ Công nghệ: React, TypeScript, Vite, Tailwind CSS, [shadcn/ui](https://ui.shad
 | `src/mobile/` | Các màn dựng riêng cho điện thoại |
 | `src/components/ui/` | Component shadcn/ui |
 | `src/theme.css`, `src/shadcn.css` | Biến màu sáng và tối, cỡ chữ, bo góc |
-| `src/photos/` | Ảnh sản phẩm, đặt tên theo mã sản phẩm và màu |
+| `src/photos/` | Ảnh sản phẩm, ghép với từng màu trong `src/photos.ts` |
 
 ## Dữ liệu và ảnh
 
 Shop, khách hàng, đơn hàng, số tiền và các hãng Vunaro, Kandrel, Ozuvi, Halvex, Tirosa, Brundo đều là hư cấu. Việc đồng bộ với sàn là mô phỏng. Dự án không liên kết với Shopee hay TikTok Shop.
 
-Ảnh sản phẩm lấy từ Unsplash. Tác giả từng ảnh ghi ở [src/photos/NGUON.md](src/photos/NGUON.md).
+Ảnh sản phẩm do chủ dự án cung cấp. Danh sách ảnh ghi ở [src/photos/NGUON.md](src/photos/NGUON.md).

@@ -119,7 +119,7 @@ const PRODUCTS: Row[] = [
     'Giày',
     1780,
     2700,
-    ['Trắng đen', 'Đen'],
+    ['Kem nâu', 'Đen'],
     ['37', '38', ...MEN],
     6,
     5,
@@ -149,7 +149,7 @@ const PRODUCTS: Row[] = [
     'Giày',
     2080,
     3290,
-    ['Xanh navy', 'Hồng'],
+    ['Xanh mint', 'Hồng'],
     WOMEN,
     3,
     5,
@@ -164,7 +164,7 @@ const PRODUCTS: Row[] = [
     'Giày',
     1720,
     2690,
-    ['Xám', 'Xanh navy'],
+    ['Xanh dương', 'Trắng'],
     MEN,
     4,
     6,
@@ -179,7 +179,7 @@ const PRODUCTS: Row[] = [
     'Giày',
     1120,
     1790,
-    ['Đen', 'Xanh navy'],
+    ['Đỏ', 'Xanh ngọc'],
     MEN,
     6,
     6,
@@ -194,7 +194,7 @@ const PRODUCTS: Row[] = [
     'Áo',
     510,
     850,
-    ['Đen', 'Trắng', 'Xanh navy'],
+    ['Xanh ngọc', 'Đỏ', 'Xanh navy'],
     TOP,
     9,
     8,
@@ -209,7 +209,7 @@ const PRODUCTS: Row[] = [
     'Áo',
     470,
     790,
-    ['Đen', 'Xanh rêu'],
+    ['Cam đất', 'Xanh lá'],
     TOP,
     8,
     8,
@@ -224,7 +224,7 @@ const PRODUCTS: Row[] = [
     'Áo',
     390,
     690,
-    ['Xám', 'Đỏ'],
+    ['Xanh lá', 'Đỏ'],
     TOP,
     7,
     9,
@@ -330,19 +330,19 @@ const variantOf = (sku: string, name: string) => {
     r = PRODUCTS[i]
   return `s${i}.${r.colors.flatMap((c) => r.sizes.map((s) => (s === 'Một cỡ' ? c : `${c}, ${s}`))).indexOf(name)}`
 }
-const EMPTY = [variantOf('KD-RET', 'Trắng đen, 41'), variantOf('VN-RUN', 'Đen, 42')]
+const EMPTY = [variantOf('KD-RET', 'Kem nâu, 41'), variantOf('VN-RUN', 'Đen, 42')]
 const LOW = [
-  variantOf('KD-RET', 'Trắng đen, 40'),
+  variantOf('KD-RET', 'Kem nâu, 40'),
   variantOf('VN-CRT', 'Trắng, 42'),
-  variantOf('TR-EZY', 'Đen, 41'),
-  variantOf('VN-DRY', 'Đen, L'),
-  variantOf('KD-TEE', 'Đen, M'),
-  variantOf('HX-CLS', 'Xám, 42'),
+  variantOf('TR-EZY', 'Đỏ, 41'),
+  variantOf('VN-DRY', 'Xanh ngọc, L'),
+  variantOf('KD-TEE', 'Cam đất, M'),
+  variantOf('HX-CLS', 'Xanh dương, 42'),
 ]
 const NOT_IN_STORE = [
-  variantOf('TR-EZY', 'Đen, 40'),
+  variantOf('TR-EZY', 'Đỏ, 40'),
   variantOf('VN-SHO', 'Đen, M'),
-  variantOf('BR-GYM', 'Xám, L'),
+  variantOf('BR-GYM', 'Xanh lá, L'),
   variantOf('VN-CRT', 'Trắng, 40'),
 ]
 
@@ -466,7 +466,7 @@ const DONE: Money[] = [
 /** Mẫu giày nhiều màu và size, để thử hộp chọn màu và size với một sản phẩm lớn. Màu và size viết theo thứ tự hiện ra. */
 const WIDE = {
   sku: 'HX-STR',
-  colors: ['Đen', 'Trắng', 'Xanh navy', 'Xanh rêu', 'Đỏ đô', 'Vàng nghệ'],
+  colors: ['Xanh lá', 'Trắng', 'Xanh dương', 'Xanh ngọc', 'Đỏ', 'Kem nâu'],
   sizes: Array.from({ length: 15 }, (_, i) => String(36 + i / 2)),
   /** [tồn bán được, trong đó ở cửa hàng], các loại còn lại là 3 và 2 */
   stock: {
@@ -474,9 +474,9 @@ const WIDE = {
     'Trắng, 39.5': [2, 1],
     'Trắng, 41': [2, 2],
     'Trắng, 42.5': [0, 0],
-    'Đen, 38.5': [2, 1],
-    'Đen, 43': [5, 0],
-    'Đỏ đô, 41': [0, 0],
+    'Xanh lá, 38.5': [2, 1],
+    'Xanh lá, 43': [5, 0],
+    'Đỏ, 41': [0, 0],
   } as Record<string, [free: number, shop: number]>,
 }
 /** Thêm mẫu đó vào sổ, đứng đầu danh sách. Sổ đã lưu từ trước chưa có thì cũng được thêm. */
@@ -498,6 +498,70 @@ export function withWide(b: Book): Book {
     }),
   }
   return { ...b, products: [p, ...b.products] }
+}
+
+/** Màu cũ và màu mới của hàng mẫu, đổi theo bộ ảnh mới. Màu mới không được trùng một màu cũ của cùng sản phẩm. */
+const RECOLOR: Record<string, Record<string, string>> = {
+  'KD-RET': { 'Trắng đen': 'Kem nâu' },
+  'OZ-LIT': { 'Xanh navy': 'Xanh mint' },
+  'HX-CLS': { Xám: 'Xanh dương', 'Xanh navy': 'Trắng' },
+  'TR-EZY': { Đen: 'Đỏ', 'Xanh navy': 'Xanh ngọc' },
+  'VN-DRY': { Đen: 'Xanh ngọc', Trắng: 'Đỏ' },
+  'KD-TEE': { Đen: 'Cam đất', 'Xanh rêu': 'Xanh lá' },
+  'BR-GYM': { Xám: 'Xanh lá' },
+  'HX-STR': {
+    Đen: 'Xanh lá',
+    'Xanh navy': 'Xanh dương',
+    'Xanh rêu': 'Xanh ngọc',
+    'Đỏ đô': 'Đỏ',
+    'Vàng nghệ': 'Kem nâu',
+  },
+}
+/** Màu có thêm trong bộ ảnh mới: các màu ban đầu, các màu thêm, tồn bán được và phần ở cửa hàng của mỗi size. */
+const MORE: Record<string, { had: string[]; add: string[]; opening: number; shop: number }> = {
+  'KD-WND': { had: ['Đen'], add: ['Xanh cổ vịt', 'Đỏ đô', 'Tím nhạt'], opening: 3, shop: 2 },
+  'VN-SOC': { had: ['Trắng', 'Đen'], add: ['Hồng', 'Xanh mint'], opening: 9, shop: 5 },
+}
+const isSample = (p: Product) => /^(s\d{1,2}|wide)$/.test(p.id)
+/** Đổi và thêm màu của hàng mẫu cho khớp ảnh. Sổ đã lưu từ trước cũng được đổi. Mã phân loại giữ nguyên nên đơn cũ không lệch. */
+export function withColors(b: Book): Book {
+  const renamed = (sku: string, name: string) => {
+    const [color, ...rest] = name.split(', ')
+    return [RECOLOR[sku]?.[color] ?? color, ...rest].join(', ')
+  }
+  const added: Record<string, { ids: string[]; colors: string[] }> = {}
+  const products = b.products.map((p) => {
+    if (!isSample(p)) return p
+    const variants = p.variants.map((v) => ({ ...v, name: renamed(p.sku, v.name) })),
+      more = MORE[p.sku],
+      colors = [...new Set(variants.map((v) => v.name.split(', ')[0]))]
+    if (!more || colors.join() !== more.had.join()) return { ...p, variants }
+    const sizes = [...new Set(variants.map((v) => v.name.split(', ')[1]))],
+      extra = more.add.flatMap((c, i) =>
+        sizes.map((s, k) => ({
+          id: `${p.id}.m${i}${k}`,
+          name: `${c}, ${s}`,
+          opening: more.opening,
+          shop: more.shop,
+        })),
+      )
+    added[p.id] = { ids: extra.map((v) => v.id), colors: more.add }
+    return { ...p, variants: [...variants, ...extra] }
+  })
+  const skuOf = new Map(b.products.filter(isSample).map((p) => [p.id, p.sku]))
+  const listings = b.listings.map((l) => {
+    const sku = skuOf.get(l.id),
+      more = added[l.id]
+    if (!sku) return l
+    const photos = l.photos.map((x) => (x.startsWith('art:') ? `art:${renamed(sku, x.slice(4))}` : x))
+    return {
+      ...l,
+      photos: more && photos.length ? [...photos, ...more.colors.map((c) => `art:${c}`)].slice(0, 6) : photos,
+      photoColors: l.photoColors?.map((c) => renamed(sku, c)),
+      variants: more ? [...l.variants, ...more.ids] : l.variants,
+    }
+  })
+  return { ...b, products, listings }
 }
 
 /** Danh mục nhỏ, bộ môn và giới tính của hàng mẫu, theo mã sản phẩm. */
@@ -524,7 +588,7 @@ const TRAITS: Record<string, Pick<Product, 'category' | 'sports' | 'gender'>> = 
 /** Gắn các thông tin đó cho hàng mẫu. Sổ đã lưu từ trước chưa có thì cũng được gắn, hàng chủ shop tự thêm thì giữ nguyên. */
 export const withTraits = (b: Book): Book => ({
   ...b,
-  products: b.products.map((p) => (/^(s\d{1,2}|wide)$/.test(p.id) && !p.category ? { ...p, ...TRAITS[p.sku] } : p)),
+  products: b.products.map((p) => (isSample(p) && !p.category ? { ...p, ...TRAITS[p.sku] } : p)),
 })
 
 export function sampleBook(): Book {
@@ -808,14 +872,14 @@ export function sampleBook(): Book {
     -19,
     true,
     [
-      ['VN-DRY', 'Trắng, M', 8],
-      ['VN-DRY', 'Trắng, L', 6],
+      ['VN-DRY', 'Đỏ, M', 8],
+      ['VN-DRY', 'Đỏ, L', 6],
     ],
     'Hay trả chậm vài ngày, nên nhắc trước hạn.',
   )
   team('CLB chạy bộ Sông Hàn', 'Đà Nẵng', -18, -4, false, [
     ['VN-SHO', 'Đen, L', 10],
-    ['KD-TEE', 'Đen, L', 14],
+    ['KD-TEE', 'Cam đất, L', 14],
   ])
   team('Đội bóng An Phát', 'TP.HCM', -27, -13, false, [
     ['KD-JOG', 'Đen, M', 4],
@@ -1004,6 +1068,6 @@ export function sampleBook(): Book {
       orders: book.orders.map((o) => (o === slow ? { ...o, status: 'ship', received: undefined } : o)),
     }
   return withSources(
-    withTraits(withWide(setSync(setSync(book, 'Shopee', { at: ago(4) }), 'Web riêng', { at: ago(1) }))),
+    withColors(withTraits(withWide(setSync(setSync(book, 'Shopee', { at: ago(4) }), 'Web riêng', { at: ago(1) })))),
   )
 }

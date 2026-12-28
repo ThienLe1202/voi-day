@@ -45,7 +45,7 @@ Bốn kênh dùng chung một kho và một danh sách đơn. Tiền từ đơn 
 
 ## Evidence on Hand
 
-- Dữ liệu mẫu: `src/sample.ts`. Ảnh sản phẩm minh hoạ: `src/photos/`, tác giả và giấy phép ở `src/photos/NGUON.md`.
+- Dữ liệu mẫu: `src/sample.ts`. Ảnh sản phẩm minh hoạ: `src/photos/`, nguồn ở `src/photos/NGUON.md`.
 - Shopee và TikTok Shop được nhắc tên như kênh bán, không phải quan hệ hợp tác.
 - Chưa có phỏng vấn chủ shop, khách hàng thật, lời chứng thực hay số liệu kết quả. Không được tự tạo ra. Việc shop hay kẹt tiền mặt vẫn là giả định.
 

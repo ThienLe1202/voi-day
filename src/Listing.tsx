@@ -300,7 +300,7 @@ export function ListingDialog({
                 )}
                 {v.photos.some((x) => x.startsWith('art:')) && (
                   <span className="text-meta text-muted-foreground">
-                    Ảnh minh hoạ từ Unsplash, đồ trong ảnh không đúng mẫu của hãng.
+                    Ảnh minh hoạ theo từng màu, có thể khác đôi chút so với hàng thật.
                   </span>
                 )}
                 {broken && (
