@@ -1,6 +1,6 @@
 # Nguồn ảnh sản phẩm
 
-Ảnh do Thien cung cấp ngày 28/12, lấy từ các lớp "image 1" đến "image 38" ở trang Màn hình của file Figma Vơi Đầy. Ảnh gốc 1024 x 1024, đưa vào web ở cỡ 720 x 720, không cắt và không đổi màu.
+Ảnh do Thien cung cấp ngày 28/12, lấy từ các lớp "image 1" đến "image 42" ở trang Màn hình của file Figma Vơi Đầy. Ảnh gốc 1024 x 1024, đưa vào web ở cỡ 720 x 720, không cắt và không đổi màu.
 
 Sản phẩm và màu nào dùng ảnh nào thì ghi trong `../photos.ts`.
 
@@ -44,3 +44,7 @@ Sản phẩm và màu nào dùng ảnh nào thì ghi trong `../photos.ts`.
 | balo-xanh-navy | image 36 |
 | balo-xanh-reu | image 37 |
 | non-den | image 38 |
+| legging-den | image 39 |
+| non-trang | image 40 |
+| thuong-ngay-do | image 41 |
+| thuong-ngay-den | image 42 |

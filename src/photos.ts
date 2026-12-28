@@ -6,7 +6,7 @@ const FILES = import.meta.glob<string>('./photos/*.jpg', { eager: true, query: '
 const PHOTOS: Record<string, Record<string, string>> = {
   'VN-RUN': { Đen: 'giay-den', Trắng: 'giay-trang-navy' },
   'VN-CRT': { Trắng: 'thuong-ngay-trang' },
-  'KD-RET': { 'Kem nâu': 'giay-kem-nau', Đen: 'giay-den' },
+  'KD-RET': { 'Kem nâu': 'giay-kem-nau', Đen: 'thuong-ngay-den' },
   'KD-MAX': { Đen: 'giay-den-do', Trắng: 'giay-trang-xanh' },
   'OZ-LIT': { 'Xanh mint': 'giay-xanh-mint', Hồng: 'giay-hong', 'Xanh lá': 'giay-xanh-la' },
   'HX-CLS': { 'Xanh dương': 'thuong-ngay-xanh-duong', Trắng: 'thuong-ngay-trang' },
@@ -16,7 +16,7 @@ const PHOTOS: Record<string, Record<string, string>> = {
     Trắng: 'thuong-ngay-trang',
     'Xanh dương': 'thuong-ngay-xanh-duong',
     'Xanh mint': 'thuong-ngay-xanh-mint',
-    Đỏ: 'giay-do',
+    Đỏ: 'thuong-ngay-do',
     'Kem nâu': 'giay-kem-nau',
   },
   'VN-DRY': { 'Xanh ngọc': 'ao-xanh-ngoc', Đỏ: 'ao-do', 'Xanh navy': 'ao-xanh-navy' },
@@ -32,7 +32,8 @@ const PHOTOS: Record<string, Record<string, string>> = {
   'VN-SHO': { Đen: 'short-den', Xám: 'short-xam', 'Cam đỏ': 'short-cam-do' },
   'KD-JOG': { Đen: 'jogger-den', Xám: 'jogger-xam', 'Xanh navy': 'jogger-xanh-navy' },
   'KD-BAG': { Trắng: 'balo-trang', 'Xanh navy': 'balo-xanh-navy', 'Xanh rêu': 'balo-xanh-reu' },
-  'BR-CAP': { Đen: 'non-den' },
+  'OZ-LEG': { Đen: 'legging-den' },
+  'BR-CAP': { Đen: 'non-den', Trắng: 'non-trang' },
 }
 export const photoOf = (p: Product, color: string): string | undefined =>
   FILES[`./photos/${PHOTOS[p.sku]?.[color]}.jpg`]
